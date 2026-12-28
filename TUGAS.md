@@ -298,3 +298,33 @@ Tangkapan layar: `docs/uji-aset/` (05 diambil sebelum perbaikan sudut meja).
 - Silau pada etalase saat hujan (lampu dan Bloom lama, sistem cuaca tidak diubah).
 - Jalur datang ke bangku belum punya pengaman tambahan bila digeser menghindari NPC lain; tidak tembus pada uji akhir.
 - Uji di server Roblox terbit dan dengan lebih dari satu pemain.
+
+## Komputer kasir (paket 1 dari 3 asset baru, 29 Des 2026)
+
+### Yang dipasang
+- `KomputerKasirJW` di meja sambung sisi kanan etalase, monitor menoleh 15° ke kamera melayani. Mesh: `ServerStorage/AsetWarteg3D2` (impor `JW3_Kasir.fbx`, warna di vertex). Pemasang: `tools/pasang_kasir.luau`.
+- Layar bon `SurfaceGui` 1024×600 (`KasirLayar.client.lua`). Data hanya dari `ReplicatedStorage.BonKasir`, dibuat server, sama dengan Bon Pesanan pemain.
+- Lemari kaca lama `EtalaseWarteg` dan mesin kasir lama `Kasir` dipindah ke `ServerStorage/_ArsipAsetLama`; tersisa jangkar tak terlihat supaya skrip lama tetap jalan.
+- Saat melayani (desktop ≥1100 px): Bon pemain pindah ke samping saldo, pill hari/jam pindah ke kiri, layar kasir digambar di atas rel kaca.
+- Paket ini juga mengimpor mesh HP dan piring (belum dipasang).
+
+### Perbaikan yang ditemukan saat tes
+- Mode KURSOR memilih baki 58 px di atas penunjuk (`input.Position` tidak menghitung inset bar atas). Sudah diperbaiki. Catatan "15/15" pada pemasangan sebelumnya tidak menangkap ini.
+
+### Hasil tes di Studio (dipasang lewat MCP, bukan Rojo sync)
+| Tes | Hasil |
+|---|---|
+| Tes luring `tests/jalankan.py` | lulus |
+| Klik mouse 15 baki, mode KURSOR | 15/15 cocok (Nasi Putih diuji dengan panel Explorer terbuka) |
+| Mode LOCK | layar terbaca, label dan crosshair tampil; klik ambil lauk tidak diuji ulang |
+| Bon: menunggu, pesanan masuk, item dicentang, lengkap, lunas + struk, salah saji, kesal | tampil benar |
+| Total monitor dan Bon pemain | sama |
+| Error Output | hanya 2× `Requester does not have permission for Asset` (sudah ada sebelumnya) |
+
+Tangkapan layar: `docs/uji-kasir/` (01 diambil sebelum pill hari/jam digeser ke bawah tombol LOCK).
+
+### Belum diverifikasi atau berbeda dari spesifikasi
+- Keadaan "stok habis" di layar kasir belum dipicu di Studio.
+- Jarak monitor ke label baki baris belakang jauh di bawah 64 px yang diminta spesifikasi (tidak menutupi).
+- Posisi monitor lebih tinggi dan lebih ke dalam daripada spesifikasi, agar masuk layar tanpa mengubah kamera.
+- Ukuran jendela lain, layar ponsel, suara kasir, performa, server terbit dengan banyak pemain.
