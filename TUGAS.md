@@ -190,7 +190,7 @@ Sesi Linux ini tidak memiliki akses ke instance Studio lokal. Alamat yang diberi
 
 ## Pelanggan hidup, tahap 1: datang dengan masuk akal (28 Des 2026)
 
-Status: kode selesai dan lulus simulasi. **Belum dites di Roblox Studio**, karena plugin MCP Studio belum tersambung selama sesi ini. Tahap 2-4 belum dimulai, menunggu tahap 1 lulus di Studio.
+Status: lulus simulasi dan sudah diuji di Roblox Studio untuk alur utama. Beberapa hal belum terverifikasi (daftar di bawah). Tahap 2-4 belum dimulai.
 
 ### Perubahan
 - **Asal dan tujuan.** Lima tipe pelanggan: pekerja kantoran, mahasiswa, ojek online, ibu belanja, anak kos (`src/server/TipePelanggan.lua`). Mereka datang dari jalan, gang, motor parkir, atau kos, lalu pulang ke arah yang sama. Titik diambil dari `WartegPoints/AsalJalan`, `AsalGang`, `AsalParkir`, `AsalKos` bila ada. Bila tidak ada: jalan = `Spawn`, gang = `Exit`, parkir/kos = model di map yang namanya berawalan Motor/Kos. Asal yang tidak ketemu dilewati, dan bila tidak ada satu pun, pelanggan datang dari jalan.
@@ -214,12 +214,34 @@ Status: kode selesai dan lulus simulasi. **Belum dites di Roblox Studio**, karen
 - Paling banyak 10 NPC tampil bersamaan.
 - Di luar area antrean, NPC masih bisa bersenggolan: 0,41 stud saat antrean sejajar etalase dengan meja tepat di jalur keluar, 1,28 stud pada slot rapat, minimal 1,65 stud di skenario lain.
 
-### Belum terverifikasi, perlu dites di Studio
-1. **Mulai ulang `rojo serve`** karena `default.project.json` bertambah modul `JalurNPC`. Tanpa itu NPC tidak bergerak atau beranimasi.
-2. Output `[MelayaniServer] Asal pelanggan tersedia: ...` memuat Gang, Jalan, Kos, Parkir. Bila Kos/Parkir tidak ada, tambah part `AsalKos`/`AsalParkir`.
-3. Rute mengitari meja dan dinding asli. Peringatan `[GerakPelanggan] Rute ... tidak ditemukan` berarti NPC jalan lurus dan bisa menembus furnitur.
-4. Lajur masuk/keluar tidak menembus benda. Atribut `SisiMasuk` = 1 atau -1 di `WartegPoints` memaksa sisi masuk.
-5. Langkah kaki, halusnya gerakan, pudar saat datang/pulang, dan posisi ucapan di atas kepala.
-6. Ucapan tidak menutupi Bon Pesanan dan label baki; klik 15 lauk tetap tepat.
-7. Penampilan 30 rig belum dicocokkan dengan tipe, jadi ibu belanja bisa memakai rig mana pun. Ojek online berjalan dari motor parkir, belum datang mengendarai motor.
-8. Screenshot dan rekaman belum ada.
+### Uji di Roblox Studio (28 Des 2026, malam)
+Skrip dipasang lewat MCP, **bukan lewat Rojo**; isi 17 skrip dicocokkan dengan repo (hash sama). Place tes sebelumnya memakai skrip yang lebih lama dari commit `bbbf1ff`; cadangannya ada di `ServerStorage/_CadanganSkripLama`.
+
+Cara uji: skrip sementara memulai sesi dan menyajikan pesanan lewat RemoteEvent, dengan data pemain lokal sementara karena data dari DataStore tidak termuat di Studio. Keduanya sudah dihapus/dikembalikan sesudah uji.
+
+Terlihat/tercatat:
+- Pelanggan datang berjalan dari luar, masuk, antre 5 orang, maju, dibayar, lalu yang berikutnya dilayani (jam game 07-12, cuaca Cerah).
+- Tipe yang muncul antara lain ibu belanja, ojek online, anak kos, pekerja kantoran.
+- Klip Makan aktif pada pelanggan di titik meja (dari log).
+- Alasan pergi tampil di atas kepala saat sabar habis dan saat warung tutup.
+- Pencatatan per frame di client pada run pertama: tidak ada lompatan posisi lebih dari 2 stud; jarak terdekat antar pelanggan 1,52 stud.
+
+Tangkapan layar: `docs/uji-tahap1/`.
+
+### Bug lama yang ditemukan dan diperbaiki (sudah ada di `bbbf1ff`)
+- `MelayaniGui` tanpa `ZIndexBehavior`: latar panel menutupi Bon Pesanan, saldo, serta tombol Sajikan dan Keluar.
+- `CuacaClient` memakai `gui` yang tidak pernah dibuat: pill Hari/jam dan efek cuaca tidak pernah jalan.
+
+### Masalah yang masih ada
+- Di ukuran jendela uji, baris ketiga Bon Pesanan terpotong oleh bar progres.
+- Saat tutup warung, beberapa ucapan saling menimpa dan sebagian tertutup logo.
+- Studio menampilkan `Requester does not have permission for Asset` dan gagal memuat `rbxassetid://203785492`. Asetnya belum ditelusuri.
+
+### Belum terverifikasi
+1. Tes lewat Rojo (mulai ulang `rojo serve`, karena ada modul baru `JalurNPC`).
+2. Klik manual 15 lauk dengan mouse, dan ucapan yang lewat di depan baki.
+3. Hujan, panas, jam sepi malam, dan jam makan malam di Studio.
+4. Peringatan rute pathfinding dan daftar asal di Output server (tidak terbaca lewat MCP), jadi belum pasti titik Kos dan Parkir ditemukan.
+5. Tembus meja/dinding dan gerak kaki belum diperiksa dari dekat; tidak ada rekaman video; pelanggan makan belum tertangkap di layar.
+6. Semua NPC terhapus sesudah tutup warung (baru terbukti di simulasi).
+7. Beban server di Studio dengan banyak pelanggan.
