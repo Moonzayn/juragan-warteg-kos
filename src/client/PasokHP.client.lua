@@ -126,6 +126,28 @@ local saringBintang = 0
 local menipisLama = {}
 local gambar -- diisi di bawah
 
+-- Panel hanya digambar ulang kalau isinya berubah: menggambar ulang tiap polling
+-- menghancurkan tombol di tengah klik sehingga tap pemain hilang.
+local tandaGambar = ""
+local labelHitung = {} -- [idPesanan] = TextLabel hitung mundur
+local function susun(v)
+	if type(v) ~= "table" then return tostring(v) end
+	local kunci = {}
+	for k in v do
+		if k ~= "Sisa" or v.Status == nil then table.insert(kunci, k) end -- hitung mundur diperbarui di tempat
+	end
+	table.sort(kunci, function(a, b) return tostring(a) < tostring(b) end)
+	local bagian = {}
+	for _, k in kunci do table.insert(bagian, tostring(k) .. "=" .. susun(v[k])) end
+	return "{" .. table.concat(bagian, ",") .. "}"
+end
+local function tanda()
+	return tab .. (tab == "Review" and math.floor(os.time() / 60) or "") .. susun(data)
+end
+local function waktuTiba(sisa)
+	return string.format("Tiba %02d:%02d", math.floor(sisa / 60), sisa % 60)
+end
+
 local function menipis()
 	local hasil = {}
 	if data then
@@ -164,7 +186,15 @@ local function terima(baru)
 	lencana.Visible = sampai + #kurang > 0
 	lencana.Text = tostring(sampai + #kurang)
 	lencana.BackgroundColor3 = sampai > 0 and KAYU or MERAH
-	if panel.Visible then gambar() end
+	if not panel.Visible then return end
+	if tanda() ~= tandaGambar then
+		gambar()
+	else
+		for _, o in data.Pesanan do
+			local l = labelHitung[o.Id]
+			if l and o.Status ~= "Sampai" then l.Text = waktuTiba(o.Sisa) end
+		end
+	end
 end
 
 local function minta()
@@ -258,7 +288,8 @@ local function halamanKeranjang()
 	local h, alasan = K.hitung(keranjang, pemasok)
 	if not h then
 		teks(isi, 0, y, 436, 60, alasan, 18, MERAH, Enum.TextXAlignment.Center)
-		return y + 60
+		tombol(isi, 0, y + 62, 436, 44, "Kembali ke katalog", PUTIH, TINTA, 16, function() subtab, konfirmasi = "Katalog", false gambar() end)
+		return y + 112
 	end
 	for _, b in h.Baris do
 		local k = kotak(isi, 0, y, 436, 50, PUTIH)
@@ -342,9 +373,8 @@ local function halamanPesanan()
 				teks(titik, -30, 18, 78, 20, nama, 14, TINTA, Enum.TextXAlignment.Center)
 				if i < 3 then kotak(k, 62 + (i - 1) * 165, 90, 139, 6, i < tahap and HIJAU or ABU, 3) end
 			end
-			teks(k, 10, 128, 250, 30, o.Status == "Sampai" and "Ambil di pintu servis belakang (tahan E)"
-				or string.format("Tiba %02d:%02d", math.floor(o.Sisa / 60), o.Sisa % 60), o.Status == "Sampai" and 14 or 18,
-				TINTA, nil, true)
+			labelHitung[o.Id] = teks(k, 10, 128, 250, 30, o.Status == "Sampai" and "Ambil di pintu servis belakang (tahan E)"
+				or waktuTiba(o.Sisa), o.Status == "Sampai" and 14 or 18, TINTA, nil, true)
 			if o.BisaBatal then
 				tombol(k, 280, 122, 146, 40, "Batalkan", MERAH, PUTIH, 16, function()
 					local ok, sukses, alasan = pcall(function() return Aksi:InvokeServer("batal", o.Id) end)
@@ -421,6 +451,8 @@ function gambar()
 	if not data then return end
 	local posisi = isi.CanvasPosition
 	for _, anak in isi:GetChildren() do anak:Destroy() end
+	table.clear(labelHitung)
+	tandaGambar = tanda()
 	saldo.Text = "Rp" .. data.Uang
 	local tinggi
 	if tab == "Stok" then
