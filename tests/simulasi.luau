@@ -189,6 +189,7 @@ local function dunia(opsi)
 	muat("MelayaniServer")()
 	local R = rs.MelayaniRemotes
 	return {
+		Modul = function(n) if simpan[n] == nil then simpan[n] = muat(n)() end return simpan[n] end,
 		Sss = sss, Jalur = simpan.JalurNPC, Data = simpan.DataService, Pemain = pemain, Pesan = pesan, Ws = ws, Tipe = simpan.TipePelanggan, Cuaca = cuaca, Lighting = L("Lighting"),
 		Stok = function(n) sss.StokWarteg:Invoke("tambah", {[n] = 10}) end,
 		BacaStok = function() return sss.StokWarteg:Invoke("baca") end,
@@ -264,8 +265,18 @@ local function skenario(nama, opsi)
 		end
 	end
 	local mulaiLagi = 0
+	local mulaiBersih = 0
 	while waktu < opsi.Lama do
 		langkah()
+		-- Pemain tiruan membersihkan meja kotor tiap 5 detik.
+		if waktu - mulaiBersih > 5 then
+			mulaiBersih = waktu
+			local sajian = d.Ws:FindFirstChild("SajianMeja")
+			for _, t in ipairs(sajian and sajian:GetChildren() or {}) do
+				local p = t:FindFirstChild("ProximityPrompt")
+				if p and p.Enabled then p.Triggered:Fire(d.Pemain) end
+			end
+		end
 		-- Sesi berakhir sendiri setelah idle 180 dtk; client asli memulai lagi.
 		if waktu - mulaiLagi > 5 and not d.Pemain:GetAttribute("SedangMelayani") then mulaiLagi = waktu; d.Kirim("RequestStart") end
 	end
@@ -282,7 +293,8 @@ local function skenario(nama, opsi)
 	cek(#d.Pelanggan() == 0, "semua NPC bersih 90 dtk setelah tutup (sisa " .. #d.Pelanggan() .. ")")
 	if opsi.Layani then cek(stat.Dilayani > 5, "alur sajikan tetap jalan") end
 	local n = 0; for _ in pairs(stat.Teks) do n += 1 end
-	cek(n > 0, "alasan pergi tampil (" .. n .. " kalimat berbeda)")
+	-- Kalau dilayani secepat 2 dtk, antrean bisa kosong saat tutup: tidak ada yang perlu pamit.
+	if not opsi.Layani or opsi.Layani > 2 then cek(n > 0, "alasan pergi tampil (" .. n .. " kalimat berbeda)") end
 	return stat, tipe
 end
 
@@ -309,7 +321,8 @@ do
 	end
 	for _ = 1, 900 do d.Maju(0.1) end
 	cek(#d.Pelanggan() == 0, "tidak ada NPC tersisa setelah 60 kali buka-tutup")
-	d.Kirim("RequestStart"); for _ = 1, 400 do d.Maju(0.1) end
+	-- 60 dtk: pelanggan baru bisa tertahan sebentar di belakang yang masih pulang.
+	d.Kirim("RequestStart"); for _ = 1, 600 do d.Maju(0.1) end
 	cek(d.Pesan.Order ~= nil, "setelah itu pelanggan masih bisa datang dan memesan")
 end
 print("\n== NPC dihapus paksa di tengah jalan")
@@ -388,6 +401,36 @@ do
 	cek(#k2.Ulasan == 1 and k2.Ulasan[1].Bintang == 1 and k2.Ulasan[1].Sebab == "Salah", "kejadian buruk jadi ulasan bintang 1 dengan sebabnya")
 	for i = 1, 6 do kej:Fire(d.Pemain, {Nama = "Pak Uji", Menu = {"Tempe"}, Salah = 2, Kurang = 1, Habis = false, Pergi = true, Rasio = 1}) end
 	cek(d.Pemain:GetAttribute("PengaliJeda") > 1 and d.Pemain:GetAttribute("PengaliTip") < 1, "rating jelek: pelanggan dan tip berkurang (" .. d.Pemain:GetAttribute("RatingWarteg") .. ")")
+end
+
+do
+	print("\n== Meja")
+	local d = dunia({Lama = 0})
+	local meja = d.Modul("MejaWarteg")
+	cek(meja.variasi({"AyamGoreng", "Sambal"}) == "TulangAyam", "ayam meninggalkan tulang")
+	cek(meja.variasi({"IkanKembung", "AyamGoreng"}) == "DuriIkanKembung", "ikan meninggalkan duri")
+	cek(meja.variasi({"Rendang"}) == "RendangBerminyak" and meja.variasi({"SopSayur"}) == "NasiKuahLodeh", "rendang dan sop")
+	cek(meja.tahapPiring(1) == "S01_Penuh" and meja.tahapPiring(0.5) == "S02_Setengah" and meja.tahapPiring(0.15) == "S03_HampirHabis", "tahap piring 50% dan 15%")
+	cek(meja.tahapMinum(0.71) == "penuh" and meja.tahapMinum(0.5) == "setengah" and meja.tahapMinum(0.25) == "habis", "tahap minum 70% dan 25%")
+	local induk = d.Ws
+	local kursiJauh = d.Ws.WartegPoints
+	local m = meja.baru({Titik = {kursiJauh.Eat1, kursiJauh.Eat2}, MejaKursi = d.Ws.MejaKursi, Induk = induk})
+	local a = m:Pilih()
+	m:Pesan(a, "A")
+	cek(m:Mulai(a, {"AyamGoreng"}, "EsTeh") == true, "pelanggan mulai makan")
+	cek(m:Pilih() ~= a, "kursi yang dipakai tidak diberikan lagi")
+	m:Progres(a, 0.6); m:Selesai(a)
+	cek(m:Terhalang(a) and m.meja[m.kursi[a].meja.nomor].prompt.Enabled, "selesai makan: meja kotor, tombol bersihkan aktif")
+	local b, kotor = m:Pilih()
+	cek(b ~= a and kotor == false, "pelanggan berikut memilih meja bersih")
+	m:Pesan(b, "B")
+	local c, kotor2 = m:Pilih()
+	cek(c == a and kotor2 == true, "tinggal meja kotor: hanya boleh ditunggui")
+	m:Pesan(c, "C")
+	cek(m:Mulai(c, {"Sambal"}) == false, "meja kotor tidak bisa diduduki")
+	cek(m:Bersihkan(m.kursi[a].meja.nomor) == true and not m:Terhalang(a), "dibersihkan: bisa dipakai lagi")
+	cek(m:Mulai(c, {"Sambal"}) == true, "penunggu duduk setelah bersih")
+	cek(m:Bersihkan(m.kursi[a].meja.nomor) == false, "meja yang sedang dipakai tidak dibersihkan")
 end
 
 print(gagal == 0 and "\nSEMUA LULUS" or "\n" .. gagal .. " GAGAL")

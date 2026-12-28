@@ -101,6 +101,12 @@ local function sanitize(raw)
 		for i = 1, 5 do
 			result.Pasok.Jumlah[i] = math.max(0, math.floor(tonumber(type(p.Jumlah) == "table" and p.Jumlah[i]) or 0))
 		end
+		if type(p.Bahan) == "table" then
+			result.Pasok.Bahan = {}
+			for _, nama in ipairs({"Bumbu", "Teh", "Jeruk", "Gula"}) do
+				result.Pasok.Bahan[nama] = math.clamp(math.floor(tonumber(p.Bahan[nama]) or 0), 0, 100000)
+			end
+		end
 	end
 	if type(raw.Upgrades) == "table" then
 		for name, def in pairs(DataService.UPGRADES) do
