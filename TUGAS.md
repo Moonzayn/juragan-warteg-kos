@@ -376,3 +376,51 @@ Catatan data: pembelian uji tersimpan di data pemain Studio. Stok kangkung masih
 - Pesanan darurat (hutang) di Studio, pengiriman gagal dan refund.
 - Di jendela tes yang kecil, panel menutupi sebagian tombol Keluar saat melayani (Q tetap jalan) dan teksnya kecil. Layar ponsel dan ukuran lain belum dicoba.
 - Performa dan server terbit dengan banyak pemain.
+
+## Piring dan minuman di meja (paket 3 dari 3 asset baru, 29 Des 2026)
+
+### Yang dipasang
+- `src/server/MejaWarteg.lua`: satu state server per meja (tahap piring, minuman, bersih/kotor).
+- Piring penuh → setengah (sisa ≤50%) → hampir habis (≤15%) mengikuti waktu makan. Sesudah pelanggan pergi: sisa sesuai menu → tumpukan kotor (10 detik) → meja kotor lengkap (20 detik).
+- Variasi sisa: duri (ikan), tulang (ayam), rendang, kuah lodeh, sambal, remah kerupuk.
+- Minuman: 55% pelanggan memesan bila bahannya ada, masuk bon, dipakai dari gudang bahan saat disajikan.
+- Meja kotor tidak bisa diduduki. Bersihkan dengan tahan **E** 2,75 detik. Pelanggan menunggu di samping meja sampai 15 detik; bila pergi: reputasi -2 dan review meja kotor.
+- Upgrade Karyawan membersihkan meja otomatis.
+- Gelas hiasan lama dipindah ke `ServerStorage/_ArsipAsetLama` (`tools/pasang_meja.luau`).
+- `DataService`: stok bahan gudang sekarang ikut tersimpan (sebelumnya hilang saat masuk ulang).
+
+### Diperbaiki saat tes
+- Penalti meja kotor dan bersih-bersih Karyawan mati bila pemain sudah keluar dari mode melayani.
+- Pelanggan yang menunggu meja berdiri di lajur antrean dan mengganggu jarak antar pelanggan.
+
+### Hasil tes di Studio (skrip disalin lewat MCP, bukan Rojo sync)
+Digerakkan skrip uji sementara di client, sudah dihapus dari place.
+
+| Tes | Hasil |
+|---|---|
+| Tes luring `tests/jalankan.py` | lulus |
+| Tahap piring satu pelanggan | penuh → setengah → hampir habis → sisa sambal → tumpukan → meja kotor |
+| Minuman kopi | penuh → habis |
+| Bersihkan meja | tombol aktif, piring hilang, tombol mati |
+| Dua meja kotor, datang pelanggan baru | menunggu di samping meja lalu pergi |
+| Sesudah pergi (pemain tidak sedang melayani) | reputasi 85 → 83, review ★2 meja kotor |
+| Performa | 240 fps di client dengan 7 model sajian |
+| Error Output | hanya `Requester does not have permission for Asset` (sudah ada sebelumnya) dan keluaran skrip uji |
+
+Tangkapan layar: `docs/uji-meja/`.
+
+### Berbeda dari spesifikasi
+- Tahap berganti langsung, tanpa animasi makan atau lap meja baru.
+- Kopi, es jeruk, dan teh hangat tidak punya mesh setengah: tetap penuh sampai habis. `GelasKotorBerembun` tidak dipakai.
+- Status kotor berlaku untuk seluruh meja (semua kursinya terblokir).
+- "Karyawan" adalah upgrade, tanpa model karyawan yang berjalan.
+- Bumbu di gudang bahan belum dipakai.
+- Tes luring disesuaikan: pemain tiruan membersihkan meja, tunggu buka-tutup 400→600 langkah, cek "alasan pergi" dilewati bila pelayanan ≤2 detik.
+
+### Belum diverifikasi
+- Di Studio: pelanggan duduk di meja yang baru dibersihkan (hanya tes luring).
+- Sisa ayam, ikan, rendang, lodeh, dan kerupuk (pemilihannya hanya tes luring, tampilannya belum dilihat).
+- Minuman setengah (es teh) dan tumpahan.
+- Pembersihan otomatis Karyawan, baris minuman di layar kasir.
+- Posisi piring di semua kursi terhadap pelanggan sebelah; hanya dicek dari tangkapan layar.
+- Performa dengan etalase penuh dan antrean penuh tidak diukur khusus, ponsel, dan server terbit dengan banyak pemain.
