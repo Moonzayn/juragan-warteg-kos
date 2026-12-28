@@ -35,6 +35,16 @@ UIS.InputBegan:Connect(function(i, processed)
 	end
 	klik = ("klik %d,%d proses=%s %s"):format(i.Position.X, i.Position.Y, tostring(processed), table.concat(nama, " ; "):sub(1, 200))
 end)
+local lihatMeja = false
+UIS.InputBegan:Connect(function(i)
+	if i.KeyCode == Enum.KeyCode.O then lihatMeja = not lihatMeja label.Visible = not lihatMeja end
+end)
+game:GetService("RunService"):BindToRenderStep("_UjiKamera", Enum.RenderPriority.Camera.Value + 5, function()
+	if not lihatMeja then return end
+	camera.CameraType = Enum.CameraType.Scriptable
+	camera.FieldOfView = 50
+	camera.CFrame = CFrame.lookAt(Vector3.new(3.5, 9, -3), Vector3.new(-8, 2, -2))
+end)
 local presisi = "presisi: -"
 local function cekPresisi()
 	local folder = workspace.BakiLauk
