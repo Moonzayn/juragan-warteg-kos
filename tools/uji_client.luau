@@ -37,14 +37,16 @@ UIS.InputBegan:Connect(function(i, processed)
 end)
 local lihatMeja = false
 UIS.InputBegan:Connect(function(i)
-	if i.KeyCode == Enum.KeyCode.O then lihatMeja = not lihatMeja label.Visible = not lihatMeja end
+	if i.KeyCode == Enum.KeyCode.O then lihatMeja = not lihatMeja end
 end)
 game:GetService("RunService"):BindToRenderStep("_UjiKamera", Enum.RenderPriority.Camera.Value + 5, function()
 	if not lihatMeja then return end
 	camera.CameraType = Enum.CameraType.Scriptable
 	camera.FieldOfView = 50
-	camera.CFrame = CFrame.lookAt(Vector3.new(3.5, 9, -3), Vector3.new(-8, 2, -2))
+	camera.CFrame = CFrame.lookAt(Vector3.new(1.5, 11, 6), Vector3.new(-8.5, 2, -1))
 end)
+-- Setelah 45 detik kamera pindah ke meja makan untuk memeriksa pelanggan duduk.
+task.delay(45, function() lihatMeja = true end)
 local presisi = "presisi: -"
 local function cekPresisi()
 	local folder = workspace.BakiLauk
