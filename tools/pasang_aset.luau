@@ -13,7 +13,6 @@ local kampung = workspace:FindFirstChild("Kampung Juragan")
 -- Sisi penjual aset (+Z) menghadap sisi pemain di map (-Z).
 local ETALASE = CFrame.new(-24.2, 0, -3.65) * CFrame.Angles(0, math.pi, 0)
 local MEJA = {CFrame.new(-8, 0, 3), CFrame.new(-6.25, 0, -9.3)}
-local PELAT_Y, PELAT_Z = 3.99, 1.62
 local GEROBAK_DI = CFrame.new(-27, 0, 17.5) * CFrame.Angles(0, math.pi, 0)
 
 local BAKI = {
@@ -170,7 +169,7 @@ for _, d in GEROBAK do
 	m:SetAttribute("Tier", d.Tier)
 end
 penghalang("Penghalang", Vector3.new(6, 3.25, 2.94), GEROBAK_DI * CFrame.new(0, 1.625, 0), gerobak)
--- Teks antarmuka di pelat nama baki depan dan papan gerobak (mesh sengaja polos).
+-- Teks antarmuka di papan gerobak (mesh sengaja polos).
 local function tulisan(induk, teks, ukuran, cf, muka, warna)
 	local p = penghalang("Tulisan", ukuran, cf, induk)
 	p.CanCollide, p.CanQuery = false, false
@@ -184,11 +183,8 @@ local function tulisan(induk, teks, ukuran, cf, muka, warna)
 	l.Font = Enum.Font.GothamBold
 	l.Parent = gui
 end
-local TINTA, KREM = Color3.fromHex("3B2A29"), Color3.fromHex("FFF0CB")
-for i, teks in {"Kangkung", "Perkedel", "Tempe", "Ayam", "Rendang", "Telur Balado", "Nasi Putih"} do
-	local x = -3.9 + (i - 1) * 1.3
-	tulisan(etalase, teks, Vector3.new(0.3, 0.02, 0.9), CFrame.new(-24.2 - x, PELAT_Y, -3.65 - PELAT_Z) * CFrame.Angles(0, math.pi / 2, 0), Enum.NormalId.Top, TINTA)
-end
+-- Pelat nama di etalase dibiarkan polos: client sudah menaruh label nama+harga di situ.
+local KREM = Color3.fromHex("FFF0CB")
 tulisan(gerobak, "JURAGAN WARTEG", Vector3.new(4.06, 0.8, 0.02), GEROBAK_DI * CFrame.new(0, 6.14, 1.31) * CFrame.Angles(0, math.pi, 0), Enum.NormalId.Front, KREM)
 tulisan(gerobak, "NASI  •  LAUK", Vector3.new(2.4, 0.6, 0.02), GEROBAK_DI * CFrame.new(0, 1.8, 1.56) * CFrame.Angles(0, math.pi, 0), Enum.NormalId.Front, KREM)
 return ("terpasang: baki %d, gerobak %d, arsip %d"):format(#baki:GetChildren(), #gerobak:GetChildren(), #arsip:GetChildren())

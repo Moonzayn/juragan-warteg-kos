@@ -6,7 +6,7 @@ local camera = workspace.CurrentCamera
 local R = RS:WaitForChild("MelayaniRemotes")
 local gui = Instance.new("ScreenGui") gui.Name = "_Uji" gui.DisplayOrder = 99 gui.ResetOnSpawn = false gui.Parent = player.PlayerGui
 local label = Instance.new("TextLabel")
-label.Size = UDim2.fromOffset(520, 150) label.Position = UDim2.new(0, 4, 0.42, 0)
+label.Size = UDim2.fromOffset(520, 190) label.Position = UDim2.new(0, 4, 0.5, 0)
 label.BackgroundColor3 = Color3.new(0, 0, 0) label.BackgroundTransparency = 0.25 label.TextColor3 = Color3.new(1, 1, 1)
 label.TextSize = 13 label.Font = Enum.Font.Code label.TextXAlignment = Enum.TextXAlignment.Left label.TextYAlignment = Enum.TextYAlignment.Top
 label.TextWrapped = true label.Active = false label.Parent = gui
@@ -26,6 +26,15 @@ R.Event.OnClientEvent:Connect(function(kind, data)
 end)
 UIS.InputBegan:Connect(function(i) if i.KeyCode == Enum.KeyCode.P then auto = not auto picks = {} end end)
 
+local klik, titikTembus = "klik: -", ""
+UIS.InputBegan:Connect(function(i, processed)
+	if i.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
+	local nama = {}
+	for _, g in player.PlayerGui:GetGuiObjectsAtPosition(i.Position.X, i.Position.Y) do
+		if g:IsA("GuiButton") or g.Active then table.insert(nama, g:GetFullName():gsub("^.-PlayerGui%.", "") .. (g.Visible and "" or "(sembunyi)")) end
+	end
+	klik = ("klik %d,%d proses=%s %s"):format(i.Position.X, i.Position.Y, tostring(processed), table.concat(nama, " ; "):sub(1, 200))
+end)
 local presisi = "presisi: -"
 local function cekPresisi()
 	local folder = workspace.BakiLauk
@@ -66,7 +75,10 @@ game:GetService("RunService").RenderStepped:Connect(function()
 			if meja and not d then
 				for _, satu in meja:GetChildren() do
 					local q = satu.Penghalang.CFrame:PointToObjectSpace(p)
-					if math.abs(q.X) < 2.7 and math.abs(q.Z) < 1.4 then tembus[m] = true end
+					if math.abs(q.X) < 2.7 and math.abs(q.Z) < 1.4 and not tembus[m] then
+						tembus[m] = true
+						titikTembus ..= ("[%s %.1f,%.1f %s] "):format(satu.Name, q.X, q.Z, tostring(m:GetAttribute("Pulang")))
+					end
 				end
 			end
 		end
@@ -88,6 +100,7 @@ task.spawn(function()
 			("auto=%s aktif=%s dilayani=%d %s"):format(tostring(auto), tostring(aktif), served, bayar),
 			("npc maks=%d pernahDuduk=%d duduk maks=%d tembusMeja=%d loncat=%d"):format(maksNpc, jumlahDuduk, dudukMaks, n, loncat),
 			presisi,
+			klik, "tembus: " .. titikTembus,
 			"ambil(" .. #picks .. "): " .. table.concat(picks, " "),
 			("client err=%d fps=%.0f jam=%.1f %s"):format(errs, fps, game.Lighting.ClockTime, contoh),
 			sv and sv.Value or "",
