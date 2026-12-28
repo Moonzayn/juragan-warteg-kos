@@ -10,6 +10,9 @@
       "SkalaWarteg": {
         "$path": "src/shared/SkalaWarteg.lua"
       },
+      "KatalogPasok": {
+        "$path": "src/shared/KatalogPasok.lua"
+      },
       "JalurNPC": {
         "$path": "src/shared/JalurNPC.lua"
       }

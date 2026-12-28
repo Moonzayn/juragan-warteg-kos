@@ -107,7 +107,7 @@ local RequestStart = remote("RequestStart", "RemoteEvent")
 local RequestExit = remote("RequestExit", "RemoteEvent")
 local PickItem = remote("PickItem", "RemoteEvent")
 local ServeOrder = remote("ServeOrder", "RemoteEvent")
-local BuyStock = remote("BuyStock", "RemoteEvent")
+local BuyStock = remote("BuyStock", "RemoteEvent") -- tidak dipakai lagi; server tidak mendengarkan
 local Event = remote("Event", "RemoteEvent")
 local GetInitialState = remote("GetInitialState", "RemoteFunction")
 
@@ -872,6 +872,52 @@ startPrompt.Triggered:Connect(beginService)
 RequestStart.OnServerEvent:Connect(beginService)
 RequestExit.OnServerEvent:Connect(endService)
 
+-- Stok hanya bertambah lewat PasokServer saat kurir diterima (tidak ada beli instan).
+local stokWarteg = Instance.new("BindableFunction")
+stokWarteg.Name = "StokWarteg"
+stokWarteg.OnInvoke = function(aksi, tambahan)
+	if aksi == "tambah" and type(tambahan) == "table" then
+		for name, amount in pairs(tambahan) do
+			if itemObjects[name] then
+				stocks[name] = math.clamp((stocks[name] or 0) + math.floor(amount), 0, 100000)
+				updateStockVisual(name)
+				broadcastStock(name)
+			end
+		end
+		queueStockSave()
+		sendFrontState()
+	end
+	local salinan = {}
+	for name, amount in pairs(stocks) do
+		salinan[name] = {Sisa = amount, Nama = CONFIG.MENU[name].Nama}
+	end
+	return salinan
+end
+stokWarteg.Parent = ServerScriptService
+local kejadianPelanggan = Instance.new("BindableEvent")
+kejadianPelanggan.Name = "KejadianPelanggan"
+kejadianPelanggan.Parent = ServerScriptService
+
+-- Satu kejadian nyata per pelanggan, dipakai PasokServer untuk membuat ulasan.
+local function catatKejadian(player, customer, lama, pergi)
+	if not player then return end
+	local menuNama, kurang, habis = {}, 0, false
+	for _, name in ipairs(customer.Order) do
+		table.insert(menuNama, CONFIG.MENU[name].Nama)
+		if not customer.Taken[name] then
+			kurang += 1
+			if (stocks[name] or 0) <= 0 then habis = true end
+		end
+	end
+	kejadianPelanggan:Fire(player, {
+		Nama = customer.Nama, Menu = menuNama, Salah = customer.Wrong,
+		Kurang = (pergi or habis) and 0 or kurang, Habis = habis, Pergi = pergi == true,
+		Rasio = math.clamp(lama / (customer.Patience or CONFIG.PATIENCE_SECONDS), 0, 1),
+		LambatKasir = not pergi and customer.LengkapSejak ~= nil and os.clock() - customer.LengkapSejak > 6,
+		MejaKotor = customer.MenungguMeja == true,
+	})
+end
+
 PickItem.OnServerEvent:Connect(function(player, itemName, customerId)
 	if player ~= activeServer or type(itemName) ~= "string" or type(customerId) ~= "string" then return end
 	if not cooldownReady(player, "Pick", CONFIG.PICK_COOLDOWN) then return end
@@ -888,7 +934,7 @@ PickItem.OnServerEvent:Connect(function(player, itemName, customerId)
 	commitCooldown(player, "Pick")
 	lastActionAt[player] = os.clock()
 	if (stocks[itemName] or 0) <= 0 then
-		notify(player, "Stok " .. (info.Nama or itemName) .. " habis. Beli stok (tombol B).", "Error")
+		notify(player, "Stok " .. (info.Nama or itemName) .. " habis. Pesan di HP (tombol B).", "Error")
 		Event:FireClient(player, "Wrong", {Text = "Stok habis!"})
 		return
 	end
@@ -906,6 +952,7 @@ PickItem.OnServerEvent:Connect(function(player, itemName, customerId)
 	local requested = table.find(customer.Order, itemName) ~= nil
 	if requested then
 		customer.Taken[itemName] = true
+		if orderComplete(customer) then customer.LengkapSejak = os.clock() end
 		Event:FireClient(player, "Correct", {Name = itemName})
 	else
 		customer.Wrong += 1
@@ -949,7 +996,7 @@ ServeOrder.OnServerEvent:Connect(function(player, customerId)
 	local tip = 0
 	if sempurna then
 		local tipBonus = 1 + (data.Upgrades.Parkiran or 0) * 0.10 + (data.Upgrades.DapurCepat or 0) * 0.05
-		tip = math.floor(subtotal * 0.35 * speedRatio * tipBonus)
+		tip = math.floor(subtotal * 0.35 * speedRatio * tipBonus * (player:GetAttribute("PengaliTip") or 1))
 	end
 	local dasar = math.max(0, subtotal - potongan)
 	local payment = math.floor((dasar + tip) * DataService.MoneyMultiplier(player) + 0.5)
@@ -981,41 +1028,9 @@ ServeOrder.OnServerEvent:Connect(function(player, customerId)
 	else
 		notify(player, string.format("Dibayar Rp%d • Tip Rp%d • +%d XP", bersih, tip, xpGain), "Success")
 	end
+	catatKejadian(player, customer, elapsed, false)
 	leaveNPC(customer, true)
 	removeCustomer(customer)
-end)
-
-BuyStock.OnServerEvent:Connect(function(player, itemName)
-	if player ~= activeServer or type(itemName) ~= "string" then return end
-	if not cooldownReady(player, "Buy", CONFIG.BUY_COOLDOWN) then return end
-	if not isInsideZone(player) then return end
-	local info = CONFIG.MENU[itemName]
-	local data = DataService.Get(player)
-	if not info or not data or data.Level < info.Level or not itemObjects[itemName] then return end
-	commitCooldown(player, "Buy")
-	lastActionAt[player] = os.clock()
-	if DataService.SpendMoney(player, info.HargaBeliStok) then
-		stocks[itemName] = (stocks[itemName] or 0) + CONFIG.RESTOCK_AMOUNT
-		notify(player, string.format("Stok %s +%d", info.Nama or itemName, CONFIG.RESTOCK_AMOUNT), "Success")
-	else
-		-- Jaminan jalur selesai: item dibutuhkan pesanan depan dan stok habis
-		-- boleh hutang stok darurat, dilunasi dari penghasilan berikutnya.
-		local customer = queue[1]
-		local dibutuhkan = customer and table.find(customer.Order, itemName)
-			and not customer.Taken[itemName] and (stocks[itemName] or 0) <= 0
-		if not dibutuhkan then
-			notify(player, "Uang tidak cukup untuk membeli stok.", "Error")
-			return
-		end
-		DataService.AddStockDebt(player, info.HargaBeliStok)
-		stocks[itemName] = (stocks[itemName] or 0) + CONFIG.EMERGENCY_RESTOCK
-		notify(player, string.format("Stok darurat %s +%d, hutang Rp%d dilunasi dari penghasilan.",
-			info.Nama or itemName, CONFIG.EMERGENCY_RESTOCK, info.HargaBeliStok), "Info")
-	end
-	updateStockVisual(itemName)
-	broadcastStock(itemName)
-	queueStockSave()
-	sendFrontState()
 end)
 
 GetInitialState.OnServerInvoke = function(player)
@@ -1067,6 +1082,7 @@ RunService.Heartbeat:Connect(function()
 			notify(activeServer, "Pelanggan kehabisan kesabaran. Reputasi -2", "Error")
 		end
 		ucapAlasan(customer, "Habis")
+		catatKejadian(activeServer, customer, customer.Patience or CONFIG.PATIENCE_SECONDS, true)
 		do
 			local bon = buatBon(customer)
 			bon.Status = "KESAL"
@@ -1100,6 +1116,8 @@ task.spawn(function()
 			or (dalamJam(CONFIG.JAM_SEPI) and CONFIG.SPAWN_INTERVAL_SEPI or CONFIG.SPAWN_INTERVAL_NORMAL)
 		local jeda = math.random(interval[1], interval[2])
 		if cuacaSaatIni() == "Hujan" then jeda = math.floor(jeda * 1.5) end
+		-- Rating warteg: bagus = lebih ramai, jelek = lebih sepi.
+		if activeServer then jeda *= activeServer:GetAttribute("PengaliJeda") or 1 end
 		task.wait(jeda)
 		spawnCustomer()
 	end

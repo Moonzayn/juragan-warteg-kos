@@ -163,13 +163,15 @@ local function dunia(opsi)
 	local simpan = {}
 	local tiruanInstance = {new = function(k, induk)
 		local o = baru(k, k, induk)
+		if k == "BindableFunction" then rawset(o, "Invoke", function(self, ...) return self.OnInvoke(...) end) end
+		if k == "BindableEvent" then local sg = sinyal(); rawset(o, "Event", sg); rawset(o, "Fire", function(_, ...) sg:Fire(...) end) end
 		if k == "RemoteEvent" then rawset(o, "FireClient", function(_, _, aksi, data) pesan[aksi] = data; if aksi == "Notify" and opsi.Catat then print(data.Text) end end) end
 		return o
 	end}
 	local enum = setmetatable({}, {__index = function(_, k) return setmetatable({Success = "ok"}, {__index = function(_, j) return k .. j end}) end})
 	local jam = setmetatable({clock = function() return waktu end, time = function() return 1800000000 + math.floor(waktu) end}, {__index = os})
 	for nama in pairs(SUMBER) do
-		local lokasi = (nama == "SkalaWarteg" or nama == "JalurNPC") and rs or sss
+		local lokasi = (nama == "SkalaWarteg" or nama == "JalurNPC" or nama == "KatalogPasok") and rs or sss
 		baru("ModuleScript", nama, lokasi)
 	end
 	local function muat(nama)
@@ -178,7 +180,7 @@ local function dunia(opsi)
 		return f
 	end
 	lingkungan = setmetatable({
-		task = task, Vector3 = Vector3, CFrame = CFrame, Instance = tiruanInstance, Enum = enum, os = jam, workspace = ws,
+		task = task, Vector3 = Vector3, Color3 = {fromRGB = function() return {} end}, CFrame = CFrame, Instance = tiruanInstance, Enum = enum, os = jam, workspace = ws,
 		game = {PlaceId = 0, GetService = function(_, n) return L(n) end, BindToClose = function() end},
 		warn = function(...) if not opsi.RuteGagal then print("WARN", ...) end end,
 		print = function() end,
@@ -187,7 +189,13 @@ local function dunia(opsi)
 	muat("MelayaniServer")()
 	local R = rs.MelayaniRemotes
 	return {
-		Jalur = simpan.JalurNPC, Data = simpan.DataService, Pemain = pemain, Pesan = pesan, Ws = ws, Tipe = simpan.TipePelanggan, Cuaca = cuaca, Lighting = L("Lighting"),
+		Sss = sss, Jalur = simpan.JalurNPC, Data = simpan.DataService, Pemain = pemain, Pesan = pesan, Ws = ws, Tipe = simpan.TipePelanggan, Cuaca = cuaca, Lighting = L("Lighting"),
+		Stok = function(n) sss.StokWarteg:Invoke("tambah", {[n] = 10}) end,
+		BacaStok = function() return sss.StokWarteg:Invoke("baca") end,
+		Pasok = function()
+			muat("PasokServer")()
+			return function(...) return rs.PasokRemotes.Aksi.OnServerInvoke(pemain, ...) end
+		end,
 		Kirim = function(n, ...) R[n].OnServerEvent:Fire(pemain, ...) end,
 		Pelanggan = function() local h = {}; for _, m in ipairs(ws._anak) do if m.Name:sub(1, 10) == "Pelanggan_" then table.insert(h, m) end end; return h end,
 		Maju = function(dt)
@@ -249,7 +257,7 @@ local function skenario(nama, opsi)
 		tungguBon += 0.1
 		if bon and opsi.Layani and tungguBon > opsi.Layani and waktu < opsi.Lama then
 			for _, n in ipairs(bon.Items) do
-				if not bon.Taken[n] then d.Kirim("BuyStock", n); d.Kirim("PickItem", n, bon.Id); return end
+				if not bon.Taken[n] then d.Stok(n); d.Kirim("PickItem", n, bon.Id); return end
 			end
 			d.Kirim("ServeOrder", bon.Id); stat.Dilayani += 1; bonLama = nil
 			d.Pesan.Order = nil
@@ -332,5 +340,55 @@ do
 	end
 	print(string.format("  300 dtk game: total %.0f ms, puncak satu langkah %.1f ms (termasuk biaya API tiruan)", total * 1000, puncak * 1000))
 end
+print("\n== Pasok W")
+do
+	local d = dunia({Jam = 12})
+	local aksi = d.Pasok()
+	d.Maju(3)
+	local data = d.Data.Get(d.Pemain)
+	local uang, sebelum = data.Uang, d.BacaStok().AyamGoreng.Sisa
+	local ok = aksi("pesan", {Ayam = 1}, "Kilat", "tx1")
+	cek(ok == true, "pesanan diterima server")
+	cek(data.Uang == uang - (101 + 16), "saldo dipotong sekali sebesar harga server + ongkir (" .. (uang - data.Uang) .. ")")
+	cek(d.BacaStok().AyamGoreng.Sisa == sebelum, "stok belum bertambah saat bayar")
+	d.Maju(3)
+	cek(aksi("pesan", {Ayam = 1}, "Kilat", "tx1") == false, "ID transaksi ganda ditolak")
+	cek(aksi("pesan", {Ayam = 99}, "Kilat", "tx2") == false, "jumlah di luar 1-20 ditolak")
+	cek(aksi("pesan", {Emas = 1}, "Kilat", "tx3") == false, "bahan tidak dikenal ditolak")
+	for _ = 1, 700 do d.Maju(0.1) end
+	local keadaan = aksi("keadaan")
+	cek(keadaan.Pesanan[1].Status == "Berangkat", "belum sampai sebelum 75 detik (" .. keadaan.Pesanan[1].Status .. ")")
+	for _ = 1, 80 do d.Maju(0.1) end
+	cek(aksi("keadaan").Pesanan[1].Status == "Sampai", "kurir sampai setelah 75 detik")
+	cek(d.BacaStok().AyamGoreng.Sisa == sebelum, "stok belum bertambah sebelum diterima")
+	local model = d.Ws:FindFirstChild("KurirPasok")
+	cek(model ~= nil, "kurir muncul")
+	local prompt = model.PaketKurir.ProximityPrompt
+	prompt.Triggered:Fire(d.Pemain)
+	d.Maju(2)
+	cek(d.BacaStok().AyamGoreng.Sisa == sebelum + 12, "Terima Barang menambah tepat 12 ayam")
+	prompt.Triggered:Fire(d.Pemain)
+	cek(d.BacaStok().AyamGoreng.Sisa == sebelum + 12, "paket tidak bisa diterima dua kali")
+	cek(d.Ws:FindFirstChild("KurirPasok") == nil, "kurir pergi setelah diterima")
+	uang = data.Uang
+	aksi("pesan", {Tempe = 2}, "Grosir", "tx4")
+	local id = aksi("keadaan").Pesanan[1].Id
+	cek(aksi("batal", id) == true and data.Uang == uang, "batal dalam 15 detik: refund penuh")
+	cek(aksi("batal", id) == false and data.Uang == uang, "tidak ada refund dua kali")
+	d.Maju(3); aksi("pesan", {Tempe = 1}, "Grosir", "tx5")
+	id = aksi("keadaan").Pesanan[1].Id
+	for _ = 1, 500 do d.Maju(0.1) end
+	cek(aksi("batal", id) == false, "setelah kurir berangkat tidak bisa batal")
+	data.Uang = 10000
+	for i = 1, 4 do d.Maju(3); aksi("pesan", {Beras = 1}, "Grosir", "m" .. i) end
+	cek(aksi("keadaan").Aktif == 3, "maksimal 3 pesanan aktif")
+	local kej = d.Sss.KejadianPelanggan
+	kej:Fire(d.Pemain, {Nama = "Bu Uji", Menu = {"Ayam Goreng"}, Salah = 1, Kurang = 1, Habis = false, Pergi = false, Rasio = 0.9})
+	local k2 = aksi("keadaan")
+	cek(#k2.Ulasan == 1 and k2.Ulasan[1].Bintang == 1 and k2.Ulasan[1].Sebab == "Salah", "kejadian buruk jadi ulasan bintang 1 dengan sebabnya")
+	for i = 1, 6 do kej:Fire(d.Pemain, {Nama = "Pak Uji", Menu = {"Tempe"}, Salah = 2, Kurang = 1, Habis = false, Pergi = true, Rasio = 1}) end
+	cek(d.Pemain:GetAttribute("PengaliJeda") > 1 and d.Pemain:GetAttribute("PengaliTip") < 1, "rating jelek: pelanggan dan tip berkurang (" .. d.Pemain:GetAttribute("RatingWarteg") .. ")")
+end
+
 print(gagal == 0 and "\nSEMUA LULUS" or "\n" .. gagal .. " GAGAL")
 if gagal > 0 then error("ada tes gagal") end

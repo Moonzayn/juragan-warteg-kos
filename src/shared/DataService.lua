@@ -73,6 +73,7 @@ local function defaultData()
 		TotalEarned = 0,
 		LastDaily = 0,
 		HutangStok = 0, -- hutang stok darurat, dilunasi otomatis dari penghasilan
+		Pasok = {Pesanan = {}, Ulasan = {}, Jumlah = {0, 0, 0, 0, 0}}, -- diisi PasokServer
 	}
 end
 
@@ -87,6 +88,20 @@ local function sanitize(raw)
 	result.TotalEarned = roundMoney(raw.TotalEarned)
 	result.LastDaily = math.clamp(math.floor(tonumber(raw.LastDaily) or 0), 0, os.time())
 	result.HutangStok = roundMoney(raw.HutangStok)
+	if type(raw.Pasok) == "table" then
+		local p = raw.Pasok
+		for i, pesanan in ipairs(type(p.Pesanan) == "table" and p.Pesanan or {}) do
+			if i <= 12 and type(pesanan) == "table" and type(pesanan.Id) == "string" and type(pesanan.Item) == "table" then
+				table.insert(result.Pasok.Pesanan, pesanan)
+			end
+		end
+		for i, u in ipairs(type(p.Ulasan) == "table" and p.Ulasan or {}) do
+			if i <= 30 and type(u) == "table" and tonumber(u.Bintang) then table.insert(result.Pasok.Ulasan, u) end
+		end
+		for i = 1, 5 do
+			result.Pasok.Jumlah[i] = math.max(0, math.floor(tonumber(type(p.Jumlah) == "table" and p.Jumlah[i]) or 0))
+		end
+	end
 	if type(raw.Upgrades) == "table" then
 		for name, def in pairs(DataService.UPGRADES) do
 			result.Upgrades[name] = math.clamp(math.floor(tonumber(raw.Upgrades[name]) or 0), 0, def.MaxLevel)
@@ -239,6 +254,16 @@ function DataService.SpendMoney(player, amount)
 	return true
 end
 
+-- Pengembalian dana: hanya menambah saldo (bukan penghasilan, tidak memotong hutang).
+function DataService.Refund(player, amount)
+	local d = DataService.Get(player)
+	if not d then return false end
+	d.Uang = math.min(roundMoney(d.Uang + roundMoney(amount)), 2^31 - 1)
+	syncLeaderstats(player)
+	fireChanged(player)
+	return true
+end
+
 -- Stok darurat: catat hutang, dilunasi dari penghasilan berikutnya.
 function DataService.AddStockDebt(player, amount)
 	local d = DataService.Get(player)
@@ -369,6 +394,7 @@ local function snapshot(d)
 		Uang = d.Uang, XP = d.XP, Level = d.Level, Rebirth = d.Rebirth,
 		Reputasi = d.Reputasi, Upgrades = table.clone(d.Upgrades),
 		TotalEarned = d.TotalEarned, LastDaily = d.LastDaily, HutangStok = d.HutangStok,
+		Pasok = d.Pasok,
 	}
 end
 

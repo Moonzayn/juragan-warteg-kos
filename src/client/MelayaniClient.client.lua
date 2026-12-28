@@ -173,7 +173,7 @@ barGaris.Active = false
 barGaris.Parent = barBawah
 
 local hintLabel = Tema.Label(barBawah, "HintKontrol",
-	"🖱 Klik: Pilih Menu    F  Sajikan Pesanan    B  Beli Stok    Tab  Lock / Unlock",
+	"🖱 Klik: Pilih Menu    F  Sajikan Pesanan    B  HP Stok    Tab  Lock / Unlock",
 	UDim2.fromOffset(520, 34), UDim2.new(), 12, true)
 hintLabel.AnchorPoint = Vector2.new(.5, .5)
 hintLabel.Position = UDim2.new(.5, 0, .5, 0)
@@ -189,7 +189,7 @@ local serveButton = button(barBawah, "Sajikan", "🍽️ SAJIKAN (F)", "Utama")
 serveButton.AnchorPoint = Vector2.new(1, .5)
 serveButton.FontFace = Tema.Font.EkstraTebal
 Tema.RadiusTombol(serveButton, Tema.Radius.Sajikan)
-local shopToggle = button(barBawah, "BeliStok", "📦 Beli Stok (B)", "Sekunder")
+local shopToggle = button(barBawah, "BeliStok", "📱 Stok (B)", "Sekunder")
 shopToggle.AnchorPoint = Vector2.new(1, .5)
 shopToggle.FontFace = Tema.Font.EkstraTebal
 local serveReason = Tema.Label(barBawah, "AlasanSajikan", "", UDim2.fromOffset(340, 24), UDim2.new(), 15, true)
@@ -576,7 +576,7 @@ local function updateLayout()
 	shopToggle.AnchorPoint = Vector2.new(0,.5)
 	shopToggle.Size = UDim2.fromOffset(bar.stok, desktop and px(64,48) or 52)
 	shopToggle.Position = UDim2.new(0, bar.xStok, .5, 0)
-	shopToggle.Text = desktop and "📦 Beli Stok (B)" or (bar.stok >= 112 and "Beli Stok" or "Stok")
+	shopToggle.Text = desktop and "📱 Stok (B)" or "Stok"
 	serveButton.Size = UDim2.fromOffset(bar.sajikan, desktop and px(75,52) or 52)
 	serveButton.Position = UDim2.new(1,-bar.tepi,.5,0)
 	exitButton.TextSize, shopToggle.TextSize, serveButton.TextSize = px(19,15), px(22,16), px(31,20)
@@ -1020,14 +1020,12 @@ local function updateOrder(data)
 	updateServingCursor()
 end
 
+-- Toko lama diganti aplikasi Pasok W (PasokHP.client.lua): tidak ada beli instan.
 local function setShopOpen(open)
-	shopOpen = open and active
-	shopFrame.Visible = shopOpen
-	shopShade.Visible = shopOpen
-	if shopOpen then
-		shopScale.Scale = .96
-		Tema.Animasikan(shopScale, Tema.Durasi.Panel, {Scale=1})
-	end
+	shopOpen = false
+	shopFrame.Visible, shopShade.Visible = false, false
+	local buka = ReplicatedStorage:FindFirstChild("BukaHPPasok")
+	if open and buka then buka:Fire() end
 	updateServingCursor()
 end
 
@@ -1246,11 +1244,7 @@ ContextActionService:BindAction("KeluarMelayani", function(_, state, input)
 	return Enum.ContextActionResult.Sink
 end, false, Enum.KeyCode.Q, Enum.KeyCode.Escape)
 
-ContextActionService:BindAction("BukaTokoStok", function(_, state)
-	if not active then return Enum.ContextActionResult.Pass end
-	if state == Enum.UserInputState.Begin then setShopOpen(not shopOpen) end
-	return Enum.ContextActionResult.Sink
-end, false, Tema.Pintasan.Stok)
+
 
 local function updateStartButton()
 	local ready = player:GetAttribute("DataLoaded") == true
