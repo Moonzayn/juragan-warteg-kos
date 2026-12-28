@@ -44,3 +44,8 @@ Patokan skala Roblox: 1 stud = 0,28 meter. Karakter/NPC dewasa tinggi sekitar 5,
 - Lauk dan baki: ukuran porsi nyata, baki sekitar 30x20 cm, piring 25 cm, gelas es teh 15 cm. Hitbox mengikuti ukuran baru ini, presisi klik dites ulang.
 - Jarak kamera ke etalase seperti orang berdiri melayani: etalase mengisi pandangan, pelanggan terlihat dari pinggang ke atas di seberang kaca.
 Tes: screenshot mode Lock dan Kursor, garis mata kamera sejajar mata NPC, lauk terbaca, 15 lauk terjangkau crosshair, klik presisi tetap nol selisih. Laporkan ukuran akhir etalase/NPC/kamera dalam stud dan meter.
+
+## Laporan Zet 28 Des 2026 — pembagian kerja baru
+Pemilik setuju: Zet + otak kedua menulis kode, Codex hanya pasang/tes/fix di Studio.
+Sudah ditulis Zet: modul src/shared/SkalaWarteg.lua (skala 1:1, 1 stud=0,28m, mata 5,2 stud, etalase meja 1,1m, kaca atas 1,6m, baki/piring/gelas ukuran nyata) dan kamera melayani di MelayaniServer kini dihitung dari skala itu: sejajar mata pelanggan, dekat di belakang etalase, pandang sedikit turun, menimpa titik kamera lama di place. GUI P0-P2 ternyata sudah dikerjakan Codex (commit 4c70987, a79549b, e933626), tidak ditulis ulang.
+Instruksi Codex: pull, Rojo sync, tes Play, screenshot HUD/FPS Lock/Kursor, sesuaikan skala model di place (etalase, NPC, lauk, meja, pintu) ke konstanta SkalaWarteg, tes presisi klik ulang, laporkan error runtime apa adanya di bawah file ini. Jangan menulis ulang GUI/kamera kecuali fix hasil tes.

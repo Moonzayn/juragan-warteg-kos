@@ -65,6 +65,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local DataService = require(ServerScriptService:WaitForChild("DataService", 10))
 local siapkanLauk = require(ServerScriptService:WaitForChild("SiapkanBaki", 10))
+local Skala = require(ReplicatedStorage:WaitForChild("SkalaWarteg", 10))
 -- Stok global warteg (satu warteg bersama), persisten antar restart.
 local localPlaytest = RunService:IsStudio() and game.PlaceId == 0
 local stockStore = not localPlaytest and DataStoreService:GetDataStore("JuraganWartegStokV2") or nil
@@ -150,6 +151,26 @@ local right = forward:Cross(Vector3.yAxis).Unit
 
 local cameraPoint = points:FindFirstChild("Camera")
 	or createPoint(points, "Camera", etalasePos - forward * 5 + Vector3.new(0, 3.5, 0), etalasePos + forward * 7)
+-- Kamera sejajar mata pelanggan (skala 1:1): tinggi mata dari lantai etalase,
+-- dekat di belakang etalase, pandang sedikit turun ke baki. Menimpa titik
+-- kamera lama di place yang terlalu tinggi/jauh.
+do
+	local floorY = etalasePos.Y
+	if etalase:IsA("Model") then
+		local cf, size = etalase:GetBoundingBox()
+		floorY = cf.Position.Y - size.Y / 2
+	elseif etalase:IsA("BasePart") then
+		floorY = etalase.Position.Y - etalase.Size.Y / 2
+	end
+	local flatForward = Vector3.new(forward.X, 0, forward.Z)
+	flatForward = flatForward.Magnitude > 0.01 and flatForward.Unit or Vector3.new(0, 0, -1)
+	local eye = Vector3.new(etalasePos.X, floorY + Skala.MATA, etalasePos.Z)
+		- flatForward * Skala.KAMERA_JARAK_KE_ETALASE
+	local look = eye + flatForward * 6 - Vector3.new(0, Skala.KAMERA_TURUN_PANDANG, 0)
+	cameraPoint.CFrame = CFrame.lookAt(eye, look)
+	cameraPoint:SetAttribute("FieldOfView", Skala.KAMERA_FOV)
+	cameraPoint:SetAttribute("EyeHeightStud", Skala.MATA)
+end
 local zonePoint = points:FindFirstChild("ZoneMelayani")
 	or createPoint(points, "ZoneMelayani", etalasePos - forward * 4, etalasePos)
 zonePoint.Size = Vector3.new(12, 7, 8)

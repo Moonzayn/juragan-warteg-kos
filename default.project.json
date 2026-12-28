@@ -4,12 +4,19 @@
     "$className": "DataModel",
     "ReplicatedStorage": {
       "$ignoreUnknownInstances": true,
-      "TemaWarteg": { "$path": "src/shared/TemaWarteg.lua" }
+      "TemaWarteg": {
+        "$path": "src/shared/TemaWarteg.lua"
+      },
+      "SkalaWarteg": {
+        "$path": "src/shared/SkalaWarteg.lua"
+      }
     },
     "ServerScriptService": {
       "$path": "src/server",
       "$ignoreUnknownInstances": true,
-      "DataService": { "$path": "src/shared/DataService.lua" }
+      "DataService": {
+        "$path": "src/shared/DataService.lua"
+      }
     },
     "StarterPlayer": {
       "StarterPlayerScripts": {
