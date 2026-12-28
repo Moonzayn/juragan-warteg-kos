@@ -116,3 +116,13 @@ Tes terisolasi, satu tombol satu snapshot, pemilik menekan fisik:
 2. Tekan B saja. Snapshot: panel stok terbuka, kursor bebas. B lagi: tertutup, mode kembali sebelumnya.
 3. Tekan Q saja. Snapshot: keluar zona, kamera standar. Jangan masuk zona lagi sebelum snapshot diambil.
 Kalau ada yang gagal terisolasi, tambahkan print debug sementara di handler tombol itu (KeyCode, active, shopOpen, preferLock), baca Output, perbaiki penyebabnya, hapus print, tes ulang. Laporkan per tombol, commit, push.
+
+## Hasil tes isolasi input Tab/B/Q — Play Test Studio 28 Des 2026
+
+Tes dijalankan terpisah dengan input keyboard Play Test satu tombol per snapshot; sebelum tiap pengujian dipastikan sesi melayani aktif di zona.
+
+1. **Tab saja:** baseline `LOCK`, `LockCenter`, ikon mouse false, panel tertutup, kamera Scriptable. Satu keypress Tab menghasilkan `KURSOR`, `MouseBehavior=Default`, ikon mouse true, panel tertutup, kamera tetap Scriptable. **Lulus.** Tab kedua mengembalikan LOCK dan LockCenter.
+2. **B saja:** baseline LOCK. Satu keypress B menghasilkan indikator KURSOR, mouse Default/terlihat, dan `PanelStok.Visible=true`. **Lulus.** B kedua menutup panel dan mengembalikan LOCK/LockCenter (mode sebelum panel).
+3. **Q saja:** baseline dipastikan LOCK aktif di zona sebelum keypress; tidak ada perpindahan karakter keluar zona pada pengujian ini. Satu keypress Q menghasilkan indikator KURSOR/non-serving, `MouseBehavior=Default`, ikon mouse true, panel tertutup, `CameraType=Custom`, dan FOV kembali 70. **Lulus.**
+
+Ketiga binding bekerja pada tes terisolasi. Snapshot gabungan sebelumnya memang tidak cukup untuk menilai Q karena karakter sudah dipindah keluar zona dan sesi dapat berubah/auto-start. Tidak perlu menambah print debug atau mengubah kode binding. Tidak ada perubahan kode pada tindak lanjut ini. Tes presisi klik 15 lauk/tepi/celah dan viewport kedua tetap belum dilakukan; lanjutkan sebagai tes manual pemilik/Zet.
