@@ -352,21 +352,33 @@ local function tataHint()
 	hintLabel.Position = UDim2.new(0, hintLabel.Position.X.Offset, .5, serveReason.Visible and -12 or 0)
 end
 
+-- Komputer kasir berdiri di kanan atas; bon pemain pindah ke samping saldo
+-- supaya tidak menutupi layarnya (hanya layar lebar).
+local function bonDiKiri(lebarLayar)
+	if not layoutTerakhir.Desktop or lebarLayar < 1100 or not workspace:FindFirstChild("KomputerKasirJW") then return nil end
+	return math.floor(moneyFrame.AbsolutePosition.X - layoutRoot.AbsolutePosition.X + moneyFrame.AbsoluteSize.X) + 12
+end
+
 local function tataBon()
 	if not currentOrder then return end
 	local size = layoutRoot.AbsoluteSize
 	if size.X <= 0 or size.Y <= 0 then return end
 	local s, desktop = layoutTerakhir.SkalaTeks, layoutTerakhir.Desktop
 	local atas = HUD.atas(size.X, size.Y, s, desktop)
+	local kiri = bonDiKiri(size.X)
+	if kiri then atas.yBon = 8 end
 	local b = HUD.bon(atas, size.Y, desktop, s, #currentOrder.Items, #(currentOrder.WrongItems or {}), batasBaki, barBawah.Size.Y.Offset)
 	local padat = b.ringkas
 	local lama = ukuranBon
-	if lama and lama.h == b.h and lama.w == b.w and lama.y == b.y and lama.ringkas == padat then return end
+	if lama and lama.h == b.h and lama.w == b.w and lama.y == b.y and lama.ringkas == padat and lama.kiri == kiri then return end
+	b.kiri = kiri
 	ukuranBon = b
 	orderFrame.Size = UDim2.fromOffset(b.w, b.h)
 	if b.diBar then
 		local bar = HUD.bar(size.X,desktop,s)
 		orderFrame.Position = UDim2.fromOffset(bar.hintX+math.floor(b.w/2), b.y)
+	elseif kiri then
+		orderFrame.Position = UDim2.fromOffset(kiri + b.w, b.y)
 	else
 		orderFrame.Position = UDim2.new(1,desktop and -math.floor(size.X*.008) or -8,0,b.y)
 	end
@@ -374,7 +386,9 @@ local function tataBon()
 	orderHeader.Size = UDim2.new(1, 0, 0, b.kepala)
 	orderTitle.Position = UDim2.fromOffset(padat and 9 or 12, 0)
 	orderTitle.Size = UDim2.new(1, padat and -136 or -18, 1, 0)
+	local total = currentOrder.Bon and Tema.Rupiah(currentOrder.Bon.Total)
 	orderTitle.Text = padat and (b.w >= 245 and "Bon Pesanan" or "Bon") or "📋 Bon Pesanan"
+	if total then orderTitle.Text = (padat and "Bon · " or "📋 Bon · ") .. total end
 	orderTitle.TextSize = padat and 15 or math.floor(30*s)
 	local gulir = b.kanvas > b.ruang
 	rowsFrame.Position = UDim2.fromOffset(6, b.kepala+4)
@@ -798,7 +812,9 @@ local function perbaruiLabelBaki()
 	local s = desktop and math.min(1,layoutTerakhir.SkalaTeks) or 1
 	local batas = ukuran.Y
 	local atas = HUD.atas(ukuran.X,ukuran.Y,layoutTerakhir.SkalaTeks,desktop)
-	local kiriBon = ukuran.X-atas.lebarBon-18
+	local kiriBon, kananBon = ukuran.X-atas.lebarBon-18, ukuran.X
+	local kiri = bonDiKiri(ukuran.X)
+	if kiri then kiriBon, kananBon = kiri - 8, kiri + atas.lebarBon + 8 end
 	local ruang = {}
 	local berubah = poseTerakhir ~= camera.CFrame or fovTerakhir ~= camera.FieldOfView or layarTerakhir ~= ukuran
 	poseTerakhir, fovTerakhir, layarTerakhir = camera.CFrame, camera.FieldOfView, ukuran
@@ -811,7 +827,7 @@ local function perbaruiLabelBaki()
 		local r = label.Area
 		if r and r.x2 >= 0 and r.x1 <= ukuran.X and r.y2 > 0 and r.y1 < bawah then
 			table.insert(ruang,r)
-			if ukuranBon and r.x2 >= kiriBon then
+			if ukuranBon and r.x2 >= kiriBon and r.x1 <= kananBon then
 				batas = math.min(batas,r.y1)
 			end
 		end
@@ -820,7 +836,7 @@ local function perbaruiLabelBaki()
 		-- Sisakan ruang untuk label belakang, termasuk ketika kamera menoleh.
 		local ruangAtas = desktop and 40*s or 0
 		local limit = math.floor(batas - ruangAtas)
-		if desktop and limit < atas.yBon + 60 then limit = math.floor(batas) end
+		if desktop and limit < (kiri and 8 or atas.yBon) + 60 then limit = math.floor(batas) end
 		if limit ~= batasBaki then
 			batasBaki = limit
 			tataBon()
@@ -829,6 +845,11 @@ local function perbaruiLabelBaki()
 	local kananJam = ukuran.X-atas.kananJam
 	local kiriJam = kananJam-atas.jam-(desktop and math.floor(136*layoutTerakhir.SkalaTeks)+12 or 0)
 	table.insert(ruang,{x1=kiriJam, y1=atas.yJam, x2=kananJam, y2=atas.yJam+atas.tinggiJam})
+	-- Label baki tidak boleh menimpa monitor kasir.
+	local monitor = workspace:FindFirstChild("KomputerKasirJW")
+	local layarKasir = monitor and monitor:FindFirstChild("LayarGUI")
+	local areaKasir = layarKasir and proyeksi(layarKasir)
+	if areaKasir then table.insert(ruang, areaKasir) end
 	for _, obj in ipairs({orderFrame, moneyFrame, modeLabel, logo}) do
 		if obj.Visible then
 			local pos = obj.AbsolutePosition - layoutRoot.AbsolutePosition

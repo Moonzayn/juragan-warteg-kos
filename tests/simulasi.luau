@@ -1,5 +1,6 @@
 -- Roblox API tiruan secukupnya + skenario. Dijalankan lewat tests/jalankan.py.
 local waktu, antrean, nomor
+local bonTerakhir
 local function jadwal(kapan, benang, ...)
 	nomor += 1
 	table.insert(antrean, {kapan, nomor, benang, table.pack(...)})
@@ -123,6 +124,8 @@ local function dunia(opsi)
 	rawset(ws, "Raycast", function(_, awal) return opsi.Halangan and opsi.Halangan(awal) or nil end)
 	rawset(L("RunService"), "IsStudio", function() return true end)
 	rawset(L("HttpService"), "GenerateGUID", function() nomor += 1; return "id" .. nomor end)
+	-- Cukup untuk menyimpan tabel bon; isinya diperiksa lewat bonTerakhir.
+	rawset(L("HttpService"), "JSONEncode", function(_, t) bonTerakhir = t; return "json" end)
 	rawset(L("CollectionService"), "AddTag", function() end)
 	rawset(L("PathfindingService"), "CreatePath", function()
 		return {ComputeAsync = function(s, a, b) task.wait(0.05); s.a, s.b = a, b end, Status = opsi.RuteGagal and {Name = "NoPath"} or "ok",

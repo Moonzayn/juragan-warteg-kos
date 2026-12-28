@@ -419,15 +419,75 @@ local function cuacaSaatIni()
 	return folder and folder:GetAttribute("Cuaca") or nil
 end
 
+-- Bon Pesanan: satu tabel dibuat di sini, dibaca GUI pemain (event Order) dan
+-- layar komputer kasir (atribut ReplicatedStorage.BonKasir.State). Total tidak
+-- pernah dihitung di client.
+local bonKasir = ReplicatedStorage:FindFirstChild("BonKasir") or Instance.new("Folder")
+bonKasir.Name = "BonKasir"
+bonKasir.Parent = ReplicatedStorage
+local bonTahanSampai, bonTahanKe = 0, 0
+local nomorAntrean = 0
+
+local function hargaJual(data, nilai)
+	return math.floor(nilai * (1 + ((data and data.Upgrades.MenuEnak) or 0) * 0.15) + 0.5)
+end
+
+local function buatBon(customer)
+	local data = activeServer and DataService.Get(activeServer)
+	local items, nilai = {}, 0
+	local function tambah(nama, status)
+		table.insert(items, {Kunci = nama, Nama = CONFIG.MENU[nama].Nama, Jumlah = 1,
+			Harga = hargaJual(data, CONFIG.MENU[nama].Harga), Status = status})
+	end
+	for _, nama in ipairs(customer.Order) do
+		local selesai = customer.Taken[nama]
+		tambah(nama, selesai and "selesai" or ((stocks[nama] or 0) <= 0 and "habis" or "belum"))
+		nilai += CONFIG.MENU[nama].Harga
+	end
+	for _, nama in ipairs(customer.WrongItems) do tambah(nama, "salah") end
+	local subtotal = hargaJual(data, nilai)
+	local pengali = activeServer and DataService.MoneyMultiplier(activeServer) or 1
+	local lengkap = true
+	for _, nama in ipairs(customer.Order) do lengkap = lengkap and customer.Taken[nama] == true end
+	return {
+		Id = customer.Id, Nama = customer.Nama, Nomor = customer.Nomor,
+		Items = items, Subtotal = subtotal, Total = math.floor(subtotal * pengali + 0.5),
+		Status = customer.Wrong > 0 and "SALAH" or (lengkap and "SIAP" or "BARU"),
+		Sejak = customer.FrontSinceServerTime, Sabar = customer.Patience or CONFIG.PATIENCE_SECONDS,
+	}
+end
+
+-- tahan > 0: keadaan akhir (lunas/kesal) dibiarkan tampil dulu sebelum idle.
+local function terbitkanBon(bon, tahan)
+	if not bon then
+		if os.clock() < bonTahanSampai then return end
+		bon = {Status = "IDLE"}
+	end
+	bonTahanKe += 1
+	bonTahanSampai = tahan and os.clock() + tahan or 0
+	bonKasir:SetAttribute("State", HttpService:JSONEncode(bon))
+	if tahan then
+		local ke = bonTahanKe
+		task.delay(tahan + 0.05, function()
+			if bonTahanKe == ke then bonKasir:SetAttribute("State", HttpService:JSONEncode({Status = "IDLE"})) end
+		end)
+	end
+end
+terbitkanBon(nil)
+
 local function sendFrontState()
 	if not activeServer then return end
 	local customer = queue[1]
 	-- Bon baru muncul setelah pelanggan benar-benar sampai di depan etalase.
 	if not customer or not customer.FrontSince then
+		terbitkanBon(nil)
 		Event:FireClient(activeServer, "Order", nil)
 		return
 	end
+	local bon = buatBon(customer)
+	terbitkanBon(bon)
 	Event:FireClient(activeServer, "Order", {
+		Bon = bon,
 		Id = customer.Id,
 		Items = customer.Order,
 		Taken = customer.Taken,
@@ -641,10 +701,16 @@ local function berangkat(customer)
 		balikPulang(customer, "Panjang")
 		return
 	end
+	nomorAntrean += 1
+	customer.Nomor = nomorAntrean
 	table.insert(queue, customer)
 	shiftQueue()
 end
 
+local NAMA_PELANGGAN = {
+	"Bu Rina", "Pak Budi", "Mas Agus", "Mbak Sari", "Bang Jali", "Bu Tini", "Pak Harto", "Mas Dimas",
+	"Mbak Wulan", "Kak Nisa", "Bang Ucok", "Teh Lilis", "Mas Bayu", "Bu Endang", "Pak Slamet", "Dek Rara",
+}
 local function spawnCustomer()
 	-- Yang masih di jalan ikut dihitung, jadi slot antrean selalu cukup.
 	if not activeServer or #queue + jumlahPerjalanan() >= CONFIG.MAX_QUEUE then return end
@@ -711,6 +777,7 @@ local function spawnCustomer()
 		Done = false,
 		Tipe = tipe,
 		Asal = asal,
+		Nama = NAMA_PELANGGAN[math.random(1, #NAMA_PELANGGAN)],
 		Laju = info.Laju * (0.95 + math.random() * 0.1),
 	}
 	perjalanan[customer] = os.clock()
@@ -760,6 +827,8 @@ local function endService(player)
 	startPrompt.Enabled = true
 	player:SetAttribute("SedangMelayani", false)
 	Event:FireClient(player, "Service", {Active = false})
+	bonTahanSampai = 0
+	terbitkanBon(nil)
 	for _, customer in ipairs(queue) do
 		ucapAlasan(customer, "Tutup")
 		customer.Bubar = true
@@ -890,6 +959,18 @@ ServeOrder.OnServerEvent:Connect(function(player, customerId)
 	DataService.AddXP(player, xpGain)
 	DataService.AddReputation(player, sempurna and 1 or -1)
 
+	do
+		local bon = buatBon(customer)
+		local tunai = payment
+		for _, pecahan in {5, 10, 20, 50, 100} do
+			if payment <= pecahan then tunai = pecahan break end
+			tunai = math.ceil(payment / pecahan) * pecahan
+		end
+		bon.Status, bon.Tip, bon.Total, bon.Potongan = "LUNAS", tip, payment, potongan
+		bon.Tunai, bon.Kembalian = tunai, tunai - payment
+		terbitkanBon(bon, 3.5)
+	end
+
 	Event:FireClient(player, "Served", {
 		CustomerPosition = customer.Model:GetPivot().Position,
 		Subtotal = subtotal, Tip = tip, Payment = bersih, XP = xpGain,
@@ -934,6 +1015,7 @@ BuyStock.OnServerEvent:Connect(function(player, itemName)
 	updateStockVisual(itemName)
 	broadcastStock(itemName)
 	queueStockSave()
+	sendFrontState()
 end)
 
 GetInitialState.OnServerInvoke = function(player)
@@ -985,6 +1067,11 @@ RunService.Heartbeat:Connect(function()
 			notify(activeServer, "Pelanggan kehabisan kesabaran. Reputasi -2", "Error")
 		end
 		ucapAlasan(customer, "Habis")
+		do
+			local bon = buatBon(customer)
+			bon.Status = "KESAL"
+			terbitkanBon(bon, 2.5)
+		end
 		leaveNPC(customer, false)
 		shiftQueue()
 	end
