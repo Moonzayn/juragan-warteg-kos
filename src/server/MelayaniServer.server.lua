@@ -438,6 +438,12 @@ local function plateCount(customer)
 	return customer.Plate and #customer.Plate or 0
 end
 
+-- Cuaca otoritatif dari CuacaServer; nil bila belum siap.
+local function cuacaSaatIni()
+	local folder = ReplicatedStorage:FindFirstChild("CuacaState")
+	return folder and folder:GetAttribute("Cuaca") or nil
+end
+
 local function sendFrontState()
 	if not activeServer then return end
 	local customer = queue[1]
@@ -454,7 +460,7 @@ local function sendFrontState()
 		Plate = customer.Plate,
 		WrongItems = customer.WrongItems,
 		FrontSinceServerTime = customer.FrontSinceServerTime or workspace:GetServerTimeNow(),
-		Patience = CONFIG.PATIENCE_SECONDS,
+		Patience = customer.Patience or CONFIG.PATIENCE_SECONDS,
 	})
 end
 
@@ -463,6 +469,9 @@ local function shiftQueue()
 		customer.QueueIndex = index
 		if index == 1 and not customer.FrontSince then
 			-- Kesabaran & tip dihitung sejak pelanggan di depan antrean.
+			-- Hujan: pelanggan lebih sabar (+30%).
+			customer.Patience = cuacaSaatIni() == "Hujan"
+				and math.floor(CONFIG.PATIENCE_SECONDS * 1.3) or CONFIG.PATIENCE_SECONDS
 			customer.FrontSince = os.clock()
 			customer.FrontSinceServerTime = workspace:GetServerTimeNow()
 		end
@@ -532,6 +541,23 @@ local function spawnCustomer()
 		local pick = math.random(1, limit)
 		table.insert(order, table.remove(pool, pick))
 		if pickFrom > 0 then pickFrom -= 1 end
+	end
+	-- Cuaca panas: pesanan hampir selalu menyertakan minuman berstok.
+	if cuacaSaatIni() == "Panas" and count >= 2 then
+		local minuman = {"EsTeh", "Kopi", "EsJeruk"}
+		local adaMinuman = false
+		for _, name in ipairs(order) do
+			if table.find(minuman, name) then adaMinuman = true break end
+		end
+		if not adaMinuman then
+			for _, name in ipairs(minuman) do
+				if itemObjects[name] and (stocks[name] or 0) > 0 and data.Level >= CONFIG.MENU[name].Level
+					and not table.find(order, name) then
+					order[#order] = name
+					break
+				end
+			end
+		end
 	end
 	local customer = {
 		Id = HttpService:GenerateGUID(false),
@@ -783,7 +809,7 @@ RunService.Heartbeat:Connect(function()
 	if now - lastPatienceCheck < 0.25 then return end
 	lastPatienceCheck = now
 	local customer = queue[1]
-	if customer and customer.FrontSince and now - customer.FrontSince >= CONFIG.PATIENCE_SECONDS then
+	if customer and customer.FrontSince and now - customer.FrontSince >= (customer.Patience or CONFIG.PATIENCE_SECONDS) then
 		table.remove(queue, 1)
 		if activeServer then
 			DataService.AddReputation(activeServer, -2)
@@ -812,7 +838,9 @@ task.spawn(function()
 			if hour >= range[1] and hour < range[2] then busy = true break end
 		end
 		local interval = busy and CONFIG.SPAWN_INTERVAL_BUSY or CONFIG.SPAWN_INTERVAL_NORMAL
-		task.wait(math.random(interval[1], interval[2]))
+		local jeda = math.random(interval[1], interval[2])
+		if cuacaSaatIni() == "Hujan" then jeda = math.floor(jeda * 1.5) end
+		task.wait(jeda)
 		spawnCustomer()
 	end
 end)

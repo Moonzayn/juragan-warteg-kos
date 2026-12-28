@@ -139,3 +139,6 @@ Perbaiki yang gagal, tes ulang, laporkan per poin, commit, push.
 
 ## Perbaikan nama tampilan lauk (Zet, 28 Des 18:59 WIB)
 Label GUI tidak lagi menampilkan ID mentah seperti TahuGoreng/NasiPutih. CONFIG.MENU kini punya field Nama ("Tahu Goreng", "Nasi Putih", dst), dikirim ke client lewat GetInitialState, dipakai di label crosshair, kartu pesanan, panel stok, dan notifikasi stok. ID internal ServingItem/stok tidak berubah. Codex: pull sebelum tes klik, pastikan screenshot label terbaca "Tahu Goreng" bukan "TahuGoreng".
+
+## Cuaca + jam (Zet, 28 Des 19:00 WIB)
+Server baru CuacaServer: 1 hari game 12 menit nyata mulai 07.00, cuaca Cerah/Panas/Berawan/Hujan/Berangin berganti tiap 90-150 detik, Lighting ditween, lampu etalase/kasir menyala malam/hujan. Client baru CuacaClient: widget jam pill tengah atas (HH:MM + fase + cuaca) di HUD normal dan melayani, efek partikel hujan/angin/panas mengikuti kamera. Efek gameplay ringan: hujan pelanggan lebih jarang tapi sabar +30%, panas pesanan menyertakan minuman. Tes Codex: screenshot jam pagi/siang/malam, hujan (partikel + langit gelap + lampu), berangin, panas; pastikan widget tidak menutupi kartu pesanan/saldo dan emitter berhenti saat cuaca berganti.
