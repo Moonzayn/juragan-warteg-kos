@@ -24,3 +24,12 @@ Pemilik: view terlalu jauh, sulit melihat lauk. Screenshot menunjukkan kamera ti
 - FOV jangan terlalu lebar sampai lauk tepi terdistorsi. Batas menoleh kiri-kanan dan atas-bawah sesuaikan supaya semua lauk terjangkau crosshair tanpa kamera keluar dari posisi.
 - Mode Lock dan Kursor posisi kamera sama persis, pindah mode tidak menggeser view.
 - Tes: screenshot sebelum/sesudah dari posisi sama, semua 15 lauk terlihat, label nama lauk terbaca, kartu pesanan tidak menutupi lauk.
+
+## Tugas GUI profesional — Warteg Modern Bersih (prioritas pemilik)
+Spesifikasi lengkap: docs/GUI-WARTEG.md. Modul tema: src/shared/TemaWarteg.lua. Mockup arah visual ada di pemilik/Zet, jangan salin 1:1, ikuti spesifikasi.
+Kerjakan bertahap, push tiap tahap:
+P0: pakai TemaWarteg sebagai satu-satunya sumber warna/font/radius; komponen tombol/kartu/bar/toast; HUD normal (pill uang+pasif, level+bar XP, reputasi, rebirth, tombol Juragan/Harian/Setting); mode melayani FPS (uang kecil, kartu pesanan struk kanan atas + bar kesabaran berwarna, crosshair titik+4 garis berubah warna, label lauk di bawah crosshair, KELUAR/BELI STOK/SAJIKAN kuning terbesar, SAJIKAN nonaktif dengan alasan). Sembunyikan elemen sekunder saat FPS. Hilangkan bubble pesanan dobel dan panel hitam lama.
+P1: panel stok grid (desktop 3 kolom, mobile 2), tab Semua/Menipis/Terkunci, kartu ikon+nama+stok+harga+tombol Beli, terkunci gembok+level. Buka panel bebaskan kursor, tutup kembalikan mode sebelumnya.
+P2: panel Juragan tab Upgrade/Rebirth/Bonus Harian/Gamepass sesuai spesifikasi, toast, uang melayang, tween <=0,25dtk.
+Aturan: jangan TextScaled di mana-mana, target sentuh min 48x48, margin aman, hormati GuiInset, tes 1280x720 dan jendela kecil. Harga/transaksi tetap divalidasi server, GUI hanya tampilan. Ikon emoji sementara boleh, tandai TODO ikon custom.
+Tes tiap tahap: screenshot HUD, FPS Lock, FPS Kursor, panel stok, panel Juragan. Laporkan di bawah file ini.
