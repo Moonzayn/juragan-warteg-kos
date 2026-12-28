@@ -73,8 +73,8 @@ local function sesuaikanUkuran()
 	if player:GetAttribute("SedangMelayani") and layout.Desktop and ukuran.X >= 1100
 		and workspace:FindFirstChild("KomputerKasirJW") then
 		pillJam.Size = UDim2.fromOffset(lebarHari, atas.tinggiJam)
-		pillHari.Position = UDim2.fromOffset(8, 150)
-		pillJam.Position = UDim2.fromOffset(8, 150 + atas.tinggiJam + 6)
+		pillHari.Position = UDim2.fromOffset(8, 182)
+		pillJam.Position = UDim2.fromOffset(8, 182 + atas.tinggiJam + 6)
 	end
 	teksHari.TextSize = math.max(14, math.floor(20*skala))
 	teksJam.TextSize = math.max(15, math.floor((ringkas and 17 or 23)*skala))

@@ -1110,6 +1110,13 @@ local function setActive(value, suppliedCamera)
 	end
 end
 
+-- input.Position tidak menghitung inset bar atas, sedangkan ViewportPointToRay
+-- memakai koordinat viewport penuh. Tanpa ini baki terpilih 58 px di atas penunjuk.
+local function titikViewport(input)
+	local inset = GuiService:GetGuiInset()
+	return Vector2.new(input.Position.X + inset.X, input.Position.Y + inset.Y)
+end
+
 local function raycastTarget(pointerPosition)
 	local position = locked and camera.ViewportSize * 0.5 or pointerPosition or cursorPoint
 	if not position then
@@ -1167,7 +1174,7 @@ UserInputService.InputChanged:Connect(function(input)
 	if active and not locked and input.UserInputType == Enum.UserInputType.MouseMovement then
 		-- Use the same viewport coordinates for hover and the MouseButton1 event.
 		waktuKetuk = 0
-		cursorPoint = Vector2.new(input.Position.X, input.Position.Y)
+		cursorPoint = titikViewport(input)
 		return
 	end
 	if not locked then return end
@@ -1195,7 +1202,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	if processed then return end
 	if shopOpen then return end
 	if input.UserInputType == Enum.UserInputType.MouseButton1 then
-		local position = Vector2.new(input.Position.X, input.Position.Y)
+		local position = titikViewport(input)
 		if not locked then cursorPoint = position end
 		pickTarget(position)
 	elseif input.UserInputType == Enum.UserInputType.Touch then
@@ -1211,7 +1218,7 @@ UserInputService.InputEnded:Connect(function(input, processed)
 		lastTouchPosition = nil
 		if active and not processed and not shopOpen and not touchMoved then
 			-- Pertahankan badge setelah ketuk, sampai ketuk berikutnya.
-			cursorPoint = Vector2.new(input.Position.X, input.Position.Y)
+			cursorPoint = titikViewport(input)
 			waktuKetuk = os.clock() + 1.5
 			pickTarget(cursorPoint)
 		end
