@@ -46,7 +46,8 @@ DataService.UPGRADES = {
 	Cabang = {Display = "Cabang", BasePrice = 12000, MaxLevel = 10, Effect = "+35% semua uang per level"},
 }
 
-local dataStore = DataStoreService:GetDataStore(DataService.CONFIG.DATASTORE_NAME)
+local localPlaytest = game:GetService("RunService"):IsStudio() and game.PlaceId == 0
+local dataStore = not localPlaytest and DataStoreService:GetDataStore(DataService.CONFIG.DATASTORE_NAME) or nil
 local sessions = {} -- [player] = {Data=..., Loaded=bool, SetupStarted=bool, Passes={}}
 local changedCallbacks = {}
 
@@ -366,7 +367,7 @@ end
 -- menimpa data asli dengan nilai default.
 function DataService.Save(player)
 	local s = session(player)
-	if not s or not s.Loaded then return false end
+	if not s or not s.Loaded or not dataStore then return false end
 	local data = snapshot(s.Data)
 	local ok, err = pcall(function()
 		dataStore:UpdateAsync("Player_" .. player.UserId, function() return data end)
@@ -381,8 +382,8 @@ local function setupPlayer(player)
 	player:SetAttribute("DataLoaded", false)
 	createLeaderstats(player)
 
-	local loadedData = nil
-	for attempt = 1, DataService.CONFIG.LOAD_RETRIES do
+	local loadedData = localPlaytest and sanitize(nil) or nil
+	for attempt = 1, localPlaytest and 0 or DataService.CONFIG.LOAD_RETRIES do
 		local ok, result = pcall(function()
 			return dataStore:GetAsync("Player_" .. player.UserId)
 		end)

@@ -66,7 +66,8 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local DataService = require(ServerScriptService:WaitForChild("DataService", 10))
 -- Stok global warteg (satu warteg bersama), persisten antar restart.
-local stockStore = DataStoreService:GetDataStore("JuraganWartegStokV2")
+local localPlaytest = RunService:IsStudio() and game.PlaceId == 0
+local stockStore = not localPlaytest and DataStoreService:GetDataStore("JuraganWartegStokV2") or nil
 local stockLoaded = false
 local stockSaveQueued = false
 
@@ -203,8 +204,9 @@ local function createStockLabel(name, object)
 	local gui = adornee:FindFirstChild("StockGui") or Instance.new("BillboardGui")
 	gui.Name = "StockGui"
 	gui.Size = UDim2.fromOffset(120, 42)
-	gui.StudsOffset = Vector3.new(0, 1.5, 0)
-	gui.AlwaysOnTop = true
+	gui.StudsOffset = Vector3.new(0, 0.9, 0)
+	gui.AlwaysOnTop = false
+	gui.Enabled = false
 	gui.MaxDistance = 45
 	gui.Adornee = adornee
 	gui.Parent = adornee
@@ -258,6 +260,7 @@ end
 -- Muat stok global tersimpan. Gagal muat = pakai stok awal dan TIDAK save,
 -- supaya tidak menimpa stok asli.
 task.spawn(function()
+	if not stockStore then return end
 	for attempt = 1, 3 do
 		local ok, saved = pcall(function() return stockStore:GetAsync("StokGlobal") end)
 		if ok then
@@ -328,6 +331,13 @@ local function isNearStation(player)
 end
 
 local function setAnimation(model, animationName)
+	if model:GetAttribute("RigNPC") then
+		if model:GetAttribute("KlipNPC") ~= animationName then
+			model:SetAttribute("MulaiKlipNPC", workspace:GetServerTimeNow())
+			model:SetAttribute("KlipNPC", animationName)
+		end
+		return
+	end
 	local id = CONFIG.ANIMATIONS[animationName]
 	if not id or id <= 0 then return end
 	local humanoid = model:FindFirstChildOfClass("Humanoid")
@@ -356,6 +366,7 @@ local function ensurePrimary(model)
 	return model.PrimaryPart
 end
 
+local movementTweens = {}
 local function moveNPC(model, targetPart, speed)
 	if not model.Parent or not targetPart then return false end
 	local humanoid = model:FindFirstChildOfClass("Humanoid")
@@ -381,20 +392,28 @@ local function moveNPC(model, targetPart, speed)
 			descendant.CanCollide = false
 		end
 	end
+	local previous = movementTweens[model]
+	if previous then previous:Cancel() end
 	local start = model:GetPivot()
-	local destination = CFrame.lookAt(targetPart.Position, targetPart.Position + targetPart.CFrame.LookVector)
-	local distance = (start.Position - destination.Position).Magnitude
-	local value = Instance.new("CFrameValue")
-	value.Value = start
-	local connection = value:GetPropertyChangedSignal("Value"):Connect(function()
-		if model.Parent then model:PivotTo(value.Value) end
+	local destination = targetPart.CFrame
+	local offset = destination.Position - start.Position
+	local travel = Vector3.new(offset.X, 0, offset.Z)
+	local facing = travel.Magnitude > 0.05 and CFrame.lookAt(Vector3.zero, travel).Rotation or destination.Rotation
+	local value = Instance.new("NumberValue")
+	local connection = value.Changed:Connect(function(alpha)
+		if not model.Parent then return end
+		local rotation = facing:Lerp(destination.Rotation, math.clamp((alpha - 0.72) / 0.28, 0, 1))
+		if alpha < 0.16 then rotation = start.Rotation:Lerp(facing, alpha / 0.16) end
+		model:PivotTo(CFrame.new(start.Position:Lerp(destination.Position, alpha)) * rotation)
 	end)
-	local tween = TweenService:Create(value, TweenInfo.new(math.max(0.2, distance / (speed or 10)), Enum.EasingStyle.Linear), {Value = destination})
+	local tween = TweenService:Create(value, TweenInfo.new(math.max(0.2, offset.Magnitude / (speed or 10)), Enum.EasingStyle.Linear), {Value = 1})
+	movementTweens[model] = tween
 	tween:Play()
-	tween.Completed:Wait()
+	local result = tween.Completed:Wait()
+	if movementTweens[model] == tween then movementTweens[model] = nil end
 	connection:Disconnect()
 	value:Destroy()
-	return model.Parent ~= nil
+	return result == Enum.PlaybackState.Completed and model.Parent ~= nil
 end
 
 local function getHead(model)
@@ -491,8 +510,9 @@ local function shiftQueue()
 		end
 		task.spawn(function()
 			setAnimation(customer.Model, "Jalan")
-			moveNPC(customer.Model, queuePoints[index], 10)
-			if customer.Model.Parent then setAnimation(customer.Model, "AntreIdle") end
+			if moveNPC(customer.Model, queuePoints[index], 10) then
+				setAnimation(customer.Model, "AntreIdle")
+			end
 		end)
 	end
 	sendFrontState()
@@ -571,11 +591,15 @@ local function spawnCustomer()
 	table.insert(queue, customer)
 	updateBubble(customer)
 	setAnimation(model, "Jalan")
-	task.spawn(function()
-		moveNPC(model, queuePoints[customer.QueueIndex], 10)
-		if model.Parent then setAnimation(model, "AntreIdle") end
-	end)
-	if #queue == 1 then shiftQueue() end
+	if #queue == 1 then
+		shiftQueue()
+	else
+		task.spawn(function()
+			if moveNPC(model, queuePoints[customer.QueueIndex], 10) then
+				setAnimation(model, "AntreIdle")
+			end
+		end)
+	end
 end
 
 local function beginService(player)

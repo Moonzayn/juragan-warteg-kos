@@ -303,6 +303,32 @@ local serveButton = createButton(
 )
 serveButton.TextSize = 25
 
+local menuButton = createButton(gui, "JURAGAN (J)", UDim2.fromOffset(140, 42),
+	UDim2.new(1, -158, 1, -60), COLORS.Brown)
+menuButton.Name = "MenuJuragan"
+background.Visible = false
+
+local function setMenuOpen(open)
+	local serving = player:GetAttribute("SedangMelayani") == true
+	background.Visible = open and not serving
+	menuButton.Visible = not serving
+	menuButton.Text = background.Visible and "TUTUP (J)" or "JURAGAN (J)"
+	menuButton.Modal = background.Visible
+end
+
+menuButton.Activated:Connect(function()
+	setMenuOpen(not background.Visible)
+end)
+game:GetService("UserInputService").InputBegan:Connect(function(input, processed)
+	if not processed and input.KeyCode == Enum.KeyCode.J then
+		setMenuOpen(not background.Visible)
+	end
+end)
+player:GetAttributeChangedSignal("SedangMelayani"):Connect(function()
+	setMenuOpen(false)
+end)
+setMenuOpen(false)
+
 local serveInfo = createLabel(
 	servePanel,
 	"Masuk area belakang etalase / prompt Mulai Melayani. Kamera FPS, klik baki sesuai pesanan, lalu SAJIKAN. Tombol B untuk beli stok.",

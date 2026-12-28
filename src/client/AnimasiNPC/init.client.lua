@@ -1,0 +1,86 @@
+local CollectionService = game:GetService("CollectionService")
+local RunService = game:GetService("RunService")
+local clips = require(script:WaitForChild("KlipFBX"))
+
+local TAG = "PelangganWartegBerRig"
+local rigs = {}
+
+local function addRig(model)
+	local skin = model:FindFirstChild("Skin") or model:WaitForChild("Skin", 5)
+	if not skin or not model:IsDescendantOf(workspace) then return end
+	local bones = {}
+	local function collect(parent)
+		for _, bone in parent:GetChildren() do
+			if bone:IsA("Bone") then
+				local name = bone.Name:match("^NPC%d+_(.+)$")
+				if name then
+					table.insert(bones, {
+						Instance = bone,
+						Name = name,
+						ParentName = parent:IsA("Bone") and parent.Name:match("^NPC%d+_(.+)$") or nil,
+						Rest = model:GetPivot():ToObjectSpace(bone.WorldCFrame),
+					})
+					collect(bone)
+				end
+			end
+		end
+	end
+	collect(skin)
+	if #bones == 7 then
+		rigs[model] = {Bones = bones, Targets = {}, Previous = {}}
+	end
+end
+
+CollectionService:GetInstanceAddedSignal(TAG):Connect(addRig)
+CollectionService:GetInstanceRemovedSignal(TAG):Connect(function(model)
+	rigs[model] = nil
+end)
+for _, model in CollectionService:GetTagged(TAG) do
+	task.spawn(addRig, model)
+end
+
+local function sample(frames, time)
+	for index = 2, #frames do
+		local nextFrame = frames[index]
+		if nextFrame.Time >= time then
+			local previousFrame = frames[index - 1]
+			local alpha = (time - previousFrame.Time) / (nextFrame.Time - previousFrame.Time)
+			return previousFrame.SkinDelta, nextFrame.SkinDelta, alpha
+		end
+	end
+	return frames[#frames].SkinDelta, frames[#frames].SkinDelta, 0
+end
+
+RunService.PreRender:Connect(function()
+	local now = workspace:GetServerTimeNow()
+	for model, rig in rigs do
+		local clipName = model:GetAttribute("KlipNPC")
+		local clip = clips[clipName]
+		local startedAt = model:GetAttribute("MulaiKlipNPC")
+		if not clip or not startedAt then continue end
+
+		if rig.Clip ~= clipName then
+			rig.Clip = clipName
+			rig.Transition = now
+			for _, bone in rig.Bones do
+				rig.Previous[bone.Name] = bone.Instance.Transform
+			end
+		end
+
+		local speed = clipName == "Jalan" and 1.24 or 1
+		local time = (math.max(0, now - startedAt) * speed) % clip[#clip].Time
+		local first, second, alpha = sample(clip, time)
+		local blend = math.clamp((now - rig.Transition) / 0.16, 0, 1)
+		local mesh = rig.Bones[1].Instance.Parent
+		local meshFrame = model:GetPivot():ToObjectSpace(mesh.CFrame)
+		for _, bone in rig.Bones do
+			-- FBX skin deltas are stored in rig space. Convert each to its imported bone space.
+			local delta = first[bone.Name]:Lerp(second[bone.Name], alpha)
+			local target = delta * bone.Rest
+			rig.Targets[bone.Name] = target
+			local parent = rig.Targets[bone.ParentName] or meshFrame
+			local transform = (parent * bone.Instance.CFrame):ToObjectSpace(target)
+			bone.Instance.Transform = rig.Previous[bone.Name]:Lerp(transform, blend)
+		end
+	end
+end)

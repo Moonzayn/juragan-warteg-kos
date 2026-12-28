@@ -4,10 +4,14 @@
     "$className": "DataModel",
     "ServerScriptService": {
       "$path": "src/server",
+      "$ignoreUnknownInstances": true,
       "DataService": { "$path": "src/shared/DataService.lua" }
     },
     "StarterPlayer": {
-      "StarterPlayerScripts": { "$path": "src/client" }
+      "StarterPlayerScripts": {
+        "$path": "src/client",
+        "$ignoreUnknownInstances": true
+      }
     }
   }
 }

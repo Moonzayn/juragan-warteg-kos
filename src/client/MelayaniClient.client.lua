@@ -1,12 +1,13 @@
 --[[
 PENEMPATAN:
 Simpan file ini sebagai StarterPlayer/StarterPlayerScripts/MelayaniClient.client.lua.
-GUI, crosshair, highlight, kamera FPS, input mouse, input sentuh, dan panel stok dibuat otomatis.
+GUI, highlight, kamera FPS, input mouse, input sentuh, dan panel stok dibuat otomatis.
 ]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
 local ContextActionService = game:GetService("ContextActionService")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -41,6 +42,7 @@ local hoveredItem = nil
 local hoveredPart = nil
 local currentOrder = nil
 local draggingTouch = false
+local draggingCamera = false
 local touchMoved = false
 local lastTouchPosition = nil
 local lastZoneRequest = 0
@@ -48,6 +50,9 @@ local suppressAutoStart = false
 local shopOpen = false
 local savedCameraType
 local savedCameraSubject
+local savedFieldOfView
+local avatarTransparency = {}
+local avatarListener
 local savedMouseBehavior
 local savedMouseIcon
 
@@ -107,12 +112,14 @@ local startButton = button(gui, UDim2.fromOffset(230, 62), UDim2.new(0.5, -115, 
 local exitButton = button(gui, UDim2.fromOffset(145, 58), UDim2.new(1, -165, 0, 20), "KELUAR", Color3.fromRGB(165, 48, 42))
 exitButton.Visible = false
 local serveButton = button(gui, UDim2.fromOffset(220, 72), UDim2.new(0.5, -110, 1, -92), "SAJIKAN", Color3.fromRGB(85, 85, 85))
+serveButton.Name = "Sajikan"
 serveButton.Visible = false
 serveButton.Active = false
 
 local shopToggle = button(gui, UDim2.fromOffset(150, 54), UDim2.fromOffset(18, 20), "BELI STOK (B)", Color3.fromRGB(42, 90, 155))
 shopToggle.Visible = false
 local shopFrame = Instance.new("Frame")
+shopFrame.Name = "PanelStok"
 shopFrame.Size = UDim2.new(0, 350, 0.72, 0)
 shopFrame.Position = UDim2.fromOffset(18, 84)
 shopFrame.BackgroundColor3 = Color3.fromRGB(22, 25, 30)
@@ -137,8 +144,8 @@ listLayout.Padding = UDim.new(0, 8)
 listLayout.Parent = scroll
 
 local orderFrame = Instance.new("Frame")
-orderFrame.Size = UDim2.fromOffset(330, 210)
-orderFrame.Position = UDim2.new(1, -350, 0, 92)
+orderFrame.Size = UDim2.fromOffset(280, 144)
+orderFrame.Position = UDim2.new(1, -300, 0, 92)
 orderFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 28)
 orderFrame.BackgroundTransparency = 0.12
 orderFrame.Visible = false
@@ -146,26 +153,11 @@ orderFrame.Parent = gui
 corner(orderFrame, 16)
 stroke(orderFrame)
 local orderTitle = label(orderFrame, UDim2.new(1, -20, 0, 38), UDim2.fromOffset(10, 5), "PESANAN PELANGGAN", 20)
-local orderText = label(orderFrame, UDim2.new(1, -24, 1, -60), UDim2.fromOffset(12, 47), "", 17)
+local orderText = label(orderFrame, UDim2.new(1, -24, 1, -48), UDim2.fromOffset(12, 47), "", 17)
 orderText.TextXAlignment = Enum.TextXAlignment.Left
 orderText.TextYAlignment = Enum.TextYAlignment.Top
 
-local crosshair = Instance.new("Frame")
-crosshair.Name = "Crosshair"
-crosshair.Size = UDim2.fromOffset(6, 6)
-crosshair.AnchorPoint = Vector2.new(0.5, 0.5)
-crosshair.Position = UDim2.fromScale(0.5, 0.5)
-crosshair.BackgroundColor3 = Color3.new(1, 1, 1)
-crosshair.BorderSizePixel = 0
-crosshair.Visible = false
-crosshair.Parent = gui
-corner(crosshair, 6)
-local crossStroke = Instance.new("UIStroke")
-crossStroke.Color = Color3.new(0, 0, 0)
-crossStroke.Thickness = 2
-crossStroke.Parent = crosshair
-
-local targetName = label(gui, UDim2.fromOffset(270, 40), UDim2.new(0.5, -135, 0.5, 18), "", 19)
+local targetName = label(gui, UDim2.fromOffset(310, 34), UDim2.new(0.5, -155, 1, -134), "", 17)
 targetName.TextColor3 = Color3.fromRGB(255, 235, 120)
 targetName.Visible = false
 
@@ -177,8 +169,8 @@ corner(notification, 14)
 stroke(notification)
 
 local patienceBack = Instance.new("Frame")
-patienceBack.Size = UDim2.fromOffset(300, 18)
-patienceBack.Position = UDim2.new(1, -335, 0, 310)
+patienceBack.Size = UDim2.fromOffset(260, 12)
+patienceBack.Position = UDim2.new(1, -290, 0, 242)
 patienceBack.BackgroundColor3 = Color3.fromRGB(70, 70, 70)
 patienceBack.Visible = false
 patienceBack.Parent = gui
@@ -275,8 +267,22 @@ local function showNotification(text, kind)
 	end)
 end
 
+local function updateServingCursor()
+	if not active then return end
+	local readyToServe = currentOrder and currentOrder.Complete == true
+	local picking = not shopOpen and not readyToServe
+	closeShop.Modal = shopOpen
+	serveButton.Modal = readyToServe == true and not shopOpen
+	targetName.Visible = picking
+	highlight.Enabled = false
+	UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+	UserInputService.MouseIconEnabled = true
+end
+
 local function updateOrder(data)
 	currentOrder = data
+	serveButton.Visible = active and data ~= nil and data.Complete == true
+	updateServingCursor()
 	if not data then
 		orderFrame.Visible = false
 		patienceBack.Visible = false
@@ -302,11 +308,30 @@ end
 local function setShopOpen(open)
 	shopOpen = open and active
 	shopFrame.Visible = shopOpen
-	if active then
-		-- Panel toko butuh kursor bebas di desktop.
-		UserInputService.MouseBehavior = shopOpen and Enum.MouseBehavior.Default or Enum.MouseBehavior.LockCenter
-		UserInputService.MouseIconEnabled = shopOpen
+	updateServingCursor()
+end
+
+local function hideLocalAvatar(character)
+	local function hide(part)
+		if part:IsA("BasePart") then
+			avatarTransparency[part] = part.LocalTransparencyModifier
+			part.LocalTransparencyModifier = 1
+		end
 	end
+	if not character then return end
+	for _, part in character:GetDescendants() do hide(part) end
+	avatarListener = character.DescendantAdded:Connect(hide)
+end
+
+local function showLocalAvatar()
+	if avatarListener then
+		avatarListener:Disconnect()
+		avatarListener = nil
+	end
+	for part, transparency in avatarTransparency do
+		if part.Parent then part.LocalTransparencyModifier = transparency end
+	end
+	table.clear(avatarTransparency)
 end
 
 local function setActive(value, suppliedCamera)
@@ -318,25 +343,36 @@ local function setActive(value, suppliedCamera)
 	if suppliedCamera then cameraOrigin = suppliedCamera end
 	startButton.Visible = not value
 	exitButton.Visible = value
-	serveButton.Visible = value
+	serveButton.Visible = value and currentOrder ~= nil and currentOrder.Complete == true
 	shopToggle.Visible = value
-	crosshair.Visible = value
 	targetName.Visible = value
 	orderFrame.Visible = value and currentOrder ~= nil
 	patienceBack.Visible = value and currentOrder ~= nil
 	if value then
 		savedCameraType = camera.CameraType
 		savedCameraSubject = camera.CameraSubject
+		savedFieldOfView = camera.FieldOfView
 		savedMouseBehavior = UserInputService.MouseBehavior
 		savedMouseIcon = UserInputService.MouseIconEnabled
 		camera.CameraType = Enum.CameraType.Scriptable
-		UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
-		UserInputService.MouseIconEnabled = false
+		camera.FieldOfView = 77
+		hideLocalAvatar(player.Character)
+		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+		UserInputService.MouseIconEnabled = true
 		yaw, pitch = 0, 0
+		updateServingCursor()
 	else
+		draggingCamera = false
+		draggingTouch = false
+		lastTouchPosition = nil
+		updateOrder(nil)
+		closeShop.Modal = false
+		serveButton.Modal = false
 		setShopOpen(false)
 		highlight.Enabled = false
 		hoveredItem = nil
+		showLocalAvatar()
+		camera.FieldOfView = savedFieldOfView or camera.FieldOfView
 		camera.CameraType = savedCameraType or Enum.CameraType.Custom
 		camera.CameraSubject = savedCameraSubject or (player.Character and player.Character:FindFirstChildOfClass("Humanoid"))
 		UserInputService.MouseBehavior = savedMouseBehavior or Enum.MouseBehavior.Default
@@ -344,9 +380,9 @@ local function setActive(value, suppliedCamera)
 	end
 end
 
-local function raycastTarget()
-	local viewport = camera.ViewportSize
-	local ray = camera:ViewportPointToRay(viewport.X * 0.5, viewport.Y * 0.5)
+local function raycastTarget(position)
+	local inset = GuiService:GetGuiInset()
+	local ray = camera:ViewportPointToRay(position.X - inset.X, position.Y - inset.Y)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = player.Character and {player.Character} or {}
@@ -365,7 +401,7 @@ local function raycastTarget()
 		hoveredItem = nil
 		hoveredPart = nil
 		highlight.Enabled = false
-		targetName.Text = ""
+		targetName.Text = UserInputService.TouchEnabled and "Ketuk lauk • geser untuk menoleh" or "Klik lauk • tahan klik kanan untuk menoleh"
 	end
 end
 
@@ -376,13 +412,13 @@ local function pickHovered()
 end
 
 local function rotateCamera(delta)
-	yaw = math.clamp(yaw - delta.X * 0.0028, math.rad(-55), math.rad(55))
+	yaw = math.clamp(yaw - delta.X * 0.0028, math.rad(-70), math.rad(70))
 	pitch = math.clamp(pitch - delta.Y * 0.0028, math.rad(-32), math.rad(30))
 end
 
 UserInputService.InputChanged:Connect(function(input)
-	if not active then return end
-	if input.UserInputType == Enum.UserInputType.MouseMovement then
+	if not active or shopOpen or (currentOrder and currentOrder.Complete) then return end
+	if input.UserInputType == Enum.UserInputType.MouseMovement and draggingCamera then
 		rotateCamera(input.Delta)
 	elseif input.UserInputType == Enum.UserInputType.Touch and draggingTouch and lastTouchPosition then
 		local delta = input.Position - lastTouchPosition
@@ -394,8 +430,12 @@ end)
 
 UserInputService.InputBegan:Connect(function(input, processed)
 	if not active or processed then return end
+	if shopOpen or (currentOrder and currentOrder.Complete) then return end
 	if input.UserInputType == Enum.UserInputType.MouseButton1 then
-		if not shopOpen then pickHovered() end
+		raycastTarget(UserInputService:GetMouseLocation())
+		pickHovered()
+	elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
+		draggingCamera = true
 	elseif input.UserInputType == Enum.UserInputType.Touch then
 		draggingTouch = true
 		touchMoved = false
@@ -404,11 +444,15 @@ UserInputService.InputBegan:Connect(function(input, processed)
 end)
 
 UserInputService.InputEnded:Connect(function(input, processed)
-	if not active or processed or shopOpen then return end
-	if input.UserInputType == Enum.UserInputType.Touch then
-		if not touchMoved then pickHovered() end
+	if input.UserInputType == Enum.UserInputType.MouseButton2 then
+		draggingCamera = false
+	elseif input.UserInputType == Enum.UserInputType.Touch and draggingTouch then
 		draggingTouch = false
 		lastTouchPosition = nil
+		if active and not processed and not shopOpen and not touchMoved then
+			raycastTarget(input.Position)
+			pickHovered()
+		end
 	end
 end)
 
@@ -518,6 +562,7 @@ end
 
 Event.OnClientEvent:Connect(function(action, data)
 	if action == "Service" then
+		if active and not data.Active then suppressAutoStart = true end
 		setActive(data.Active, data.Camera)
 	elseif action == "Order" then
 		updateOrder(data)
@@ -545,7 +590,9 @@ RunService:BindToRenderStep("MelayaniCamera", Enum.RenderPriority.Camera.Value +
 	if active then
 		camera.CameraType = Enum.CameraType.Scriptable
 		camera.CFrame = cameraOrigin * CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, 0)
-		raycastTarget()
+		if not shopOpen and not (currentOrder and currentOrder.Complete) then
+			raycastTarget(UserInputService:GetMouseLocation())
+		end
 		if currentOrder then
 			local elapsed = workspace:GetServerTimeNow() - (currentOrder.FrontSinceServerTime or workspace:GetServerTimeNow())
 			local ratio = math.clamp(1 - elapsed / currentOrder.Patience, 0, 1)
