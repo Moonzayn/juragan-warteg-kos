@@ -49,3 +49,30 @@ Tes: screenshot mode Lock dan Kursor, garis mata kamera sejajar mata NPC, lauk t
 Pemilik setuju: Zet + otak kedua menulis kode, Codex hanya pasang/tes/fix di Studio.
 Sudah ditulis Zet: modul src/shared/SkalaWarteg.lua (skala 1:1, 1 stud=0,28m, mata 5,2 stud, etalase meja 1,1m, kaca atas 1,6m, baki/piring/gelas ukuran nyata) dan kamera melayani di MelayaniServer kini dihitung dari skala itu: sejajar mata pelanggan, dekat di belakang etalase, pandang sedikit turun, menimpa titik kamera lama di place. GUI P0-P2 ternyata sudah dikerjakan Codex (commit 4c70987, a79549b, e933626), tidak ditulis ulang.
 Instruksi Codex: pull, Rojo sync, tes Play, screenshot HUD/FPS Lock/Kursor, sesuaikan skala model di place (etalase, NPC, lauk, meja, pintu) ke konstanta SkalaWarteg, tes presisi klik ulang, laporkan error runtime apa adanya di bawah file ini. Jangan menulis ulang GUI/kamera kecuali fix hasil tes.
+
+## Hasil Play Test kamera dekat dan GUI sebelum skala 1:1
+
+- **Koordinat kursor.** Pada pengukuran awal, `GetMouseLocation()` berada 58 px lebih bawah dari koordinat viewport. Kode lama dengan koreksi inset cocok pada pengukuran itu, sehingga kasus screenshot pemilik belum berhasil direproduksi. Versi akhir memakai koordinat `InputObject.Position` untuk hover dan klik. Proyeksi balik ray tercatat 0 px. Kedua penanda debug (`IgnoreGuiInset` true dan false) bertemu di piksel yang sama setelah origin GUI disesuaikan.
+- **Kamera dan mode.** Kamera di place lokal berada di `(-24.2, 8.2, -10)`, mengarah ke `(-24.2, 3.4, -3)`, dengan FOV dasar 66°. Kelima belas lauk masuk frame. Pergantian Tab mempertahankan CFrame yang sama. Di LOCK, kursor tersembunyi dan klik tengah memilih lauk pada crosshair. Di KURSOR, kursor muncul dan 15/15 klik Play Test cocok antara highlight, label, dan item yang dikirim ke server pada viewport 1274 × 528.
+- **Tengah, tepi, dan celah.** Pada setiap viewport di tabel, uji ray mencakup 15 tengah lauk, 60 tepi lauk, dan 22 celah per mode. Semua titik lauk mengenai target yang tepat dan semua celah kosong. Hitbox juga diperiksa untuk tumpang tindih fisik.
+
+  | Viewport Studio | KURSOR | LOCK | Celah proyeksi minimum |
+  | --- | ---: | ---: | ---: |
+  | 1279 × 700 | 97/97 | 97/97 | 6,96 px |
+  | 750 × 381 | 97/97 | 97/97 | 3,87 px |
+  | 401 × 778 | 97/97 | 97/97 | 3,51 px |
+
+- **Alur melayani.** Penyajian dengan F di LOCK memberi Rp29 dan 34 XP pada pesanan yang diuji. Klik SAJIKAN di KURSOR memberi Rp38 dan 39 XP pada pesanan berikutnya. B membuka stok dengan kursor bebas. Setelah ditutup, mode kembali sesuai mode sebelumnya. Q mengembalikan kamera Custom dan kursor normal, lalu Play Test tetap di luar mode melayani saat diperiksa lagi 4,1 detik kemudian.
+- **P0.** HUD normal, HUD FPS, satu struk pesanan, dan kontrol sajikan tampil di Play Test. Struk berada di atas area lauk. Bubble pesanan di atas NPC sudah dihapus.
+- **P1.** Grid stok teruji tiga kolom di desktop dan dua di ponsel. Filter Semua/Menipis/Terkunci menampilkan 15/11/0 kartu pada kondisi tes. Pembelian Nasi Putih menambah stok dari 30 ke 40 dan mengurangi saldo dari Rp500 ke Rp475.
+- **P2.** Empat tab Juragan terbuka. Upgrade Menu Enak mendebit Rp250. Bonus Harian memberi Rp650 dan menampilkan waktu tunggu setelah diklaim. Gerbang Rebirth level 1 bekerja. Transaksi Rebirth saat memenuhi syarat belum diuji. Gamepass dengan ID 0 tampil sebagai Belum tersedia.
+- **Output Studio.** Infinite yield pada `WaitForChild("TemaWarteg")` di awal pemasangan selesai setelah Studio tersambung ulang ke Rojo. Pada Play Test akhir, Output menampilkan peringatan akses aset dari plugin Studio `cloud_76194866207382.ProjectPlugin` (baris 18 dan 25) serta peringatan versi plugin Assistant.
+- **Bukti dan place.** Screenshot kamera sebelum/sesudah, HUD, FPS KURSOR, stok, dan Juragan tersedia bersama place lokal yang disimpan. Kamera dan posisi baki adalah data Workspace dalam place lokal. Rojo menyinkronkan script dan modul; perubahan ini belum dipublikasikan ke Roblox.
+
+## Uji ulang setelah d5ca257 dan penyesuaian place
+
+- **Temuan dan perbaikan.** Kamera dari `d5ca257` semula berpusat pada lemari etalase lama di X −28,80, sedangkan baki pesanan berpusat di X −24,20. Perhitungan `SkalaWarteg` sekarang membaca posisi lantai dan arah dari `Workspace.WartegPoints.AcuanEtalase` jika tersedia. Titik itu tersimpan di place ini. Saya juga memindahkan label lauk ke bawah area baki agar baki baris depan tetap terlihat.
+- **Ukuran place.** Mata kamera dan titik mata NPC berdiri terukur 5,21 stud (1,46 m) di atas lantai yang sama. Semua 30 rig memakai tinggi visual 5,89 stud (1,65 m). Jarak kamera dari acuan etalase 3,39 stud (0,95 m). Meja baki 3,93 stud (1,10 m). Target tinggi kaca etalase 5,71 stud (1,60 m). Meja makan 2,68 stud (0,75 m). Tapak baki makanan 1,07 × 0,71 stud (30 × 20 cm), piring 0,89 stud (25 cm), dan gelas es 0,54 stud (15 cm). Tiga tingkat baki memisahkan proyeksi hitbox. Model motor, gerobak, kulkas, papan nama, dan dua modul kos juga disesuaikan ukurannya. Tinggi pintu kos dan dudukan kursi belum bisa dikalibrasi secara terpisah karena menjadi bagian mesh gabungan.
+- **Input.** Tab mempertahankan CFrame yang identik. Klik kiri dalam LOCK memilih AyamGoreng di crosshair saat klik uji diarahkan jauh dari tengah layar. Di KURSOR, 15/15 klik aktual cocok antara highlight, label, dan nama yang diterima server. Ukuran viewport klik aktual 1274 × 528 dengan selisih proyeksi 0 px. F di LOCK memberi Rp24 dan 29 XP. Klik SAJIKAN di KURSOR memberi Rp17 dan 29 XP. B membuka stok dengan kursor bebas dan menutup kembali ke LOCK. Q mengembalikan kamera Custom dan tidak memulai lagi setelah 4,1 detik.
+- **Raycast per mode.** 97/97 pemeriksaan tiap mode di viewport 1279 × 700, 750 × 381, dan 401 × 778. Per viewport, 15 tengah dan 60 tepi mengenai lauk masing-masing, sedangkan 22 celah kosong. Celah proyeksi minimum berturut-turut 6,57 px, 3,66 px, dan 3,31 px.
+- **Output akhir.** Tidak ada error dari script game selama uji ulang. Peringatan izin aset `ProjectPlugin` pada baris 18 dan 25 dan peringatan versi plugin Assistant masih muncul. Place lokal sudah disimpan, tanpa publish.

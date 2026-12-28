@@ -62,6 +62,7 @@ refreshHitboxes()
 local active = false
 local cameraOrigin = initial.Camera
 local cursorView = cameraOrigin
+local servingView = cameraOrigin
 local cursorPoint
 local skipLookFrame = false
 local yaw, pitch = 0, 0
@@ -240,7 +241,7 @@ for _,sign in {-1,1} do
 end
 local crossScale = Instance.new("UIScale")
 crossScale.Parent = crosshair
-local targetName = Tema.Label(aimGui, "TargetLauk", "", UDim2.fromOffset(240, 30), UDim2.new(.5,0,.5,18), 15, true)
+local targetName = Tema.Label(aimGui, "TargetLauk", "", UDim2.fromOffset(240, 30), UDim2.fromScale(.5,.73), 15, true)
 targetName.AnchorPoint = Vector2.new(.5, 0)
 targetName.BackgroundColor3 = C.DaunGelap
 targetName.BackgroundTransparency = .16
@@ -410,7 +411,7 @@ end
 
 local function updateServingCursor()
 	local nextLocked = active and preferLock and not shopOpen
-	if locked and not nextLocked then cursorView = camera.CFrame end
+	if locked and not nextLocked then cursorView = servingView end
 	if locked ~= nextLocked then
 		cursorPoint = nil
 		skipLookFrame = true
@@ -505,6 +506,7 @@ local function setActive(value, suppliedCamera)
 		if suppliedCamera and suppliedCamera ~= cameraOrigin then
 			cameraOrigin = suppliedCamera
 			cursorView = cameraOrigin
+			servingView = cameraOrigin
 		end
 		return
 	end
@@ -522,6 +524,7 @@ local function setActive(value, suppliedCamera)
 		hideLocalAvatar(player.Character)
 		yaw, pitch = 0, 0
 		cursorView = cameraOrigin
+		servingView = cameraOrigin
 		cursorPoint = nil
 		preferLock = true
 		updateServingCursor()
@@ -778,11 +781,12 @@ RunService:BindToRenderStep("MelayaniCamera", Enum.RenderPriority.Camera.Value +
 		if locked then
 			local basePitch, baseYaw = cameraOrigin:ToOrientation()
 			local viewPitch = math.clamp(basePitch + pitch, math.rad(-85), math.rad(85))
-			camera.CFrame = CFrame.new(cameraOrigin.Position) * CFrame.fromOrientation(viewPitch, baseYaw + yaw, 0)
+			servingView = CFrame.new(cameraOrigin.Position) * CFrame.fromOrientation(viewPitch, baseYaw + yaw, 0)
 		else
-			camera.CFrame = cursorView
+			servingView = cursorView
 		end
-		camera.Focus = camera.CFrame + camera.CFrame.LookVector * 9
+		camera.CFrame = servingView
+		camera.Focus = servingView + servingView.LookVector * 9
 		if not shopOpen then raycastTarget() end
 		if currentOrder then
 			local elapsed = workspace:GetServerTimeNow() - (currentOrder.FrontSinceServerTime or workspace:GetServerTimeNow())

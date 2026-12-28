@@ -162,9 +162,17 @@ do
 	elseif etalase:IsA("BasePart") then
 		floorY = etalase.Position.Y - etalase.Size.Y / 2
 	end
-	local flatForward = Vector3.new(forward.X, 0, forward.Z)
+	local reference = points:FindFirstChild("AcuanEtalase")
+	local counterCenter = etalasePos
+	local counterForward = forward
+	if reference and reference:IsA("BasePart") then
+		counterCenter = reference.Position
+		counterForward = reference.CFrame.LookVector
+		floorY = reference.Position.Y
+	end
+	local flatForward = Vector3.new(counterForward.X, 0, counterForward.Z)
 	flatForward = flatForward.Magnitude > 0.01 and flatForward.Unit or Vector3.new(0, 0, -1)
-	local eye = Vector3.new(etalasePos.X, floorY + Skala.MATA, etalasePos.Z)
+	local eye = Vector3.new(counterCenter.X, floorY + Skala.MATA, counterCenter.Z)
 		- flatForward * Skala.KAMERA_JARAK_KE_ETALASE
 	local look = eye + flatForward * 6 - Vector3.new(0, Skala.KAMERA_TURUN_PANDANG, 0)
 	cameraPoint.CFrame = CFrame.lookAt(eye, look)
