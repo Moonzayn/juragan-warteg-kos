@@ -255,3 +255,46 @@ Skrip di Studio sama dengan `ebe40b7`, dipasang lewat MCP (bukan Rojo). Pesanan 
 - Bon 4 baris tampil utuh di jendela uji.
 - Paling banyak 7 pelanggan sekaligus, jarak terdekat 1,52 stud, tanpa lompatan posisi, sisa 0 NPC sesudah tutup.
 - Jam game 07-14, hari pertama. Hujan, malam, dan klik mouse manual belum diuji.
+
+## Pemasangan asset 3D warteg v1.0 (28–29 Des 2026)
+
+Sumber: `Juragan-Warteg-3D.zip` (37 FBX, spesifikasi, CSV). Pemasang: `tools/pasang_aset.luau` (bisa diulang; butuh templat di `ServerStorage/AsetWarteg3D`). Tahap 1 (dulu `a9113a4`, setelah rebase `4383708`) sudah ada di repo dan place sebelum pemasangan.
+
+### Yang dipasang
+- 37 mesh diimpor ke akun pemilik. Importer membaca meter sebagai stud (diskalakan 1/0,28) dan membalik arah depan (diputar 180°).
+- 15 baki sesuai susunan PDF, hitbox 1,15 × 0,42 × 1,15, jarak pusat 1,30. Etalase, undak, rangka kaca, kaca, piring saji, nasi bungkus.
+- Gerobak (bagian terpisah, atribut Tier), 2 meja dengan 8 bangku, es teh, es jeruk, teh hangat di meja.
+- Asset lama dipindah ke `ServerStorage/_ArsipAsetLama`; skrip lama ke `ServerStorage/_CadanganSkripLama`.
+
+### Perubahan kode
+- Menu 15 baki (harga / stok awal / level): Tumis Kangkung 8/20/L2, Perkedel 8/20/L3, Tempe Goreng 7/24/L1, Ayam Goreng 14/18/L3, Rendang 18/14/L6, Telur Balado 9/20/L1, Nasi Putih 6/30/L1, Sop Sayur 9/18/L4, Tahu Goreng 7/24/L1, Ikan Kembung 15/16/L5, Sambal Terasi 4/30/L2, Telur Dadar 8/22/L2, Sate Usus 7/22/L3, Terong Balado 8/20/L4, Bakwan Jagung 5/30/L2. Harga dan level menu baru perlu disetujui pemilik.
+- Es teh, es jeruk, dan kerupuk tidak bisa dipesan lagi (tidak ada bakinya). Aturan "cuaca panas menambah minuman" dihapus.
+- Pelanggan makan: datang lewat titik `Dekati` di luar bangku, duduk (pose di client), pulang memutari meja lewat pathfinding.
+
+### Hasil tes di Studio (skrip dipasang lewat MCP)
+| Tes | Hasil |
+|---|---|
+| Tes luring `tests/jalankan.py` | lulus |
+| Etalase dari kamera 30°, KURSOR dan LOCK | susunan cocok dengan pratinjau |
+| Titik presisi (tengah + 4 tepi × 15 baki) | 75/75 |
+| Klik mouse 15 lauk, mode KURSOR | 15/15 cocok |
+| Mode LOCK | crosshair, highlight, label cocok (dicoba pada Ayam Goreng saja) |
+| Alur pelanggan, sajian benar dan salah | bayar, tip, protes, potongan jalan |
+| Uji akhir duduk (skrip otomatis) | 27 dilayani, 26 duduk, maks 3 bersamaan, tembus meja 0, loncatan 0 |
+| Data pemain dengan DataStore asli | termuat (`IsLoaded=true`) |
+| Performa di Studio | 210–240 FPS, heartbeat server 4,4–4,6 ms |
+
+Diperbaiki selama tes: mesh terbalik, 10 mesh tidak ikut terimpor, teks pelat nama menimpa label, pelanggan Eat1 pulang memotong sudut Meja 1.
+
+Pesan yang masih muncul: `Requester does not have permission for Asset` (sudah ada sebelum pemasangan), `rbxassetid://203785492` salah jenis (ID tidak ditemukan di objek atau skrip place), dan satu pesan plugin Studio.
+
+Tangkapan layar: `docs/uji-aset/` (05 diambil sebelum perbaikan sudut meja).
+
+### Belum diverifikasi atau belum dibuat
+- Resolusi 1280×720 dan 1920×1080 (diuji hanya pada satu ukuran jendela).
+- Rojo sync (pemasangan lewat MCP); rekaman video.
+- Efek uap dan objek `Seat` (NPC duduk dengan pose; pemain tidak bisa duduk).
+- NPC memakai 5 dari 8 bangku.
+- Silau pada etalase saat hujan (lampu dan Bloom lama, sistem cuaca tidak diubah).
+- Jalur datang ke bangku belum punya pengaman tambahan bila digeser menghindari NPC lain; tidak tembus pada uji akhir.
+- Uji di server Roblox terbit dan dengan lebih dari satu pemain.
