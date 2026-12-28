@@ -17,3 +17,10 @@ Perbaiki presisi kamera/hitbox sampai nol selisih. Jangan tebak-tebakan, debug d
 - Selisih piksel raycast vs kursor sebelum dan sesudah.
 
 Commit dan push ke main, komentar di issue ini dengan hasil tes. Zet review diff dari repo.
+
+## Tugas tambahan 28 Des 13:59 WIB — kamera melayani lebih dekat
+Pemilik: view terlalu jauh, sulit melihat lauk. Screenshot menunjukkan kamera tinggi dan jauh, etalase kecil di tengah layar, banyak ruang kosong kiri-kanan.
+- Dekatkan kamera FPS ke etalase dan turunkan sudutnya: etalase mengisi sebagian besar lebar layar, 15 lauk terbaca jelas tanpa zoom, pelanggan di seberang etalase tetap terlihat wajah/bubble-nya.
+- FOV jangan terlalu lebar sampai lauk tepi terdistorsi. Batas menoleh kiri-kanan dan atas-bawah sesuaikan supaya semua lauk terjangkau crosshair tanpa kamera keluar dari posisi.
+- Mode Lock dan Kursor posisi kamera sama persis, pindah mode tidak menggeser view.
+- Tes: screenshot sebelum/sesudah dari posisi sama, semua 15 lauk terlihat, label nama lauk terbaca, kartu pesanan tidak menutupi lauk.
