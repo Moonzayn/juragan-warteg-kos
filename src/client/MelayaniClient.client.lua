@@ -13,6 +13,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local SoundService = game:GetService("SoundService")
 local Tema = require(ReplicatedStorage:WaitForChild("TemaWarteg"))
+local Skala = require(ReplicatedStorage:WaitForChild("SkalaWarteg"))
 local C = Tema.Warna
 
 local player = Players.LocalPlayer
@@ -66,9 +67,11 @@ local servingView = cameraOrigin
 local cursorPoint
 local skipLookFrame = false
 local yaw, pitch = 0, 0
+local parallax = 0
 local preferLock = true
 local locked = false
 local currentOrder = nil
+local tinggiBonDiinginkan = 160
 local draggingTouch = false
 local touchMoved = false
 local lastTouchPosition = nil
@@ -255,16 +258,18 @@ local function updateLayout()
 	local edge = layout.Tepi
 	local narrow = size.X < 380
 	orderFrame.Position = UDim2.new(1,-edge,0,edge)
-	orderFrame.Size = UDim2.fromOffset(math.min(layout.LebarBon, size.X*.44), orderFrame.Size.Y.Offset)
+	local maksTinggiBon = math.max(90, math.floor(size.Y*.38) - edge)
+	orderFrame.Size = UDim2.fromOffset(math.min(layout.LebarBon, size.X*.44), math.min(tinggiBonDiinginkan, maksTinggiBon))
 	moneyFrame.Position = UDim2.fromOffset(edge,edge)
 	modeLabel.Position = UDim2.fromOffset(edge,edge+48)
 	modeLabel.Size = UDim2.fromOffset(164,48)
 	exitButton.Size = UDim2.fromOffset(narrow and 68 or (layout.Kompak and 82 or 112),48)
 	exitButton.Position = UDim2.new(0,edge,1,-edge)
 	local serveWidth = narrow and 116 or (layout.Kompak and 132 or 192)
-	serveButton.Size = UDim2.fromOffset(serveWidth,layout.TinggiAksi)
+	local tinggiSajikan = math.clamp(math.floor(size.Y - edge - size.Y*.82), 40, layout.TinggiAksi)
+	serveButton.Size = UDim2.fromOffset(serveWidth,tinggiSajikan)
 	serveButton.Position = UDim2.new(1,-edge,1,-edge)
-	serveReason.Position = UDim2.new(1,-edge,1,-edge-layout.TinggiAksi-4)
+	serveReason.Position = UDim2.new(1,-edge,1,-edge-tinggiSajikan-4)
 	shopToggle.Size = UDim2.fromOffset(narrow and 86 or (layout.Kompak and 94 or 132),48)
 	shopToggle.Position = UDim2.new(1,-edge-serveWidth-layout.Jarak,1,-edge)
 	startButton.Size = UDim2.fromOffset(190,48)
@@ -448,7 +453,9 @@ local function updateOrder(data)
 			lines[#lines+1] = string.format("%s  %s %s", checked and "✓" or "○", menu[name].Ikon, name)
 		end
 		orderText.Text = table.concat(lines, "\n")
-		orderFrame.Size = UDim2.fromOffset(orderFrame.Size.X.Offset, 90 + #lines*21)
+		tinggiBonDiinginkan = 90 + #lines*21
+		local maksTinggiBon = math.max(90, math.floor(layoutRoot.AbsoluteSize.Y*.38) - Tema.Ukuran(layoutRoot.AbsoluteSize).Tepi)
+		orderFrame.Size = UDim2.fromOffset(orderFrame.Size.X.Offset, math.min(tinggiBonDiinginkan, maksTinggiBon))
 	else
 		orderText.Text = ""
 	end
@@ -492,7 +499,7 @@ end
 local function fitServingFov()
 	if not active then return end
 	local viewport = camera.ViewportSize
-	local base = initial.CameraFov or 66
+	local base = initial.CameraFov or Skala.KAMERA_FOV
 	if viewport.X <= 0 or viewport.Y <= 0 then return end
 	local aspect = viewport.X / viewport.Y
 	-- A portrait viewport needs a wider vertical angle to retain the same tray width.
@@ -523,10 +530,12 @@ local function setActive(value, suppliedCamera)
 		fitServingFov()
 		hideLocalAvatar(player.Character)
 		yaw, pitch = 0, 0
+		parallax = 0
 		cursorView = cameraOrigin
 		servingView = cameraOrigin
 		cursorPoint = nil
-		preferLock = true
+		-- Mobile/sentuh bawaan mode Kursor ketuk langsung; desktop Lock.
+		preferLock = UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
 		updateServingCursor()
 	else
 		draggingTouch = false
@@ -576,9 +585,13 @@ local function pickTarget(touchPosition)
 	end
 end
 
-local function rotateCamera(delta)
-	yaw = math.clamp(yaw - delta.X * 0.0028, math.rad(-70), math.rad(70))
-	pitch = math.clamp(pitch - delta.Y * 0.0028, math.rad(-32), math.rad(30))
+local function rotateCamera(delta, sensitivitasDerajat)
+	local sens = math.rad(sensitivitasDerajat or Skala.KAMERA_SENS_MOUSE)
+	yaw = math.clamp(yaw - delta.X * sens, math.rad(-Skala.KAMERA_YAW_MAKS), math.rad(Skala.KAMERA_YAW_MAKS))
+	-- pitch = simpangan dari sudut dasar 30 derajat turun; total 22-46 turun.
+	local minSimpang = Skala.KAMERA_SUDUT_TURUN - Skala.KAMERA_PITCH_MAKS_TURUN
+	local maksSimpang = Skala.KAMERA_SUDUT_TURUN - Skala.KAMERA_PITCH_MIN_TURUN
+	pitch = math.clamp(pitch - delta.Y * sens, math.rad(minSimpang), math.rad(maksSimpang))
 end
 
 UserInputService.InputChanged:Connect(function(input)
@@ -591,7 +604,7 @@ UserInputService.InputChanged:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.Touch and draggingTouch and lastTouchPosition then
 		local delta = input.Position - lastTouchPosition
 		if delta.Magnitude > 3 then touchMoved = true end
-		rotateCamera(delta)
+		rotateCamera(delta, Skala.KAMERA_SENS_SENTUH)
 		lastTouchPosition = input.Position
 	end
 end)
@@ -770,7 +783,7 @@ Event.OnClientEvent:Connect(function(action, data)
 	end
 end)
 
-RunService:BindToRenderStep("MelayaniCamera", Enum.RenderPriority.Camera.Value + 1, function()
+RunService:BindToRenderStep("MelayaniCamera", Enum.RenderPriority.Camera.Value + 1, function(dt)
 	if active then
 		camera.CameraType = Enum.CameraType.Scriptable
 		applyCursorMode()
@@ -778,12 +791,25 @@ RunService:BindToRenderStep("MelayaniCamera", Enum.RenderPriority.Camera.Value +
 			rotateCamera(UserInputService:GetMouseDelta())
 		end
 		skipLookFrame = false
+		-- Parallax horizontal kecil mengikuti kursor di mode Kursor saja;
+		-- posisi dasar Lock dan Kursor sama, tanpa head bob/shake/roll.
+		local targetParallax = 0
+		if not locked and cursorPoint and camera.ViewportSize.X > 0 then
+			local nisbah = math.clamp(cursorPoint.X / camera.ViewportSize.X * 2 - 1, -1, 1)
+			targetParallax = nisbah * Skala.KAMERA_PARALLAX_MAKS
+		end
+		local alpha = math.clamp((dt or 0) / Skala.KAMERA_PARALLAX_HALUS, 0, 1)
+		parallax += (targetParallax - parallax) * alpha
 		if locked then
 			local basePitch, baseYaw = cameraOrigin:ToOrientation()
-			local viewPitch = math.clamp(basePitch + pitch, math.rad(-85), math.rad(85))
+			local viewPitch = math.clamp(basePitch + pitch,
+				math.rad(-Skala.KAMERA_PITCH_MAKS_TURUN), math.rad(-Skala.KAMERA_PITCH_MIN_TURUN))
 			servingView = CFrame.new(cameraOrigin.Position) * CFrame.fromOrientation(viewPitch, baseYaw + yaw, 0)
 		else
 			servingView = cursorView
+		end
+		if parallax ~= 0 then
+			servingView += servingView.RightVector * parallax
 		end
 		camera.CFrame = servingView
 		camera.Focus = servingView + servingView.LookVector * 9

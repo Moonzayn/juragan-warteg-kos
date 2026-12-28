@@ -18,9 +18,31 @@ Skala.BAKI = Vector3.new(m(0.3), m(0.04), m(0.2))
 Skala.PIRING_DIAMETER = m(0.25)
 Skala.GELAS_TINGGI = m(0.15)
 
--- Kamera melayani: berdiri di belakang etalase seperti orang asli.
-Skala.KAMERA_JARAK_KE_ETALASE = m(0.95) -- ~3,4 stud dari tengah etalase
-Skala.KAMERA_TURUN_PANDANG = m(0.17) -- pandang sedikit ke bawah ke baki
-Skala.KAMERA_FOV = 66
+-- Kamera melayani preset semi-top-down 30 derajat (ChatGPT, 28 Des 2026):
+-- sedikit di atas mata manusia supaya permukaan lauk terlihat jelas.
+-- Satu-satunya tempat konstanta kamera; server dan client membaca dari sini.
+Skala.KAMERA_TINGGI = 7.4 -- stud dari lantai (~2,07 m)
+Skala.KAMERA_JARAK_KE_ETALASE = 3.4 -- stud dari bibir etalase sisi pemain
+Skala.KAMERA_SUDUT_TURUN = 30 -- derajat
+Skala.KAMERA_FOV = 55 -- FOV vertikal
+Skala.KAMERA_YAW_MAKS = 45 -- derajat ke tiap sisi
+Skala.KAMERA_PITCH_MIN_TURUN = 22 -- derajat turun paling landai
+Skala.KAMERA_PITCH_MAKS_TURUN = 46 -- derajat turun paling curam
+Skala.KAMERA_SENS_MOUSE = 0.12 -- derajat per pixel
+Skala.KAMERA_SENS_SENTUH = 0.15 -- derajat per pixel
+Skala.KAMERA_PARALLAX_MAKS = 0.08 -- stud horizontal, tanpa head bob/shake
+Skala.KAMERA_PARALLAX_HALUS = 0.15 -- detik smoothing parallax
+
+-- Acuan ukuran etalase untuk preset kamera di atas (stud).
+Skala.ETALASE_LEBAR = 10.70
+Skala.ETALASE_DALAM = 4.40
+Skala.ETALASE_MEJA_BAWAH = 3.00
+Skala.ETALASE_TINGKAT_DUA = 3.55
+Skala.BAKI_LEBAR = 1.15
+Skala.BAKI_DALAM_BAWAH = 1.70
+Skala.BAKI_DALAM_ATAS = 2.10
+Skala.BAKI_JARAK_PUSAT = 1.30
+Skala.BAKI_GESER_BARIS_ATAS = 0.65 -- 7 baki bawah, 8 atas
+Skala.NPC_JARAK_ETALASE = 1.40 -- dari sisi luar meja
 
 return Skala

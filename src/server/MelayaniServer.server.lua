@@ -151,9 +151,9 @@ local right = forward:Cross(Vector3.yAxis).Unit
 
 local cameraPoint = points:FindFirstChild("Camera")
 	or createPoint(points, "Camera", etalasePos - forward * 5 + Vector3.new(0, 3.5, 0), etalasePos + forward * 7)
--- Kamera sejajar mata pelanggan (skala 1:1): tinggi mata dari lantai etalase,
--- dekat di belakang etalase, pandang sedikit turun ke baki. Menimpa titik
--- kamera lama di place yang terlalu tinggi/jauh.
+-- Kamera preset semi-top-down 30 derajat: tinggi 7,4 stud dari lantai,
+-- 3,4 stud dari bibir etalase sisi pemain (AcuanEtalase), pandang turun 30
+-- derajat. Menimpa titik kamera lama di place. Konstanta di SkalaWarteg.
 do
 	local floorY = etalasePos.Y
 	if etalase:IsA("Model") then
@@ -172,12 +172,13 @@ do
 	end
 	local flatForward = Vector3.new(counterForward.X, 0, counterForward.Z)
 	flatForward = flatForward.Magnitude > 0.01 and flatForward.Unit or Vector3.new(0, 0, -1)
-	local eye = Vector3.new(counterCenter.X, floorY + Skala.MATA, counterCenter.Z)
+	local eye = Vector3.new(counterCenter.X, floorY + Skala.KAMERA_TINGGI, counterCenter.Z)
 		- flatForward * Skala.KAMERA_JARAK_KE_ETALASE
-	local look = eye + flatForward * 6 - Vector3.new(0, Skala.KAMERA_TURUN_PANDANG, 0)
+	local turun = math.rad(Skala.KAMERA_SUDUT_TURUN)
+	local look = eye + (flatForward * math.cos(turun) - Vector3.yAxis * math.sin(turun)) * 6
 	cameraPoint.CFrame = CFrame.lookAt(eye, look)
 	cameraPoint:SetAttribute("FieldOfView", Skala.KAMERA_FOV)
-	cameraPoint:SetAttribute("EyeHeightStud", Skala.MATA)
+	cameraPoint:SetAttribute("EyeHeightStud", Skala.KAMERA_TINGGI)
 end
 local zonePoint = points:FindFirstChild("ZoneMelayani")
 	or createPoint(points, "ZoneMelayani", etalasePos - forward * 4, etalasePos)
@@ -723,7 +724,7 @@ GetInitialState.OnServerInvoke = function(player)
 	return {
 		Stock = publicStock(), Menu = menu, RestockAmount = CONFIG.RESTOCK_AMOUNT,
 		Level = data and data.Level or 1, Active = activeServer == player,
-		Camera = cameraPoint.CFrame, CameraFov = cameraPoint:GetAttribute("FieldOfView") or 66,
+		Camera = cameraPoint.CFrame, CameraFov = cameraPoint:GetAttribute("FieldOfView") or Skala.KAMERA_FOV,
 		ZoneFrame = zonePoint.CFrame, ZoneSize = zonePoint.Size,
 	}
 end
