@@ -132,7 +132,7 @@ Input Tab/B/Q terbukti beres terisolasi. Lanjut tes yang tertunda:
 1. Mode KURSOR: klik tengah tiap 15 lauk, tepi tiap baki, celah antar baki. Tengah/tepi kena lauk itu, celah tidak kena. Laporkan per lauk, terutama baris atas vs bawah.
 2. Mode LOCK: crosshair ke tiap lauk, klik, label dan hasil klik harus sama.
 3. Alur penuh: terima pesanan, klik lauk benar sampai lengkap, SAJIKAN F di LOCK dan klik di KURSOR, uang dan XP bertambah, pelanggan makan lalu pergi, antrean maju.
-4. Lauk salah klik: protes dan tip berkurang, pesanan tidak rusak.
+4. Salah-saji (baru 28 Des 19:00 WIB): klik lauk yang tidak dipesan, item masuk piring, stok berkurang, kartu pesanan menandai ✗ (salah), SAJIKAN aktif walau pesanan belum lengkap. Sajikan: pembayaran = nilai item sesuai dikurangi (harga item salah + denda Rp5 per item salah + Rp3 per item kurang), minimum Rp0, tanpa tip, reputasi -1, notifikasi menyebut potongan. Sajikan piring kosong tidak bisa. Pesanan sempurna tetap dapat tip + reputasi +1.
 5. Screenshot HUD normal, LOCK, KURSOR, panel stok, panel Juragan. Kirim ke pemilik lewat laporan.
 6. Viewport kedua ukuran kecil: GUI tidak menutupi baki, kartu pesanan maks 38% tinggi, SAJIKAN mulai >=82%.
 Perbaiki yang gagal, tes ulang, laporkan per poin, commit, push.

@@ -26,6 +26,14 @@ local CONFIG = {
 	IDLE_TIMEOUT = 180,
 	RESTOCK_AMOUNT = 10,
 	EMERGENCY_RESTOCK = 5,
+	-- Salah-saji: pemain boleh menyajikan piring apa pun (min. 1 item).
+	-- Item sesuai dibayar penuh; tiap item salah memotong harga item itu
+	-- ditambah denda tetap ini; tiap item pesanan yang kurang memotong
+	-- denda kurang. Harga menu Rp4-18, jadi denda terasa tapi tidak
+	-- menghapus seluruh pembayaran pesanan 2-4 item. Total min. Rp0,
+	-- tip hanya untuk pesanan lengkap tanpa item salah.
+	DENDA_ITEM_SALAH = 5,
+	DENDA_ITEM_KURANG = 3,
 
 	-- GANTI angka 0 dengan ID animasi milik Anda setelah upload.
 	ANIMATIONS = {
@@ -424,6 +432,12 @@ local function orderComplete(customer)
 	return true
 end
 
+-- Isi piring pelanggan depan: semua item yang sudah diambil pemain,
+-- termasuk yang tidak sesuai pesanan. Satu item hanya sekali di piring.
+local function plateCount(customer)
+	return customer.Plate and #customer.Plate or 0
+end
+
 local function sendFrontState()
 	if not activeServer then return end
 	local customer = queue[1]
@@ -437,6 +451,8 @@ local function sendFrontState()
 		Taken = customer.Taken,
 		Complete = orderComplete(customer),
 		Wrong = customer.Wrong,
+		Plate = customer.Plate,
+		WrongItems = customer.WrongItems,
 		FrontSinceServerTime = customer.FrontSinceServerTime or workspace:GetServerTimeNow(),
 		Patience = CONFIG.PATIENCE_SECONDS,
 	})
@@ -522,6 +538,8 @@ local function spawnCustomer()
 		Model = model,
 		Order = order,
 		Taken = {},
+		Plate = {},
+		WrongItems = {},
 		Wrong = 0,
 		FrontSince = nil,
 		FrontSinceServerTime = nil,
@@ -627,21 +645,28 @@ PickItem.OnServerEvent:Connect(function(player, itemName, customerId)
 		Event:FireClient(player, "Wrong", {Text = "Stok habis!"})
 		return
 	end
-	local requested = table.find(customer.Order, itemName) ~= nil
-	if not requested or customer.Taken[itemName] then
-		customer.Wrong += 1
-		local protests = {"Bukan itu pesananku!", "Aduh, lauknya salah!", "Yang benar dong, Juragan!"}
-		local protest = protests[math.random(1, #protests)]
-		Event:FireClient(player, "Wrong", {Text = protest})
-		sendFrontState()
+	if table.find(customer.Plate, itemName) then
+		notify(player, (info.Nama or itemName) .. " sudah ada di piring.", "Info")
 		return
 	end
+	-- Item apa pun boleh masuk piring, termasuk yang tidak dipesan.
+	-- Stok tetap berkurang; item salah dipotong saat pembayaran.
 	stocks[itemName] -= 1
-	customer.Taken[itemName] = true
+	table.insert(customer.Plate, itemName)
 	updateStockVisual(itemName)
 	broadcastStock(itemName)
 	queueStockSave()
-	Event:FireClient(player, "Correct", {Name = itemName})
+	local requested = table.find(customer.Order, itemName) ~= nil
+	if requested then
+		customer.Taken[itemName] = true
+		Event:FireClient(player, "Correct", {Name = itemName})
+	else
+		customer.Wrong += 1
+		table.insert(customer.WrongItems, itemName)
+		local protests = {"Bukan itu pesananku!", "Aduh, lauknya salah!", "Yang benar dong, Juragan!"}
+		local protest = protests[math.random(1, #protests)]
+		Event:FireClient(player, "Wrong", {Text = protest .. " Pembayaran akan dipotong.", Name = itemName})
+	end
 	sendFrontState()
 end)
 
@@ -651,30 +676,52 @@ ServeOrder.OnServerEvent:Connect(function(player, customerId)
 	if not isInsideZone(player) then return end
 	local customer = queue[1]
 	local data = DataService.Get(player)
-	if not customer or not data or customer.Id ~= customerId or not orderComplete(customer) then return end
+	if not customer or not data or customer.Id ~= customerId or plateCount(customer) < 1 then return end
 	commitCooldown(player, "Serve")
 	lastActionAt[player] = os.clock()
 
 	local elapsed = os.clock() - (customer.FrontSince or os.clock())
-	local subtotal = 0
-	for _, itemName in ipairs(customer.Order) do subtotal += CONFIG.MENU[itemName].Harga end
-	subtotal = math.floor(subtotal * (1 + (data.Upgrades.MenuEnak or 0) * 0.15) + 0.5)
+	-- Nilai item yang sesuai pesanan dibayar penuh.
+	local nilaiSesuai, jumlahSesuai, jumlahKurang = 0, 0, 0
+	for _, itemName in ipairs(customer.Order) do
+		if customer.Taken[itemName] then
+			nilaiSesuai += CONFIG.MENU[itemName].Harga
+			jumlahSesuai += 1
+		else
+			jumlahKurang += 1
+		end
+	end
+	local subtotal = math.floor(nilaiSesuai * (1 + (data.Upgrades.MenuEnak or 0) * 0.15) + 0.5)
+	-- Potongan: item salah = harga item + denda tetap; item kurang = denda kurang.
+	local potongan = jumlahKurang * CONFIG.DENDA_ITEM_KURANG
+	for _, itemName in ipairs(customer.WrongItems) do
+		potongan += CONFIG.MENU[itemName].Harga + CONFIG.DENDA_ITEM_SALAH
+	end
+	local sempurna = jumlahKurang == 0 and customer.Wrong == 0
 	local speedRatio = math.clamp(1 - elapsed / CONFIG.PATIENCE_SECONDS, 0, 1)
-	local tipBonus = 1 + (data.Upgrades.Parkiran or 0) * 0.10 + (data.Upgrades.DapurCepat or 0) * 0.05
-	local speedTip = math.floor(subtotal * 0.35 * speedRatio * tipBonus)
-	local accuracyPenalty = customer.Wrong * math.max(2, math.floor(subtotal * 0.08))
-	local tip = math.max(0, speedTip - accuracyPenalty)
-	local payment = math.floor((subtotal + tip) * DataService.MoneyMultiplier(player) + 0.5)
-	local xpGain = 12 + #customer.Order * 5 + math.floor(speedRatio * 8)
+	local tip = 0
+	if sempurna then
+		local tipBonus = 1 + (data.Upgrades.Parkiran or 0) * 0.10 + (data.Upgrades.DapurCepat or 0) * 0.05
+		tip = math.floor(subtotal * 0.35 * speedRatio * tipBonus)
+	end
+	local dasar = math.max(0, subtotal - potongan)
+	local payment = math.floor((dasar + tip) * DataService.MoneyMultiplier(player) + 0.5)
+	local xpGain = sempurna and (12 + #customer.Order * 5 + math.floor(speedRatio * 8))
+		or (6 + jumlahSesuai * 3)
 	local bersih = DataService.AddMoney(player, payment)
 	DataService.AddXP(player, xpGain)
-	if customer.Wrong == 0 then DataService.AddReputation(player, 1) end
+	DataService.AddReputation(player, sempurna and 1 or -1)
 
 	Event:FireClient(player, "Served", {
 		CustomerPosition = customer.Model:GetPivot().Position,
 		Subtotal = subtotal, Tip = tip, Payment = bersih, XP = xpGain,
+		Potongan = potongan, Sempurna = sempurna,
 	})
-	notify(player, string.format("Dibayar Rp%d • Tip Rp%d • +%d XP", bersih, tip, xpGain), "Success")
+	if potongan > 0 then
+		notify(player, string.format("Dibayar Rp%d • Potongan lauk salah/kurang Rp%d • +%d XP", bersih, potongan, xpGain), "Error")
+	else
+		notify(player, string.format("Dibayar Rp%d • Tip Rp%d • +%d XP", bersih, tip, xpGain), "Success")
+	end
 	removeCustomer(customer)
 	leaveNPC(customer, eatPoints[math.random(1, #eatPoints)], true)
 end)

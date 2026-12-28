@@ -208,6 +208,7 @@ divider.Size = UDim2.new(1,-28,0,1)
 divider.Position = UDim2.fromOffset(14, 38)
 divider.Parent = orderFrame
 local orderText = Tema.Label(orderFrame, "DaftarPesanan", "", UDim2.new(1,-28,1,-88), UDim2.fromOffset(14, 46), 15, true)
+orderText.RichText = true
 orderText.TextXAlignment = Enum.TextXAlignment.Left
 orderText.TextYAlignment = Enum.TextYAlignment.Top
 local patienceBar, patienceFill = Tema.Bar(orderFrame, "Kesabaran", UDim2.new(1,-76,0,10), UDim2.new(0,14,1,-20))
@@ -425,6 +426,14 @@ local function applyCursorMode()
 	if UserInputService.MouseIconEnabled == locked then UserInputService.MouseIconEnabled = not locked end
 end
 
+local function plateCount()
+	if not currentOrder then return 0 end
+	if currentOrder.Plate then return #currentOrder.Plate end
+	local n = 0
+	for _ in pairs(currentOrder.Taken or {}) do n += 1 end
+	return n
+end
+
 local function updateServingCursor()
 	local nextLocked = active and preferLock and not shopOpen
 	if locked and not nextLocked then cursorView = servingView end
@@ -441,12 +450,25 @@ local function updateServingCursor()
 	targetName.Visible = false
 	exitButton.Visible, shopToggle.Visible, serveButton.Visible = show, show, show
 	orderFrame.Visible = show and currentOrder ~= nil
-	local ready = currentOrder ~= nil and currentOrder.Complete == true
+	-- SAJIKAN aktif begitu piring tidak kosong, walau tidak sesuai/lengkap;
+	-- pembayaran dipotong server untuk item salah/kurang.
+	local ready = currentOrder ~= nil and plateCount() >= 1
 	serveButton.Text = locked and "SAJIKAN (F)" or "SAJIKAN"
 	serveButton.Active = ready
 	Tema.GayaTombol(serveButton, ready and "Utama" or "Mati")
-	serveReason.Text = currentOrder and "Lengkapi pesanan" or "Menunggu pelanggan"
-	serveReason.Visible = show and not ready
+	local adaSalah = currentOrder and currentOrder.WrongItems and #currentOrder.WrongItems > 0
+	if not currentOrder then
+		serveReason.Text = "Menunggu pelanggan"
+	elseif plateCount() < 1 then
+		serveReason.Text = "Piring kosong"
+	elseif adaSalah then
+		serveReason.Text = "Ada lauk tidak sesuai, pembayaran dipotong"
+	elseif not currentOrder.Complete then
+		serveReason.Text = "Pesanan belum lengkap, pembayaran dipotong"
+	else
+		serveReason.Text = ""
+	end
+	serveReason.Visible = show and serveReason.Text ~= ""
 	paintCrosshair(C.Putih, 1)
 	highlight.Enabled = false
 	highlight.Adornee = nil
@@ -462,6 +484,10 @@ local function updateOrder(data)
 			local checked = data.Taken[name] == true
 			-- TODO: ganti ikon sementara dengan ikon lauk custom.
 			lines[#lines+1] = string.format("%s  %s %s", checked and "✓" or "○", menu[name].Ikon, menu[name].Nama or name)
+		end
+		for _, name in ipairs(data.WrongItems or {}) do
+			lines[#lines+1] = string.format('<font color="#B32D25">✗  %s %s (salah)</font>',
+				menu[name] and menu[name].Ikon or "", menu[name] and (menu[name].Nama or name) or name)
 		end
 		orderText.Text = table.concat(lines, "\n")
 		tinggiBonDiinginkan = 90 + #lines*21
@@ -573,7 +599,8 @@ local function raycastTarget(pointerPosition)
 		highlight.Adornee = part.Parent
 		local empty = (stocks[itemName] or 0) <= 0
 		local wanted = currentOrder and table.find(currentOrder.Items, itemName) and not currentOrder.Taken[itemName]
-		local color = empty and C.Sambal or (wanted and C.Kunyit or C.DaunMuda)
+		local diPiring = currentOrder and currentOrder.Plate and table.find(currentOrder.Plate, itemName)
+		local color = empty and C.Sambal or (diPiring and C.Sekunder or (wanted and C.Kunyit or C.Waspada))
 		highlight.FillColor = color
 		paintCrosshair(color, 1.2)
 		targetName.Visible = true
@@ -591,7 +618,7 @@ end
 
 local function pickTarget(touchPosition)
 	local item = raycastTarget(touchPosition)
-	if item and currentOrder and not currentOrder.Complete and (stocks[item] or 0) > 0 then
+	if item and currentOrder and (stocks[item] or 0) > 0 then
 		PickItem:FireServer(item, currentOrder.Id)
 	end
 end
@@ -658,7 +685,7 @@ end)
 
 ContextActionService:BindAction("SajikanPesanan", function(_, state)
 	if not locked then return Enum.ContextActionResult.Pass end
-	if state == Enum.UserInputState.Begin and currentOrder and currentOrder.Complete then
+	if state == Enum.UserInputState.Begin and currentOrder and plateCount() >= 1 then
 		ServeOrder:FireServer(currentOrder.Id)
 	end
 	return Enum.ContextActionResult.Sink
@@ -687,7 +714,7 @@ startButton.Activated:Connect(function() RequestStart:FireServer() end)
 modeLabel.Activated:Connect(toggleServingMode)
 exitButton.Activated:Connect(function() suppressAutoStart = true; RequestExit:FireServer() end)
 serveButton.Activated:Connect(function()
-	if not locked and not shopOpen and currentOrder and currentOrder.Complete then ServeOrder:FireServer(currentOrder.Id) end
+	if not locked and not shopOpen and currentOrder and plateCount() >= 1 then ServeOrder:FireServer(currentOrder.Id) end
 end)
 shopToggle.Activated:Connect(function() setShopOpen(not shopOpen) end)
 closeShop.Activated:Connect(function() setShopOpen(false) end)
@@ -787,10 +814,15 @@ Event.OnClientEvent:Connect(function(action, data)
 		flyFood(data.Name)
 	elseif action == "Wrong" then
 		wrongSound:Play()
+		if data.Name then flyFood(data.Name) end
 		showNotification(data.Text, "Error")
 	elseif action == "Served" then
 		servePlateVisual(data.CustomerPosition)
-		showNotification(string.format("Rp%d + tip Rp%d • +%d XP", data.Subtotal, data.Tip, data.XP), "Success")
+		if (data.Potongan or 0) > 0 then
+			showNotification(string.format("Dibayar Rp%d • Potongan Rp%d • +%d XP", data.Payment, data.Potongan, data.XP), "Error")
+		else
+			showNotification(string.format("Dibayar Rp%d + tip Rp%d • +%d XP", data.Payment, data.Tip, data.XP), "Success")
+		end
 	end
 end)
 
