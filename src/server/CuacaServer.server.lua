@@ -2,7 +2,8 @@
 CuacaServer: siklus siang-malam + cuaca otoritatif server.
 1 hari game = 12 menit nyata, mulai jam 07.00 pagi.
 State dibagikan ke client lewat atribut folder ReplicatedStorage/CuacaState:
-Jam (0-24), Cuaca (Cerah/Panas/Berawan/Hujan/Berangin), Fase (Pagi/Siang/Sore/Malam).
+Jam (0-24), Hari (mulai 1, naik tiap lewat tengah malam),
+Cuaca (Cerah/Panas/Berawan/Hujan/Berangin), Fase (Pagi/Siang/Sore/Malam).
 Client (CuacaClient) menggambar efek partikel + widget jam dari state ini.
 Lighting diubah server supaya semua pemain melihat langit yang sama.
 Efek gameplay ringan dibaca MelayaniServer dari atribut Cuaca:
@@ -44,6 +45,7 @@ local PRESET = {
 }
 
 local jam = JAM_MULAI
+local hari = 1
 local cuaca = "Cerah"
 local tweenAktif
 
@@ -110,6 +112,7 @@ end
 
 local function publikasikan()
 	state:SetAttribute("Jam", jam)
+	state:SetAttribute("Hari", hari)
 	state:SetAttribute("Cuaca", cuaca)
 	state:SetAttribute("Fase", faseDariJam(jam))
 end
@@ -144,7 +147,12 @@ task.spawn(function()
 	local faseTerakhir = faseDariJam(jam)
 	while true do
 		task.wait(0.25)
-		jam = (jam + 24 * 0.25 / DETIK_PER_HARI) % 24
+		local jamBaru = jam + 24 * 0.25 / DETIK_PER_HARI
+		if jamBaru >= 24 then
+			hari += 1
+			state:SetAttribute("Hari", hari)
+		end
+		jam = jamBaru % 24
 		Lighting.ClockTime = jam
 		state:SetAttribute("Jam", jam)
 		local fase = faseDariJam(jam)
