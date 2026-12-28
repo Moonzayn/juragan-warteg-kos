@@ -187,7 +187,7 @@ end
 local TINTA, KREM = Color3.fromHex("3B2A29"), Color3.fromHex("FFF0CB")
 for i, teks in {"Kangkung", "Perkedel", "Tempe", "Ayam", "Rendang", "Telur Balado", "Nasi Putih"} do
 	local x = -3.9 + (i - 1) * 1.3
-	tulisan(etalase, teks, Vector3.new(0.9, 0.02, 0.3), CFrame.new(-24.2 - x, PELAT_Y, -3.65 - PELAT_Z), Enum.NormalId.Top, TINTA)
+	tulisan(etalase, teks, Vector3.new(0.3, 0.02, 0.9), CFrame.new(-24.2 - x, PELAT_Y, -3.65 - PELAT_Z) * CFrame.Angles(0, math.pi / 2, 0), Enum.NormalId.Top, TINTA)
 end
 tulisan(gerobak, "JURAGAN WARTEG", Vector3.new(4.06, 0.8, 0.02), GEROBAK_DI * CFrame.new(0, 6.14, 1.31) * CFrame.Angles(0, math.pi, 0), Enum.NormalId.Front, KREM)
 tulisan(gerobak, "NASI  •  LAUK", Vector3.new(2.4, 0.6, 0.02), GEROBAK_DI * CFrame.new(0, 1.8, 1.56) * CFrame.Angles(0, math.pi, 0), Enum.NormalId.Front, KREM)
