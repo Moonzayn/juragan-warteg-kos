@@ -26,13 +26,16 @@ local MESH = {
 	{"K_Laci", Vector3.new(2.68, 0.89, 0.64), MEJA},
 }
 
-local lama = workspace:FindFirstChild("EtalaseWarteg")
-if lama and not lama:GetAttribute("JangkarJW") then
+-- Bagian visual objek lama dipindah ke arsip; yang tersisa jangkar tak terlihat di
+-- tempat yang sama, supaya server dan lampu cuaca tetap menemukan objeknya.
+local function jadikanJangkar(nama)
+	local lama = workspace:FindFirstChild(nama)
+	if not lama or lama:GetAttribute("JangkarJW") then return end
 	local cf, ukuran = lama:GetBoundingBox()
 	local pivot = lama:GetPivot()
 	local simpan = Instance.new("Model")
-	simpan.Name = "EtalaseWarteg_lama"
-	simpan:SetAttribute("AsalArsip", "Workspace.EtalaseWarteg")
+	simpan.Name = nama .. "_lama"
+	simpan:SetAttribute("AsalArsip", "Workspace." .. nama)
 	for _, anak in lama:GetChildren() do anak.Parent = simpan end
 	simpan.Parent = arsip
 	local jangkar = Instance.new("Part")
@@ -44,6 +47,8 @@ if lama and not lama:GetAttribute("JangkarJW") then
 	lama.WorldPivot = pivot
 	lama:SetAttribute("JangkarJW", true)
 end
+jadikanJangkar("EtalaseWarteg") -- lemari kaca lama di tempat meja komputer
+jadikanJangkar("Kasir") -- mesin kasir lama, diganti komputer ini
 
 local lamaKasir = workspace:FindFirstChild("KomputerKasirJW")
 if lamaKasir then lamaKasir:Destroy() end

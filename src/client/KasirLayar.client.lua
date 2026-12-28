@@ -33,6 +33,11 @@ gui.ResetOnSpawn = false
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = player:WaitForChild("PlayerGui")
 
+-- Rel kaca etalase melintang di depan layar dilihat dari kamera melayani.
+local function aturDiAtas() gui.AlwaysOnTop = player:GetAttribute("SedangMelayani") == true end
+player:GetAttributeChangedSignal("SedangMelayani"):Connect(aturDiAtas)
+aturDiAtas()
+
 local function sudut(o, r) local c = Instance.new("UICorner") c.CornerRadius = UDim.new(0, r) c.Parent = o end
 local function kotak(induk, x, y, w, h, warna, r)
 	local f = Instance.new("Frame")
