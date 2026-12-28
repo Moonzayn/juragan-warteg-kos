@@ -4,6 +4,8 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local MarketplaceService = game:GetService("MarketplaceService")
 local TweenService = game:GetService("TweenService")
+local Tema = require(ReplicatedStorage:WaitForChild("TemaWarteg"))
+local C = Tema.Warna
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -11,17 +13,9 @@ local remote = ReplicatedStorage:WaitForChild("JuraganRemote", 15)
 if not remote then warn("[JuraganClient] JuraganRemote tidak ditemukan"); return end
 
 local COLORS = {
-	Orange = Color3.fromRGB(232, 105, 36),
-	OrangeLight = Color3.fromRGB(255, 151, 72),
-	Cream = Color3.fromRGB(255, 239, 205),
-	CreamDark = Color3.fromRGB(242, 218, 171),
-	Brown = Color3.fromRGB(91, 48, 26),
-	BrownLight = Color3.fromRGB(133, 76, 45),
-	Green = Color3.fromRGB(67, 158, 92),
-	Red = Color3.fromRGB(199, 67, 57),
-	White = Color3.fromRGB(255, 255, 255),
+	Orange=C.Kunyit, OrangeLight=C.Sorot, Cream=C.Kertas, CreamDark=C.KertasLembut,
+	Brown=C.Kayu, BrownLight=C.Sekunder, Green=C.Daun, Red=C.Sambal, White=C.Putih,
 }
-
 local oldGui = playerGui:FindFirstChild("JuraganWartegGUI")
 if oldGui then
 	oldGui:Destroy()
@@ -30,82 +24,29 @@ end
 local gui = Instance.new("ScreenGui")
 gui.Name = "JuraganWartegGUI"
 gui.ResetOnSpawn = false
-gui.IgnoreGuiInset = false
+gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 gui.DisplayOrder = 10
 gui.Parent = playerGui
 
-local function addCorner(parent, radius)
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, radius or 12)
-	corner.Parent = parent
-	return corner
-end
-
+local addCorner = Tema.Sudut
 local function addStroke(parent, color, thickness, transparency)
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = color or COLORS.Brown
-	stroke.Thickness = thickness or 2
-	stroke.Transparency = transparency or 0
-	stroke.Parent = parent
-	return stroke
+	local edge = Tema.Bingkai(parent, color or C.Kayu, thickness or 2)
+	edge.Transparency = transparency or 0
+	return edge
 end
 
 local function createLabel(parent, text, size, position, textSize, alignment)
-	local label = Instance.new("TextLabel")
-	label.BackgroundTransparency = 1
-	label.Size = size
-	label.Position = position
-	label.Text = text
-	label.TextColor3 = COLORS.Brown
-	label.Font = Enum.Font.GothamBold
-	label.TextSize = textSize or 18
-	label.TextXAlignment = alignment or Enum.TextXAlignment.Center
-	label.TextTruncate = Enum.TextTruncate.AtEnd
-	label.Parent = parent
-	return label
+	local row = Tema.Label(parent, "Teks", text, size, position, textSize or 18, true)
+	row.TextXAlignment = alignment or Enum.TextXAlignment.Center
+	return row
 end
 
 local function createButton(parent, text, size, position, color)
-	local button = Instance.new("TextButton")
-	button.AutoButtonColor = false
-	button.Size = size
-	button.Position = position
-	button.BackgroundColor3 = color or COLORS.Orange
-	button.TextColor3 = COLORS.White
-	button.Text = text
-	button.TextSize = 18
-	button.TextWrapped = true
-	button.Font = Enum.Font.GothamBold
-	button.Parent = parent
-	addCorner(button, 12)
-	addStroke(button, COLORS.Brown, 2, 0.25)
-
-	button.MouseEnter:Connect(function()
-		TweenService:Create(button, TweenInfo.new(0.12), {
-			BackgroundColor3 = COLORS.OrangeLight,
-		}):Play()
-	end)
-	button.MouseLeave:Connect(function()
-		TweenService:Create(button, TweenInfo.new(0.12), {
-			BackgroundColor3 = color or COLORS.Orange,
-		}):Play()
-	end)
-
-	return button
+	local kind = color == C.Kunyit and "Utama" or (color == C.Sambal and "Bahaya" or "Sekunder")
+	return Tema.BuatTombol(parent, "Tombol", text, size, position, kind)
 end
 
-local function formatMoney(value)
-	value = math.floor(tonumber(value) or 0)
-	local formatted = tostring(value)
-	while true do
-		local changed
-		formatted, changed = formatted:gsub("^(-?%d+)(%d%d%d)", "%1.%2")
-		if changed == 0 then
-			break
-		end
-	end
-	return "Rp" .. formatted
-end
+local formatMoney = Tema.Rupiah
 
 local function formatTime(seconds)
 	seconds = math.max(0, math.floor(tonumber(seconds) or 0))
@@ -303,30 +244,72 @@ local serveButton = createButton(
 )
 serveButton.TextSize = 25
 
-local menuButton = createButton(gui, "JURAGAN (J)", UDim2.fromOffset(140, 42),
-	UDim2.new(1, -158, 1, -60), COLORS.Brown)
-menuButton.Name = "MenuJuragan"
+local hud = Instance.new("Frame")
+hud.Name = "HUDJuragan"
+hud.Size = UDim2.fromScale(1, 1)
+hud.BackgroundTransparency = 1
+hud.Parent = gui
+local money = Tema.Kartu(hud, "UangPasif", UDim2.fromOffset(186,53), UDim2.fromOffset(16,16), false)
+local cashText = Tema.Label(money, "Uang", "Rp0", UDim2.new(1,-20,0,27), UDim2.fromOffset(10,3), 22, true)
+cashText.TextXAlignment = Enum.TextXAlignment.Left
+local passiveText = Tema.Label(money, "Pasif", "", UDim2.new(1,-20,0,18), UDim2.fromOffset(10,29), 13)
+passiveText.TextXAlignment = Enum.TextXAlignment.Left
+local levelCard = Tema.Kartu(hud, "LevelXP", UDim2.fromOffset(186,48), UDim2.fromOffset(16,76), false)
+local hudLevel = Tema.Label(levelCard, "Level", "", UDim2.new(1,-20,0,20), UDim2.fromOffset(10,3), 14, true)
+hudLevel.TextXAlignment = Enum.TextXAlignment.Left
+local _, hudXP = Tema.Bar(levelCard, "XP", UDim2.new(1,-20,0,10), UDim2.fromOffset(10,28))
+local reputation = Tema.Kartu(hud, "ReputasiRebirth", UDim2.fromOffset(200,48), UDim2.new(.5,0,0,16), false)
+reputation.AnchorPoint = Vector2.new(.5,0)
+local reputationText = Tema.Label(reputation, "Nilai", "", UDim2.fromScale(1,1), UDim2.new(), 14, true)
+local menuButton = Tema.BuatTombol(hud, "MenuJuragan", "Juragan (J)", UDim2.fromOffset(106,48), UDim2.new(), "Sekunder")
+local dailyShortcut = Tema.BuatTombol(hud, "Harian", "Harian", UDim2.fromOffset(77,48), UDim2.new(), "Hantu")
+local settingsShortcut = Tema.BuatTombol(hud, "Setting", "Setting", UDim2.fromOffset(78,48), UDim2.new(), "Hantu")
+local settingsPanel = Tema.Kartu(gui, "SettingJuragan", UDim2.fromOffset(280,115), UDim2.new(1,-16,0,77), true)
+settingsPanel.AnchorPoint = Vector2.new(1,0)
+settingsPanel.Visible = false
+Tema.Label(settingsPanel, "Judul", "Pengaturan", UDim2.new(1,-70,0,48), UDim2.fromOffset(12,0), 18, true)
+local closeSettings = Tema.BuatTombol(settingsPanel, "Tutup", "×", UDim2.fromOffset(48,48), UDim2.new(1,-52,0,4), "Hantu")
+local motion = Tema.BuatTombol(settingsPanel, "Gerak", "Animasi UI: aktif", UDim2.new(1,-24,0,48), UDim2.fromOffset(12,54), "Sekunder")
+motion.Activated:Connect(function()
+	Tema.GerakAktif = not Tema.GerakAktif
+	motion.Text = Tema.GerakAktif and "Animasi UI: aktif" or "Animasi UI: nonaktif"
+end)
+closeSettings.Activated:Connect(function() settingsPanel.Visible = false end)
+local function resizeHUD()
+	local size = hud.AbsoluteSize
+	local narrow = size.X < 640
+	local top = narrow and 16 or 24
+	reputation.Position = narrow and UDim2.fromOffset(16,132) or UDim2.new(.5,0,0,top)
+	reputation.AnchorPoint = narrow and Vector2.zero or Vector2.new(.5,0)
+	menuButton.Position = UDim2.new(1,-122,0,top)
+	dailyShortcut.Position = narrow and UDim2.new(1,-93,0,top+56) or UDim2.new(1,-207,0,top)
+	settingsShortcut.Position = narrow and UDim2.new(1,-94,0,top+112) or UDim2.new(1,-293,0,top)
+end
+hud:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeHUD)
+task.defer(resizeHUD)
 background.Visible = false
 
 local function setMenuOpen(open)
 	local serving = player:GetAttribute("SedangMelayani") == true
 	background.Visible = open and not serving
-	menuButton.Visible = not serving
-	menuButton.Text = background.Visible and "TUTUP (J)" or "JURAGAN (J)"
+	hud.Visible = not serving
+	if background.Visible or serving then settingsPanel.Visible = false end
+	menuButton.Text = background.Visible and "Tutup (J)" or "Juragan (J)"
 	menuButton.Modal = background.Visible
 end
 
-menuButton.Activated:Connect(function()
-	setMenuOpen(not background.Visible)
+menuButton.Activated:Connect(function() setMenuOpen(not background.Visible) end)
+dailyShortcut.Activated:Connect(function() setMenuOpen(true) end)
+settingsShortcut.Activated:Connect(function()
+	setMenuOpen(false)
+	settingsPanel.Visible = not settingsPanel.Visible
 end)
 game:GetService("UserInputService").InputBegan:Connect(function(input, processed)
 	if not processed and input.KeyCode == Enum.KeyCode.J then
 		setMenuOpen(not background.Visible)
 	end
 end)
-player:GetAttributeChangedSignal("SedangMelayani"):Connect(function()
-	setMenuOpen(false)
-end)
+player:GetAttributeChangedSignal("SedangMelayani"):Connect(function() setMenuOpen(false) end)
 setMenuOpen(false)
 
 local serveInfo = createLabel(
@@ -338,74 +321,13 @@ local serveInfo = createLabel(
 )
 serveInfo.TextWrapped = true
 
-local notification = Instance.new("TextLabel")
-notification.Name = "Notification"
-notification.AnchorPoint = Vector2.new(0.5, 0)
-notification.Position = UDim2.new(0.5, 0, 0, -90)
-notification.Size = UDim2.new(0.8, 0, 0, 58)
-notification.BackgroundColor3 = COLORS.Green
-notification.TextColor3 = COLORS.White
-notification.Text = ""
-notification.TextWrapped = true
-notification.Font = Enum.Font.GothamBold
-notification.TextSize = 17
-notification.ZIndex = 20
-notification.Parent = gui
-addCorner(notification, 13)
-addStroke(notification, COLORS.Brown, 2, 0.2)
-
-local sizeConstraint = Instance.new("UISizeConstraint")
-sizeConstraint.MinSize = Vector2.new(300, 58)
-sizeConstraint.MaxSize = Vector2.new(720, 70)
-sizeConstraint.Parent = notification
-
-local currentState = nil
+local currentState
 local upgradeRows = {}
 local gamepassButtons = {}
-local notificationToken = 0
 local dailyRemaining = 0
 local lastDailyTick = os.clock()
-
-local function showNotification(message, success)
-	notificationToken += 1
-	local token = notificationToken
-	notification.Text = tostring(message)
-	notification.BackgroundColor3 = success and COLORS.Green or COLORS.Red
-
-	TweenService:Create(
-		notification,
-		TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-		{Position = UDim2.new(0.5, 0, 0, 14)}
-	):Play()
-
-	task.delay(3, function()
-		if token ~= notificationToken then
-			return
-		end
-		TweenService:Create(
-			notification,
-			TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
-			{Position = UDim2.new(0.5, 0, 0, -90)}
-		):Play()
-	end)
-end
-
-local function pressAnimation(button)
-	local originalSize = button.Size
-	TweenService:Create(button, TweenInfo.new(0.07), {
-		Size = UDim2.new(
-			originalSize.X.Scale,
-			originalSize.X.Offset - 6,
-			originalSize.Y.Scale,
-			originalSize.Y.Offset - 4
-		),
-	}):Play()
-	task.delay(0.08, function()
-		if button.Parent then
-			TweenService:Create(button, TweenInfo.new(0.09), {Size = originalSize}):Play()
-		end
-	end)
-end
+local showNotification = Tema.Toast(gui, 28)
+local function pressAnimation(_) end
 
 local function createUpgradeRow(info, order)
 	local row = Instance.new("Frame")
@@ -444,7 +366,7 @@ local function createUpgradeRow(info, order)
 		Enum.TextXAlignment.Left
 	)
 	effectLabel.TextWrapped = true
-	effectLabel.Font = Enum.Font.Gotham
+	effectLabel.FontFace = Tema.Font.Isi
 
 	local buyButton = createButton(
 		row,
@@ -542,6 +464,11 @@ local function updateState(state)
 	local xp = math.max(0, tonumber(state.XP) or 0)
 	local needed = math.max(1, tonumber(state.XPNeeded) or 100)
 	local ratio = math.clamp(xp / needed, 0, 1)
+	cashText.Text = formatMoney(state.Uang)
+	passiveText.Text = formatMoney(state.PassivePerSecond).."/dtk pasif"
+	hudLevel.Text = "Level "..tostring(state.Level).."  ·  "..xp.."/"..needed.." XP"
+	reputationText.Text = "Reputasi "..tostring(state.Reputasi).."  ·  Rebirth "..tostring(state.Rebirth)
+	Tema.Animasikan(hudXP,.15,{Size=UDim2.fromScale(ratio,1)})
 	xpLabel.Text = string.format("XP: %d / %d", xp, needed)
 	TweenService:Create(xpFill, TweenInfo.new(0.25), {
 		Size = UDim2.fromScale(ratio, 1),

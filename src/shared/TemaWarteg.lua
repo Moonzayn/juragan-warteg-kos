@@ -7,22 +7,24 @@ local T = {}
 local function color(hex) return Color3.fromHex(hex) end
 
 T.Warna = {
-    Tinta=color("163D30"), Daun=color("10513B"), Kertas=color("FFFAEB"),
-    Kayu=color("724531"), Garis=color("DDCEB6"), Sekunder=color("4B5C51"),
-    Kunyit=color("FFCA38"), Sorot=color("FFDB68"), Tekan=color("EEAC22"),
-    Sukses=color("26794F"), Waspada=color("9A5700"), Sambal=color("B32D25"),
-    Mati=color("DDE2D9"), TeksMati=color("46554C"), Rel=color("E9DECA"),
+    Tinta=color("17231C"), DaunGelap=color("173F2C"), Daun=color("1F6B45"), DaunMuda=color("8FD14F"),
+    Kertas=color("FFF7E6"), KertasLembut=color("F7EBCB"), Putih=color("FFFFFF"),
+    Kayu=color("6B3F25"), Garis=color("E8D9B5"), Sekunder=color("4B5C51"),
+    Kunyit=color("FFC928"), Sorot=color("FFDB68"), Tekan=color("EEAC22"), KunyitGelap=color("D99400"),
+    Sukses=color("1F6B45"), Waspada=color("9A5700"), Sambal=color("B32D25"),
+    Mati=color("C9C9C2"), TeksMati=color("46554C"), Rel=color("E9DDBE"),
+    Bayang=color("000000"),
 }
 local C = T.Warna
-local family = Font.fromEnum(Enum.Font.Nunito).Family
+local family = Font.fromEnum(Enum.Font.BuilderSans).Family
 T.Font = {
-    Isi = Font.new(family, Enum.FontWeight.Regular),
+    Isi = Font.new(family, Enum.FontWeight.Medium),
     Tebal = Font.new(family, Enum.FontWeight.Bold),
 }
-T.Radius = { Panel=20, Kartu=16, Tombol=12, TombolKecil=10, TombolPapanKetik=6 }
+T.Radius = { Panel=14, Kartu=12, Tombol=10, TombolKecil=10, Pil=999 }
 T.Jarak = { 4, 8, 12, 16, 24, 32 }
 T.Lapisan = { Bidik=10, HUD=20, Tirai=30, Dialog=40, Toast=50 }
-T.Pintasan = { Stok=Enum.KeyCode.B, Sajikan=Enum.KeyCode.E, Keluar=Enum.KeyCode.Q }
+T.Pintasan = { Stok=Enum.KeyCode.B, Sajikan=Enum.KeyCode.F, Keluar=Enum.KeyCode.Q }
 T.Upgrade = { "Menu Enak", "Dapur Cepat", "Karyawan", "Kamar Kos", "Parkiran", "Dekorasi", "Cabang" }
 T.Durasi = { Sorot=0.09, Tekan=0.06, Pulih=0.10, Panel=0.16, Tutup=0.12, Bar=0.15, Toast=2.2 }
 T.Tombol = {
@@ -63,8 +65,9 @@ function T.Ukuran(size)
         KolomUpgrade=(not kompak and ruangW>=844) and 2 or 1,
     }
 end
+T.GerakAktif = true
 function T.InfoTween(detik)
-    return TweenInfo.new(GuiService.ReducedMotionEnabled and 0 or detik,
+    return TweenInfo.new((not T.GerakAktif or GuiService.ReducedMotionEnabled) and 0 or detik,
         Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 end
 -- Panggil sekali per perubahan data. Jangan memulai tween baru setiap frame.
@@ -81,7 +84,7 @@ function T.Animasikan(obj, durasi, tujuan)
 end
 function T.Kesabaran(sisa, total)
     local rasio = total > 0 and math.clamp(sisa/total, 0, 1) or 0
-    local warna = rasio <= 0.2 and C.Sambal or (rasio <= 0.5 and C.Waspada or C.Sukses)
+    local warna = rasio < 0.25 and C.Sambal or (rasio <= 0.5 and C.Kunyit or C.Sukses)
     return UDim2.fromScale(rasio,1), warna, tostring(math.max(0, math.ceil(sisa))).." dtk"
 end
 function T.Rupiah(jumlah)
@@ -102,6 +105,156 @@ function T.SinarTengah()
     if not kamera then return nil end
     local tengah = kamera.ViewportSize * 0.5
     return kamera:ViewportPointToRay(tengah.X, tengah.Y, 0)
+end
+function T.Sudut(obj, radius)
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, radius)
+    corner.Parent = obj
+end
+
+function T.Bingkai(obj, warna, tebal)
+    local garis = Instance.new("UIStroke")
+    garis.Name = "Bingkai"
+    garis.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    garis.Thickness = tebal
+    garis.Color = warna
+    garis.Parent = obj
+    return garis
+end
+
+function T.Kartu(parent, nama, size, pos, panel)
+    local frame = Instance.new("Frame")
+    frame.Name, frame.Size, frame.Position = nama, size, pos
+    frame.BorderSizePixel = 0
+    frame.BackgroundColor3 = C.Kertas
+    frame.Parent = parent
+    T.Sudut(frame, panel and T.Radius.Panel or T.Radius.Kartu)
+    T.Bingkai(frame, panel and C.Kayu or C.Garis, panel and 2 or 1)
+    return frame
+end
+
+function T.Label(parent, nama, isi, size, pos, teks, tebal)
+    local label = Instance.new("TextLabel")
+    label.Name, label.Size, label.Position = nama, size, pos
+    label.BackgroundTransparency = 1
+    label.BorderSizePixel = 0
+    label.Text, label.TextSize, label.TextColor3 = isi, teks, C.Tinta
+    label.FontFace = tebal and T.Font.Tebal or T.Font.Isi
+    label.TextTruncate = Enum.TextTruncate.AtEnd
+    label.Parent = parent
+    return label
+end
+
+local gaya = {
+    Utama = {C.Kunyit, C.Tinta, C.KunyitGelap, C.Sorot},
+    Sekunder = {C.Daun, C.Kertas, C.DaunGelap, C.Sukses},
+    Hantu = {C.Kertas, C.DaunGelap, C.Garis, C.KertasLembut},
+    Bahaya = {C.Sambal, C.Putih, C.Kayu, C.Waspada},
+    Mati = {C.Mati, C.TeksMati, C.Garis, C.Mati},
+}
+
+function T.GayaTombol(button, nama)
+    local g = gaya[nama]
+    button:SetAttribute("Gaya", nama)
+    button.BackgroundColor3 = g[1]
+    button.TextColor3 = g[2]
+    button.Bingkai.Color = g[3]
+end
+
+function T.BuatTombol(parent, nama, isi, size, pos, jenis)
+    local button = Instance.new("TextButton")
+    button.Name, button.Size, button.Position = nama, size, pos
+    button.Text, button.TextSize, button.FontFace = isi, 16, T.Font.Tebal
+    button.TextWrapped = true
+    button.AutoButtonColor = false
+    button.BorderSizePixel = 0
+    button.Parent = parent
+    T.Sudut(button, T.Radius.Tombol)
+    T.Bingkai(button, C.Kayu, 2)
+    T.GayaTombol(button, jenis or "Sekunder")
+    local scale = Instance.new("UIScale")
+    scale.Parent = button
+    button.MouseEnter:Connect(function()
+        local g = gaya[button:GetAttribute("Gaya")]
+        T.Animasikan(button, T.Durasi.Sorot, {BackgroundColor3=g[4]})
+        if button:GetAttribute("Gaya") ~= "Mati" then T.Animasikan(scale, T.Durasi.Sorot, {Scale=1.02}) end
+    end)
+    button.MouseLeave:Connect(function()
+        T.Animasikan(button, T.Durasi.Sorot, {BackgroundColor3=gaya[button:GetAttribute("Gaya")][1]})
+        T.Animasikan(scale, T.Durasi.Pulih, {Scale=1})
+    end)
+    button.MouseButton1Down:Connect(function()
+        if button:GetAttribute("Gaya") ~= "Mati" then T.Animasikan(scale, T.Durasi.Tekan, {Scale=.97}) end
+    end)
+    button.MouseButton1Up:Connect(function()
+        T.Animasikan(scale, T.Durasi.Pulih, {Scale=1})
+    end)
+    return button
+end
+
+function T.Bar(parent, nama, size, pos)
+    local track = Instance.new("Frame")
+    track.Name, track.Size, track.Position = nama, size, pos
+    track.BorderSizePixel = 0
+    track.BackgroundColor3 = C.Rel
+    track.Parent = parent
+    track.ClipsDescendants = true
+    T.Sudut(track, T.Radius.Pil)
+    local isi = Instance.new("Frame")
+    isi.Size = UDim2.fromScale(0, 1)
+    isi.BorderSizePixel = 0
+    isi.BackgroundColor3 = C.Sukses
+    isi.Parent = track
+    T.Sudut(isi, T.Radius.Pil)
+    return track, isi
+end
+
+function T.Toast(parent, bottom)
+    local list = Instance.new("Frame")
+    list.Name = "Toast"
+    list.AnchorPoint = Vector2.new(.5, 1)
+    list.Position = UDim2.new(.5,0,1,-bottom)
+    list.Size = UDim2.new(.9,0,0,0)
+    list.AutomaticSize = Enum.AutomaticSize.Y
+    list.BackgroundTransparency = 1
+    list.ZIndex = T.Lapisan.Toast
+    list.Parent = parent
+    local width = Instance.new("UISizeConstraint")
+    width.MaxSize = Vector2.new(410, 120)
+    width.Parent = list
+    local layout = Instance.new("UIListLayout")
+    layout.Padding = UDim.new(0, 6)
+    layout.Parent = list
+    local items = {}
+    local function remove(item)
+        local index = table.find(items, item)
+        if not index then return end
+        table.remove(items, index)
+        item:Destroy()
+    end
+    return function(message, success)
+        if #items == 2 then remove(items[1]) end
+        local line = T.Label(list, "Pesan", tostring(message), UDim2.new(1,0,0,48), UDim2.new(), 14, true)
+        line.TextWrapped = true
+        line.TextTruncate = Enum.TextTruncate.None
+        line.TextColor3 = C.Kertas
+        line.BackgroundColor3 = success and C.DaunGelap or C.Sambal
+        line.BackgroundTransparency, line.TextTransparency = 1, 1
+        line.ZIndex = T.Lapisan.Toast
+        T.Sudut(line, T.Radius.Kartu)
+        local padding = Instance.new("UIPadding")
+        padding.PaddingLeft, padding.PaddingRight = UDim.new(0,12), UDim.new(0,12)
+        padding.Parent = line
+        table.insert(items, line)
+        T.Animasikan(line, .18, {BackgroundTransparency=0, TextTransparency=0})
+        task.delay(2.5, function()
+            if line.Parent then
+                T.Animasikan(line, .18, {BackgroundTransparency=1, TextTransparency=1}).Completed:Once(function()
+                    remove(line)
+                end)
+            end
+        end)
+    end
 end
 -- Helper untuk kamera etalase yang dikendalikan oleh game sendiri.
 -- Panggil sesudah Visible diatur. "tutup" adalah GuiButton X pada panel stok.

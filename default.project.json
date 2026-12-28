@@ -2,6 +2,10 @@
   "name": "JuraganWartegKos",
   "tree": {
     "$className": "DataModel",
+    "ReplicatedStorage": {
+      "$ignoreUnknownInstances": true,
+      "TemaWarteg": { "$path": "src/shared/TemaWarteg.lua" }
+    },
     "ServerScriptService": {
       "$path": "src/server",
       "$ignoreUnknownInstances": true,

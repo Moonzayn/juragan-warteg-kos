@@ -12,6 +12,8 @@ local StarterGui = game:GetService("StarterGui")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local SoundService = game:GetService("SoundService")
+local Tema = require(ReplicatedStorage:WaitForChild("TemaWarteg"))
+local C = Tema.Warna
 
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
@@ -83,159 +85,155 @@ local avatarListener
 local gui = Instance.new("ScreenGui")
 gui.Name = "MelayaniGui"
 gui.ResetOnSpawn = false
-gui.IgnoreGuiInset = true
-gui.DisplayOrder = 20
-gui.Parent = player:WaitForChild("PlayerGui")
+gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+gui.DisplayOrder = Tema.Lapisan.HUD
+local playerGui = player:WaitForChild("PlayerGui")
+gui.Parent = playerGui
 
-local function corner(object, radius)
-	local value = Instance.new("UICorner")
-	value.CornerRadius = UDim.new(0, radius or 12)
-	value.Parent = object
+local layoutRoot = Instance.new("Frame")
+layoutRoot.Name = "AmanLayar"
+layoutRoot.Size = UDim2.fromScale(1, 1)
+layoutRoot.BackgroundTransparency = 1
+layoutRoot.Parent = gui
+
+local function button(parent, name, text, style)
+	return Tema.BuatTombol(parent, name, text, UDim2.fromOffset(120, 48), UDim2.new(), style)
 end
 
-local function stroke(object, color, thickness)
-	local value = Instance.new("UIStroke")
-	value.Color = color or Color3.new(1, 1, 1)
-	value.Thickness = thickness or 2
-	value.Transparency = 0.25
-	value.Parent = object
-end
+local startButton = button(layoutRoot, "Mulai", "Mulai melayani", "Utama")
+startButton.AnchorPoint = Vector2.new(.5, 1)
+local exitButton = button(layoutRoot, "Keluar", "Keluar (Q)", "Hantu")
+exitButton.AnchorPoint = Vector2.new(0, 1)
+local serveButton = button(layoutRoot, "Sajikan", "Sajikan", "Utama")
+serveButton.AnchorPoint = Vector2.new(1, 1)
+serveButton.TextSize = 20
+local shopToggle = button(layoutRoot, "BeliStok", "Beli stok (B)", "Sekunder")
+shopToggle.AnchorPoint = Vector2.new(1, 1)
+local serveReason = Tema.Label(layoutRoot, "AlasanSajikan", "", UDim2.fromOffset(220, 20), UDim2.new(), 13)
+serveReason.AnchorPoint = Vector2.new(1, 1)
+serveReason.TextColor3 = C.Kertas
+local modeLabel = button(layoutRoot, "ModeMelayani", "", "Hantu")
+modeLabel.TextSize = 13
 
-local function label(parent, size, position, text, textSize)
-	local object = Instance.new("TextLabel")
-	object.Size = size
-	object.Position = position
-	object.BackgroundTransparency = 1
-	object.Text = text or ""
-	object.TextColor3 = Color3.new(1, 1, 1)
-	object.Font = Enum.Font.GothamBold
-	object.TextSize = textSize or 18
-	object.TextWrapped = true
-	object.Parent = parent
-	return object
-end
-
-local function button(parent, size, position, text, color)
-	local object = Instance.new("TextButton")
-	object.Size = size
-	object.Position = position
-	object.BackgroundColor3 = color or Color3.fromRGB(40, 130, 65)
-	object.AutoButtonColor = true
-	object.Text = text
-	object.TextColor3 = Color3.new(1, 1, 1)
-	object.Font = Enum.Font.GothamBlack
-	object.TextSize = 19
-	object.TextWrapped = true
-	object.Parent = parent
-	corner(object, 14)
-	stroke(object)
-	return object
-end
-
-local startButton = button(gui, UDim2.fromOffset(230, 62), UDim2.new(0.5, -115, 1, -82), "MULAI MELAYANI", Color3.fromRGB(40, 125, 68))
-local exitButton = button(gui, UDim2.fromOffset(145, 58), UDim2.new(1, -165, 0, 20), "KELUAR", Color3.fromRGB(165, 48, 42))
-exitButton.Visible = false
-local serveButton = button(gui, UDim2.fromOffset(220, 72), UDim2.new(0.5, -110, 1, -92), "SAJIKAN", Color3.fromRGB(85, 85, 85))
-serveButton.Name = "Sajikan"
-serveButton.Visible = false
-serveButton.Active = false
-
-local shopToggle = button(gui, UDim2.fromOffset(150, 54), UDim2.fromOffset(18, 20), "BELI STOK (B)", Color3.fromRGB(42, 90, 155))
-shopToggle.Visible = false
-local shopFrame = Instance.new("Frame")
-shopFrame.Name = "PanelStok"
-shopFrame.Size = UDim2.new(0, 350, 0.72, 0)
-shopFrame.Position = UDim2.fromOffset(18, 84)
-shopFrame.BackgroundColor3 = Color3.fromRGB(22, 25, 30)
-shopFrame.BackgroundTransparency = 0.08
+local moneyFrame = Tema.Kartu(layoutRoot, "SaldoMelayani", UDim2.fromOffset(145, 40), UDim2.new(), false)
+local moneyLabel = Tema.Label(moneyFrame, "Saldo", "Rp0", UDim2.fromScale(1, 1), UDim2.new(), 20, true)
+local shopFrame = Tema.Kartu(layoutRoot, "PanelStok", UDim2.fromOffset(350, 320), UDim2.new(), true)
+shopFrame.AnchorPoint = Vector2.new(0, .5)
 shopFrame.Visible = false
-shopFrame.Parent = gui
-corner(shopFrame, 16)
-stroke(shopFrame)
-label(shopFrame, UDim2.new(1, -60, 0, 50), UDim2.fromOffset(16, 0), "BELANJA STOK", 22).TextXAlignment = Enum.TextXAlignment.Left
-local closeShop = button(shopFrame, UDim2.fromOffset(44, 40), UDim2.new(1, -52, 0, 6), "×", Color3.fromRGB(150, 45, 45))
+shopFrame.ZIndex = Tema.Lapisan.Tirai
+local stockTitle = Tema.Label(shopFrame, "Judul", "Belanja stok", UDim2.new(1, -70, 0, 54), UDim2.fromOffset(16, 0), 22, true)
+stockTitle.TextXAlignment = Enum.TextXAlignment.Left
+stockTitle.ZIndex = Tema.Lapisan.Tirai + 1
+local closeShop = button(shopFrame, "TutupStok", "×", "Hantu")
+closeShop.Size = UDim2.fromOffset(48, 48)
+closeShop.Position = UDim2.new(1, -54, 0, 6)
+closeShop.ZIndex = Tema.Lapisan.Tirai + 1
 local scroll = Instance.new("ScrollingFrame")
-scroll.Size = UDim2.new(1, -16, 1, -58)
-scroll.Position = UDim2.fromOffset(8, 52)
+scroll.Name = "DaftarStok"
+scroll.Size = UDim2.new(1, -20, 1, -65)
+scroll.Position = UDim2.fromOffset(10, 60)
 scroll.BackgroundTransparency = 1
 scroll.BorderSizePixel = 0
-scroll.ScrollBarThickness = 7
+scroll.ScrollBarThickness = 5
+scroll.ScrollBarImageColor3 = C.Daun
 scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 scroll.CanvasSize = UDim2.new()
+scroll.ZIndex = Tema.Lapisan.Tirai + 1
 scroll.Parent = shopFrame
 local listLayout = Instance.new("UIListLayout")
 listLayout.Padding = UDim.new(0, 8)
+listLayout.SortOrder = Enum.SortOrder.LayoutOrder
 listLayout.Parent = scroll
 
-local orderFrame = Instance.new("Frame")
-orderFrame.Size = UDim2.fromOffset(280, 144)
-orderFrame.Position = UDim2.new(1, -300, 0, 92)
-orderFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 28)
-orderFrame.BackgroundTransparency = 0.12
+local orderFrame = Tema.Kartu(layoutRoot, "BonPesanan", UDim2.fromOffset(240, 160), UDim2.new(), true)
+orderFrame.AnchorPoint = Vector2.new(1, 0)
 orderFrame.Visible = false
-orderFrame.Parent = gui
-corner(orderFrame, 16)
-stroke(orderFrame)
-local orderTitle = label(orderFrame, UDim2.new(1, -20, 0, 38), UDim2.fromOffset(10, 5), "PESANAN PELANGGAN", 20)
-local orderText = label(orderFrame, UDim2.new(1, -24, 1, -48), UDim2.fromOffset(12, 47), "", 17)
-orderText.Name = "DaftarPesanan"
+local orderTitle = Tema.Label(orderFrame, "Judul", "BON PESANAN", UDim2.new(1,-28,0,32), UDim2.fromOffset(14, 5), 17, true)
+orderTitle.TextColor3 = C.DaunGelap
+orderTitle.TextXAlignment = Enum.TextXAlignment.Left
+local divider = Instance.new("Frame")
+divider.BackgroundColor3 = C.Garis
+divider.BorderSizePixel = 0
+divider.Size = UDim2.new(1,-28,0,1)
+divider.Position = UDim2.fromOffset(14, 38)
+divider.Parent = orderFrame
+local orderText = Tema.Label(orderFrame, "DaftarPesanan", "", UDim2.new(1,-28,1,-88), UDim2.fromOffset(14, 46), 15, true)
 orderText.TextXAlignment = Enum.TextXAlignment.Left
 orderText.TextYAlignment = Enum.TextYAlignment.Top
+local _, patienceFill = Tema.Bar(orderFrame, "Kesabaran", UDim2.new(1,-76,0,10), UDim2.new(0,14,1,-20))
+local patienceTime = Tema.Label(orderFrame, "Detik", "", UDim2.fromOffset(48,20), UDim2.new(1,-61,1,-25), 13, true)
 
-local targetName = label(gui, UDim2.fromOffset(310, 34), UDim2.new(0.5, -155, 1, -134), "", 17)
-targetName.Name = "TargetLauk"
-targetName.TextColor3 = Color3.fromRGB(255, 235, 120)
-targetName.Visible = false
-
-local modeLabel = button(gui, UDim2.fromOffset(190, 28), UDim2.fromOffset(18, 78), "", Color3.fromRGB(27, 31, 35))
-modeLabel.Name = "ModeMelayani"
-modeLabel.TextSize = 14
-modeLabel.BackgroundTransparency = 0.14
-modeLabel.TextWrapped = false
-modeLabel.Visible = false
-corner(modeLabel, 7)
-
+local aimGui = Instance.new("ScreenGui")
+aimGui.Name = "BidikMelayani"
+aimGui.ResetOnSpawn = false
+aimGui.Parent = playerGui
 local crosshair = Instance.new("Frame")
 crosshair.Name = "Crosshair"
-crosshair.AnchorPoint = Vector2.new(0.5, 0.5)
-crosshair.Position = UDim2.fromScale(0.5, 0.5)
-crosshair.Size = UDim2.fromOffset(6, 6)
-crosshair.BorderSizePixel = 0
-crosshair.BackgroundColor3 = Color3.new(1, 1, 1)
+crosshair.Size = UDim2.fromOffset(20, 20)
+crosshair.BackgroundTransparency = 1
 crosshair.Visible = false
-crosshair.Parent = gui
-corner(crosshair, 6)
-local crossStroke = Instance.new("UIStroke")
-crossStroke.Thickness = 2
-crossStroke.Color = Color3.fromRGB(18, 18, 18)
-crossStroke.Parent = crosshair
+crosshair.Parent = aimGui
+Tema.SiapkanBidik(aimGui, crosshair)
+local crossParts = {}
+local function crossPart(size, offset)
+	local part = Instance.new("Frame")
+	part.AnchorPoint = Vector2.new(.5,.5)
+	part.Size = size
+	part.Position = UDim2.new(.5,offset.X,.5,offset.Y)
+	part.BorderSizePixel = 0
+	part.BackgroundColor3 = C.Putih
+	part.Parent = crosshair
+	Tema.Sudut(part, Tema.Radius.Pil)
+	Tema.Bingkai(part, C.Tinta, 1)
+	table.insert(crossParts, part)
+end
+crossPart(UDim2.fromOffset(4,4), Vector2.zero)
+for _,sign in {-1,1} do
+	crossPart(UDim2.fromOffset(6,2), Vector2.new(sign*8,0))
+	crossPart(UDim2.fromOffset(2,6), Vector2.new(0,sign*8))
+end
+local crossScale = Instance.new("UIScale")
+crossScale.Parent = crosshair
+local targetName = Tema.Label(aimGui, "TargetLauk", "", UDim2.fromOffset(240, 30), UDim2.new(.5,0,.5,18), 15, true)
+targetName.AnchorPoint = Vector2.new(.5, 0)
+targetName.BackgroundColor3 = C.DaunGelap
+targetName.BackgroundTransparency = .16
+targetName.TextColor3 = C.Kertas
+targetName.Visible = false
+Tema.Sudut(targetName, Tema.Radius.Pil)
 
-local notification = label(gui, UDim2.fromOffset(500, 58), UDim2.new(0.5, -250, 0, 25), "", 20)
-notification.BackgroundTransparency = 0.12
-notification.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
-notification.Visible = false
-corner(notification, 14)
-stroke(notification)
-
-local patienceBack = Instance.new("Frame")
-patienceBack.Size = UDim2.fromOffset(260, 12)
-patienceBack.Position = UDim2.new(1, -290, 0, 242)
-patienceBack.BackgroundColor3 = Color3.fromRGB(70, 70, 70)
-patienceBack.Visible = false
-patienceBack.Parent = gui
-corner(patienceBack, 8)
-local patienceFill = Instance.new("Frame")
-patienceFill.Size = UDim2.fromScale(1, 1)
-patienceFill.BackgroundColor3 = Color3.fromRGB(65, 190, 80)
-patienceFill.BorderSizePixel = 0
-patienceFill.Parent = patienceBack
-corner(patienceFill, 8)
+local function updateLayout()
+	local size = layoutRoot.AbsoluteSize
+	local layout = Tema.Ukuran(size)
+	local edge = layout.Tepi
+	orderFrame.Position = UDim2.new(1,-edge,0,edge)
+	orderFrame.Size = UDim2.fromOffset(math.min(layout.LebarBon, size.X*.44), orderFrame.Size.Y.Offset)
+	moneyFrame.Position = UDim2.fromOffset(edge,edge)
+	modeLabel.Position = UDim2.fromOffset(edge,edge+48)
+	modeLabel.Size = UDim2.fromOffset(164,48)
+	exitButton.Size = UDim2.fromOffset(layout.Kompak and 82 or 112,48)
+	exitButton.Position = UDim2.new(0,edge,1,-edge)
+	local serveWidth = layout.Kompak and 132 or 192
+	serveButton.Size = UDim2.fromOffset(serveWidth,layout.TinggiAksi)
+	serveButton.Position = UDim2.new(1,-edge,1,-edge)
+	serveReason.Position = UDim2.new(1,-edge,1,-edge-layout.TinggiAksi-4)
+	shopToggle.Size = UDim2.fromOffset(layout.Kompak and 94 or 132,48)
+	shopToggle.Position = UDim2.new(1,-edge-serveWidth-layout.Jarak,1,-edge)
+	startButton.Size = UDim2.fromOffset(190,48)
+	startButton.Position = UDim2.new(.5,0,1,-edge)
+	shopFrame.Position = UDim2.new(0,edge,.5,0)
+	shopFrame.Size = UDim2.fromOffset(math.min(350,size.X-2*edge),math.min(450,size.Y-2*edge))
+end
+layoutRoot:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateLayout)
+task.defer(updateLayout)
+exitButton.Visible, shopToggle.Visible, serveButton.Visible, serveReason.Visible = false, false, false, false
+moneyFrame.Visible, modeLabel.Visible = false, false
 
 local highlight = Instance.new("Highlight")
 highlight.Name = "SorotBaki"
-highlight.FillColor = Color3.fromRGB(255, 210, 65)
+highlight.FillColor = C.Kunyit
 highlight.FillTransparency = 0.55
-highlight.OutlineColor = Color3.new(1, 1, 1)
+highlight.OutlineColor = C.Putih
 highlight.OutlineTransparency = 0
 highlight.Enabled = false
 highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
@@ -258,21 +256,20 @@ table.sort(sortedNames, function(a, b)
 	return menu[a].Level < menu[b].Level
 end)
 
-for _, name in ipairs(sortedNames) do
+for order, name in ipairs(sortedNames) do
 	local info = menu[name]
-	local row = Instance.new("Frame")
-	row.Name = name
-	row.Size = UDim2.new(1, -10, 0, 68)
-	row.BackgroundColor3 = Color3.fromRGB(43, 47, 54)
-	row.Parent = scroll
-	corner(row, 10)
-	local text = label(row, UDim2.new(1, -125, 1, 0), UDim2.fromOffset(10, 0), "", 15)
+	local row = Tema.Kartu(scroll, name, UDim2.new(1,-8,0,66), UDim2.new(), false)
+	row.LayoutOrder, row.ZIndex = order, Tema.Lapisan.Tirai + 1
+	local text = Tema.Label(row, "Info", "", UDim2.new(1,-116,1,0), UDim2.fromOffset(10,0), 14, true)
 	text.TextXAlignment = Enum.TextXAlignment.Left
-	local buy = button(row, UDim2.fromOffset(112, 48), UDim2.new(1, -120, 0.5, -24), "BELI", Color3.fromRGB(42, 130, 70))
-	stockRows[name] = {Text = text, Buy = buy, Info = info}
-	buy.Activated:Connect(function()
-		BuyStock:FireServer(name)
-	end)
+	text.TextWrapped = true
+	text.ZIndex = Tema.Lapisan.Tirai + 2
+	local buy = button(row, "Beli", "Beli", "Sekunder")
+	buy.Size = UDim2.fromOffset(92,48)
+	buy.Position = UDim2.new(1,-102,.5,-24)
+	buy.ZIndex = Tema.Lapisan.Tirai + 2
+	stockRows[name] = {Text=text, Buy=buy, Info=info}
+	buy.Activated:Connect(function() BuyStock:FireServer(name) end)
 end
 
 local function getLevel()
@@ -286,11 +283,10 @@ local function refreshShop()
 	for name, row in pairs(stockRows) do
 		local unlocked = level >= row.Info.Level
 		row.Text.Text = string.format("%s %s\nStok: %d  •  +%d / Rp%d", row.Info.Ikon, name, stocks[name] or 0, restockAmount, row.Info.HargaBeliStok)
-		row.Text.TextColor3 = unlocked and Color3.new(1, 1, 1) or Color3.fromRGB(160, 160, 160)
+		row.Text.TextColor3 = unlocked and C.Tinta or C.Sekunder
 		row.Buy.Text = unlocked and "BELI" or ("LEVEL " .. row.Info.Level)
 		row.Buy.Active = unlocked
-		row.Buy.AutoButtonColor = unlocked
-		row.Buy.BackgroundColor3 = unlocked and Color3.fromRGB(42, 130, 70) or Color3.fromRGB(75, 75, 75)
+		Tema.GayaTombol(row.Buy, unlocked and "Sekunder" or "Mati")
 	end
 end
 refreshShop()
@@ -299,21 +295,23 @@ local leaderstats = player:WaitForChild("leaderstats", 15)
 local levelValue = leaderstats and leaderstats:WaitForChild("Level", 15)
 if levelValue then levelValue.Changed:Connect(refreshShop) end
 
-local notificationToken = 0
-local function showNotification(text, kind)
-	notificationToken += 1
-	local token = notificationToken
-	notification.Text = text
-	notification.TextColor3 = Color3.new(1, 1, 1)
-	notification.BackgroundColor3 = kind == "Error" and Color3.fromRGB(145, 42, 42)
-		or kind == "Success" and Color3.fromRGB(35, 125, 63)
-		or Color3.fromRGB(40, 65, 110)
-	notification.Visible = true
-	notification.Position = UDim2.new(0.5, -250, 0, -70)
-	TweenService:Create(notification, TweenInfo.new(0.25), {Position = UDim2.new(0.5, -250, 0, 25)}):Play()
-	task.delay(2.6, function()
-		if token == notificationToken then notification.Visible = false end
-	end)
+local moneyValue = leaderstats and leaderstats:WaitForChild("Uang", 10)
+local function refreshBalance()
+	moneyLabel.Text = Tema.Rupiah(moneyValue and moneyValue.Value or 0)
+end
+if moneyValue then moneyValue.Changed:Connect(refreshBalance) end
+refreshBalance()
+
+local toast = Tema.Toast(layoutRoot, 86)
+local function showNotification(message, kind)
+	toast(message, kind ~= "Error")
+end
+
+local function paintCrosshair(color, scale)
+	for _, part in crossParts do
+		if part.BackgroundColor3 ~= color then part.BackgroundColor3 = color end
+	end
+	if crossScale.Scale ~= scale then crossScale.Scale = scale end
 end
 
 local function applyCursorMode()
@@ -330,13 +328,21 @@ local function updateServingCursor()
 		skipLookFrame = true
 	end
 	locked = nextLocked
+	local show = active and not shopOpen
 	crosshair.Visible = locked
+	moneyFrame.Visible = show
 	modeLabel.Visible = active
-	modeLabel.Position = shopOpen and UDim2.fromOffset(180, 33) or UDim2.fromOffset(18, 78)
-	modeLabel.Text = (locked and "LOCK" or "KURSOR") .. "  ·  Tab ganti mode"
-	targetName.Visible = active and not shopOpen
-	serveButton.Visible = active and not shopOpen and currentOrder ~= nil and currentOrder.Complete == true
+	modeLabel.Text = (locked and "LOCK" or "KURSOR") .. "  ·  Tab"
+	targetName.Visible = false
+	exitButton.Visible, shopToggle.Visible, serveButton.Visible = show, show, show
+	orderFrame.Visible = show and currentOrder ~= nil
+	local ready = currentOrder ~= nil and currentOrder.Complete == true
 	serveButton.Text = locked and "SAJIKAN (F)" or "SAJIKAN"
+	serveButton.Active = ready
+	Tema.GayaTombol(serveButton, ready and "Utama" or "Mati")
+	serveReason.Text = currentOrder and "Lengkapi pesanan" or "Menunggu pelanggan"
+	serveReason.Visible = show and not ready
+	paintCrosshair(C.Putih, 1)
 	highlight.Enabled = false
 	highlight.Adornee = nil
 	targetName.Text = ""
@@ -345,25 +351,19 @@ end
 
 local function updateOrder(data)
 	currentOrder = data
+	if data then
+		local lines = {}
+		for _, name in ipairs(data.Items) do
+			local checked = data.Taken[name] == true
+			-- TODO: ganti ikon sementara dengan ikon lauk custom.
+			lines[#lines+1] = string.format("%s  %s %s", checked and "✓" or "○", menu[name].Ikon, name)
+		end
+		orderText.Text = table.concat(lines, "\n")
+		orderFrame.Size = UDim2.fromOffset(orderFrame.Size.X.Offset, 90 + #lines*21)
+	else
+		orderText.Text = ""
+	end
 	updateServingCursor()
-	if not data then
-		orderFrame.Visible = false
-		patienceBack.Visible = false
-		serveButton.Active = false
-		serveButton.BackgroundColor3 = Color3.fromRGB(85, 85, 85)
-		return
-	end
-	orderFrame.Visible = active
-	patienceBack.Visible = active
-	local lines = {}
-	for _, name in ipairs(data.Items) do
-		local checked = data.Taken[name] == true
-		table.insert(lines, string.format("%s  %s %s", checked and "✓" or "○", menu[name].Ikon, name))
-	end
-	orderText.Text = table.concat(lines, "\n")
-	serveButton.Active = data.Complete == true
-	serveButton.AutoButtonColor = data.Complete == true
-	serveButton.BackgroundColor3 = data.Complete and Color3.fromRGB(35, 165, 72) or Color3.fromRGB(85, 85, 85)
 end
 
 local function setShopOpen(open)
@@ -406,11 +406,6 @@ local function setActive(value, suppliedCamera)
 	active = value
 	if suppliedCamera then cameraOrigin = suppliedCamera end
 	startButton.Visible = not value
-	exitButton.Visible = value
-	shopToggle.Visible = value
-	targetName.Visible = value
-	orderFrame.Visible = value and currentOrder ~= nil
-	patienceBack.Visible = value and currentOrder ~= nil
 	if value then
 		savedCameraType = camera.CameraType
 		savedCameraSubject = camera.CameraSubject
@@ -448,14 +443,21 @@ local function raycastTarget(pointerPosition)
 	local itemName = part and part:GetAttribute("ServingItem")
 	if type(itemName) == "string" and menu[itemName] then
 		highlight.Adornee = part.Parent
-		highlight.FillColor = (stocks[itemName] or 0) > 0 and Color3.fromRGB(255, 210, 65) or Color3.fromRGB(220, 45, 45)
+		local empty = (stocks[itemName] or 0) <= 0
+		local wanted = currentOrder and table.find(currentOrder.Items, itemName) and not currentOrder.Taken[itemName]
+		local color = empty and C.Sambal or (wanted and C.Kunyit or C.DaunMuda)
+		highlight.FillColor = color
+		paintCrosshair(color, 1.2)
+		targetName.Visible = true
 		highlight.Enabled = true
-		targetName.Text = string.format("%s %s • Stok %d", menu[itemName].Ikon, itemName, stocks[itemName] or 0)
+		targetName.Text = string.format("%s %s  ·  %s", empty and "×" or "", itemName, empty and "Habis" or "Stok "..(stocks[itemName] or 0))
 		return itemName
 	else
 		highlight.Enabled = false
 		highlight.Adornee = nil
+		targetName.Visible = false
 		targetName.Text = ""
+		paintCrosshair(C.Putih, 1)
 	end
 end
 
@@ -528,7 +530,7 @@ ContextActionService:BindAction("SajikanPesanan", function(_, state)
 		ServeOrder:FireServer(currentOrder.Id)
 	end
 	return Enum.ContextActionResult.Sink
-end, false, Enum.KeyCode.F)
+end, false, Tema.Pintasan.Sajikan)
 
 ContextActionService:BindAction("KeluarMelayani", function(_, state)
 	if not active then return Enum.ContextActionResult.Pass end
@@ -543,7 +545,7 @@ ContextActionService:BindAction("BukaTokoStok", function(_, state)
 	if not active then return Enum.ContextActionResult.Pass end
 	if state == Enum.UserInputState.Begin then setShopOpen(not shopOpen) end
 	return Enum.ContextActionResult.Sink
-end, false, Enum.KeyCode.B)
+end, false, Tema.Pintasan.Stok)
 
 startButton.Activated:Connect(function() RequestStart:FireServer() end)
 modeLabel.Activated:Connect(toggleServingMode)
@@ -675,11 +677,12 @@ RunService:BindToRenderStep("MelayaniCamera", Enum.RenderPriority.Camera.Value +
 		if not shopOpen then raycastTarget() end
 		if currentOrder then
 			local elapsed = workspace:GetServerTimeNow() - (currentOrder.FrontSinceServerTime or workspace:GetServerTimeNow())
-			local ratio = math.clamp(1 - elapsed / currentOrder.Patience, 0, 1)
-			patienceFill.Size = UDim2.fromScale(ratio, 1)
-			patienceFill.BackgroundColor3 = ratio > 0.55 and Color3.fromRGB(55, 190, 75)
-				or ratio > 0.25 and Color3.fromRGB(230, 165, 40)
-				or Color3.fromRGB(210, 45, 45)
+			local left = currentOrder.Patience - elapsed
+			local size, color, seconds = Tema.Kesabaran(left, currentOrder.Patience)
+			patienceFill.Size = size
+			patienceFill.BackgroundColor3 = color
+			patienceFill.BackgroundTransparency = color == C.Sambal and Tema.GerakAktif and .18*(1+math.sin(elapsed*7)) or 0
+			patienceTime.Text = seconds
 		end
 	else
 		local character = player.Character
