@@ -136,3 +136,6 @@ Input Tab/B/Q terbukti beres terisolasi. Lanjut tes yang tertunda:
 5. Screenshot HUD normal, LOCK, KURSOR, panel stok, panel Juragan. Kirim ke pemilik lewat laporan.
 6. Viewport kedua ukuran kecil: GUI tidak menutupi baki, kartu pesanan maks 38% tinggi, SAJIKAN mulai >=82%.
 Perbaiki yang gagal, tes ulang, laporkan per poin, commit, push.
+
+## Perbaikan nama tampilan lauk (Zet, 28 Des 18:59 WIB)
+Label GUI tidak lagi menampilkan ID mentah seperti TahuGoreng/NasiPutih. CONFIG.MENU kini punya field Nama ("Tahu Goreng", "Nasi Putih", dst), dikirim ke client lewat GetInitialState, dipakai di label crosshair, kartu pesanan, panel stok, dan notifikasi stok. ID internal ServingItem/stok tidak berubah. Codex: pull sebelum tes klik, pastikan screenshot label terbaca "Tahu Goreng" bukan "TahuGoreng".

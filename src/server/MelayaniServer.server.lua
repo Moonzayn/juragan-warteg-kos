@@ -35,21 +35,21 @@ local CONFIG = {
 	},
 
 	MENU = {
-		NasiPutih = {Harga = 6, StokAwal = 30, HargaBeliStok = 25, Level = 1, Ikon = "🍚"},
-		TelurBalado = {Harga = 9, StokAwal = 20, HargaBeliStok = 35, Level = 1, Ikon = "🥚"},
-		TempeOrek = {Harga = 7, StokAwal = 24, HargaBeliStok = 28, Level = 1, Ikon = "TEMPE"},
-		TahuGoreng = {Harga = 7, StokAwal = 24, HargaBeliStok = 28, Level = 1, Ikon = "TAHU"},
-		Kangkung = {Harga = 8, StokAwal = 20, HargaBeliStok = 32, Level = 2, Ikon = "🥬"},
-		Sambal = {Harga = 4, StokAwal = 30, HargaBeliStok = 18, Level = 2, Ikon = "🌶"},
-		Kerupuk = {Harga = 4, StokAwal = 35, HargaBeliStok = 18, Level = 2, Ikon = "KRPK"},
-		AyamGoreng = {Harga = 14, StokAwal = 18, HargaBeliStok = 48, Level = 3, Ikon = "🍗"},
-		Perkedel = {Harga = 8, StokAwal = 20, HargaBeliStok = 30, Level = 3, Ikon = "PERK"},
-		SayurLodeh = {Harga = 9, StokAwal = 18, HargaBeliStok = 36, Level = 4, Ikon = "LODEH"},
-		IkanGoreng = {Harga = 15, StokAwal = 16, HargaBeliStok = 52, Level = 5, Ikon = "🐟"},
-		Rendang = {Harga = 18, StokAwal = 14, HargaBeliStok = 60, Level = 6, Ikon = "REND"},
-		EsTeh = {Harga = 6, StokAwal = 25, HargaBeliStok = 25, Level = 2, Ikon = "🧋"},
-		Kopi = {Harga = 7, StokAwal = 20, HargaBeliStok = 30, Level = 3, Ikon = "☕"},
-		EsJeruk = {Harga = 8, StokAwal = 20, HargaBeliStok = 34, Level = 4, Ikon = "🍊"},
+		NasiPutih = {Nama = "Nasi Putih", Harga = 6, StokAwal = 30, HargaBeliStok = 25, Level = 1, Ikon = "🍚"},
+		TelurBalado = {Nama = "Telur Balado", Harga = 9, StokAwal = 20, HargaBeliStok = 35, Level = 1, Ikon = "🥚"},
+		TempeOrek = {Nama = "Tempe Orek", Harga = 7, StokAwal = 24, HargaBeliStok = 28, Level = 1, Ikon = "TEMPE"},
+		TahuGoreng = {Nama = "Tahu Goreng", Harga = 7, StokAwal = 24, HargaBeliStok = 28, Level = 1, Ikon = "TAHU"},
+		Kangkung = {Nama = "Kangkung", Harga = 8, StokAwal = 20, HargaBeliStok = 32, Level = 2, Ikon = "🥬"},
+		Sambal = {Nama = "Sambal", Harga = 4, StokAwal = 30, HargaBeliStok = 18, Level = 2, Ikon = "🌶"},
+		Kerupuk = {Nama = "Kerupuk", Harga = 4, StokAwal = 35, HargaBeliStok = 18, Level = 2, Ikon = "KRPK"},
+		AyamGoreng = {Nama = "Ayam Goreng", Harga = 14, StokAwal = 18, HargaBeliStok = 48, Level = 3, Ikon = "🍗"},
+		Perkedel = {Nama = "Perkedel", Harga = 8, StokAwal = 20, HargaBeliStok = 30, Level = 3, Ikon = "PERK"},
+		SayurLodeh = {Nama = "Sayur Lodeh", Harga = 9, StokAwal = 18, HargaBeliStok = 36, Level = 4, Ikon = "LODEH"},
+		IkanGoreng = {Nama = "Ikan Goreng", Harga = 15, StokAwal = 16, HargaBeliStok = 52, Level = 5, Ikon = "🐟"},
+		Rendang = {Nama = "Rendang", Harga = 18, StokAwal = 14, HargaBeliStok = 60, Level = 6, Ikon = "REND"},
+		EsTeh = {Nama = "Es Teh", Harga = 6, StokAwal = 25, HargaBeliStok = 25, Level = 2, Ikon = "🧋"},
+		Kopi = {Nama = "Kopi", Harga = 7, StokAwal = 20, HargaBeliStok = 30, Level = 3, Ikon = "☕"},
+		EsJeruk = {Nama = "Es Jeruk", Harga = 8, StokAwal = 20, HargaBeliStok = 34, Level = 4, Ikon = "🍊"},
 	},
 }
 
@@ -623,7 +623,7 @@ PickItem.OnServerEvent:Connect(function(player, itemName, customerId)
 	commitCooldown(player, "Pick")
 	lastActionAt[player] = os.clock()
 	if (stocks[itemName] or 0) <= 0 then
-		notify(player, "Stok " .. itemName .. " habis. Beli stok (tombol B).", "Error")
+		notify(player, "Stok " .. (info.Nama or itemName) .. " habis. Beli stok (tombol B).", "Error")
 		Event:FireClient(player, "Wrong", {Text = "Stok habis!"})
 		return
 	end
@@ -690,7 +690,7 @@ BuyStock.OnServerEvent:Connect(function(player, itemName)
 	lastActionAt[player] = os.clock()
 	if DataService.SpendMoney(player, info.HargaBeliStok) then
 		stocks[itemName] = (stocks[itemName] or 0) + CONFIG.RESTOCK_AMOUNT
-		notify(player, string.format("Stok %s +%d", itemName, CONFIG.RESTOCK_AMOUNT), "Success")
+		notify(player, string.format("Stok %s +%d", info.Nama or itemName, CONFIG.RESTOCK_AMOUNT), "Success")
 	else
 		-- Jaminan jalur selesai: item dibutuhkan pesanan depan dan stok habis
 		-- boleh hutang stok darurat, dilunasi dari penghasilan berikutnya.
@@ -704,7 +704,7 @@ BuyStock.OnServerEvent:Connect(function(player, itemName)
 		DataService.AddStockDebt(player, info.HargaBeliStok)
 		stocks[itemName] = (stocks[itemName] or 0) + CONFIG.EMERGENCY_RESTOCK
 		notify(player, string.format("Stok darurat %s +%d, hutang Rp%d dilunasi dari penghasilan.",
-			itemName, CONFIG.EMERGENCY_RESTOCK, info.HargaBeliStok), "Info")
+			info.Nama or itemName, CONFIG.EMERGENCY_RESTOCK, info.HargaBeliStok), "Info")
 	end
 	updateStockVisual(itemName)
 	broadcastStock(itemName)
@@ -718,7 +718,7 @@ GetInitialState.OnServerInvoke = function(player)
 	local menu = {}
 	for name, info in pairs(CONFIG.MENU) do
 		if itemObjects[name] then
-			menu[name] = {Harga = info.Harga, HargaBeliStok = info.HargaBeliStok, Level = info.Level, Ikon = info.Ikon}
+			menu[name] = {Nama = info.Nama or name, Harga = info.Harga, HargaBeliStok = info.HargaBeliStok, Level = info.Level, Ikon = info.Ikon}
 		end
 	end
 	return {

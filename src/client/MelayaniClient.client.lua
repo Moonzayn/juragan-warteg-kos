@@ -332,7 +332,7 @@ for order, name in ipairs(sortedNames) do
 	local glyph = info.Ikon:match("^%a+$") and info.Ikon:sub(1,2) or info.Ikon
 	local icon = Tema.Label(row,"Ikon",glyph,UDim2.fromOffset(36,30),UDim2.fromOffset(5,7),15,true)
 	icon.ZIndex = Tema.Lapisan.Tirai+2
-	local nameLabel = Tema.Label(row,"Nama",name,UDim2.new(1,-45,0,26),UDim2.fromOffset(40,9),16,true)
+	local nameLabel = Tema.Label(row,"Nama",info.Nama or name,UDim2.new(1,-45,0,26),UDim2.fromOffset(40,9),16,true)
 	nameLabel.TextXAlignment = Enum.TextXAlignment.Left
 	nameLabel.ZIndex = Tema.Lapisan.Tirai+2
 	local count = Tema.Label(row,"Jumlah","",UDim2.new(1,-18,0,20),UDim2.fromOffset(9,40),14,true)
@@ -461,7 +461,7 @@ local function updateOrder(data)
 		for _, name in ipairs(data.Items) do
 			local checked = data.Taken[name] == true
 			-- TODO: ganti ikon sementara dengan ikon lauk custom.
-			lines[#lines+1] = string.format("%s  %s %s", checked and "✓" or "○", menu[name].Ikon, name)
+			lines[#lines+1] = string.format("%s  %s %s", checked and "✓" or "○", menu[name].Ikon, menu[name].Nama or name)
 		end
 		orderText.Text = table.concat(lines, "\n")
 		tinggiBonDiinginkan = 90 + #lines*21
@@ -578,7 +578,7 @@ local function raycastTarget(pointerPosition)
 		paintCrosshair(color, 1.2)
 		targetName.Visible = true
 		highlight.Enabled = true
-		targetName.Text = string.format("%s %s  ·  %s", empty and "×" or "", itemName, empty and "Habis" or "Stok "..(stocks[itemName] or 0))
+		targetName.Text = string.format("%s %s  ·  %s", empty and "×" or "", menu[itemName].Nama or itemName, empty and "Habis" or "Stok "..(stocks[itemName] or 0))
 		return itemName
 	else
 		highlight.Enabled = false
