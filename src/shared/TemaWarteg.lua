@@ -56,9 +56,9 @@ function T.Ukuran(size)
     end
     return {
         Kompak=kompak, Tegak=tegak, Tepi=tepi, Jarak=kompak and 8 or 12,
-        TeksKecil=14, Isi=kompak and 16 or 18, Judul=kompak and 20 or 24,
-        Uang=kompak and 20 or 26, TinggiAksi=kompak and 52 or 56,
-        TargetMin=48, TinggiBaris=kompak and 68 or 76,
+        TeksKecil=15, Isi=kompak and 17 or 19, Judul=kompak and 22 or 26,
+        Uang=kompak and 22 or 28, TinggiAksi=kompak and 50 or 54,
+        TargetMin=48, TinggiBaris=kompak and 64 or 72,
         LebarBon=math.min(bon,ruangW), BonRingkas=tegak or h<360,
         DiameterBidik=kompak and 16 or 20, PosisiLabel=kompak and 26 or 32,
         PanelStok=panel(760,620), PanelJuragan=panel(920,640),
@@ -112,6 +112,34 @@ function T.Sudut(obj, radius)
     corner.Parent = obj
 end
 
+-- Gradien vertikal pengali: terang di atas, teduh di bawah.
+-- Karena mengalikan BackgroundColor3, perubahan warna state tetap bekerja.
+function T.Gradien(obj, teduh)
+    local gradien = Instance.new("UIGradient")
+    gradien.Rotation = 90
+    gradien.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+        ColorSequenceKeypoint.new(1, teduh or Color3.fromRGB(214, 204, 184)),
+    })
+    gradien.Parent = obj
+    return gradien
+end
+
+-- Garis kilau tipis di tepi atas kartu/panel, kesan permukaan terangkat.
+function T.KilauAtas(obj)
+    local kilau = Instance.new("Frame")
+    kilau.Name = "KilauAtas"
+    kilau.Size = UDim2.new(1, -16, 0, 2)
+    kilau.Position = UDim2.fromOffset(8, 2)
+    kilau.BackgroundColor3 = C.Putih
+    kilau.BackgroundTransparency = 0.45
+    kilau.BorderSizePixel = 0
+    kilau.Active = false
+    kilau.Parent = obj
+    T.Sudut(kilau, T.Radius.Pil)
+    return kilau
+end
+
 function T.Bingkai(obj, warna, tebal)
     local garis = Instance.new("UIStroke")
     garis.Name = "Bingkai"
@@ -130,6 +158,8 @@ function T.Kartu(parent, nama, size, pos, panel)
     frame.Parent = parent
     T.Sudut(frame, panel and T.Radius.Panel or T.Radius.Kartu)
     T.Bingkai(frame, panel and C.Kayu or C.Garis, panel and 2 or 1)
+    T.Gradien(frame)
+    T.KilauAtas(frame)
     return frame
 end
 
@@ -159,18 +189,33 @@ function T.GayaTombol(button, nama)
     button.BackgroundColor3 = g[1]
     button.TextColor3 = g[2]
     button.Bingkai.Color = g[3]
+    local bibir = button:FindFirstChild("BibirBawah")
+    if bibir then bibir.BackgroundColor3 = g[3] end
 end
 
 function T.BuatTombol(parent, nama, isi, size, pos, jenis)
     local button = Instance.new("TextButton")
     button.Name, button.Size, button.Position = nama, size, pos
-    button.Text, button.TextSize, button.FontFace = isi, 16, T.Font.Tebal
+    button.Text, button.TextSize, button.FontFace = isi, 17, T.Font.Tebal
     button.TextWrapped = true
     button.AutoButtonColor = false
     button.BorderSizePixel = 0
     button.Parent = parent
     T.Sudut(button, T.Radius.Tombol)
     T.Bingkai(button, C.Kayu, 2)
+    T.Gradien(button, Color3.fromRGB(196, 188, 172))
+    -- Bibir bawah gelap: tombol terasa tebal, menyusut saat ditekan.
+    local bibir = Instance.new("Frame")
+    bibir.Name = "BibirBawah"
+    bibir.AnchorPoint = Vector2.new(0.5, 1)
+    bibir.Size = UDim2.new(1, -12, 0, 4)
+    bibir.Position = UDim2.new(0.5, 0, 1, -2)
+    bibir.BackgroundColor3 = C.Kayu
+    bibir.BackgroundTransparency = 0.25
+    bibir.BorderSizePixel = 0
+    bibir.Active = false
+    bibir.Parent = button
+    T.Sudut(bibir, T.Radius.Pil)
     T.GayaTombol(button, jenis or "Sekunder")
     local scale = Instance.new("UIScale")
     scale.Parent = button
@@ -184,10 +229,14 @@ function T.BuatTombol(parent, nama, isi, size, pos, jenis)
         T.Animasikan(scale, T.Durasi.Pulih, {Scale=1})
     end)
     button.MouseButton1Down:Connect(function()
-        if button:GetAttribute("Gaya") ~= "Mati" then T.Animasikan(scale, T.Durasi.Tekan, {Scale=.97}) end
+        if button:GetAttribute("Gaya") ~= "Mati" then
+            T.Animasikan(scale, T.Durasi.Tekan, {Scale=.97})
+            T.Animasikan(bibir, T.Durasi.Tekan, {Size=UDim2.new(1,-12,0,1)})
+        end
     end)
     button.MouseButton1Up:Connect(function()
         T.Animasikan(scale, T.Durasi.Pulih, {Scale=1})
+        T.Animasikan(bibir, T.Durasi.Pulih, {Size=UDim2.new(1,-12,0,4)})
     end)
     return button
 end
@@ -200,12 +249,14 @@ function T.Bar(parent, nama, size, pos)
     track.Parent = parent
     track.ClipsDescendants = true
     T.Sudut(track, T.Radius.Pil)
+    T.Bingkai(track, C.Garis, 1)
     local isi = Instance.new("Frame")
     isi.Size = UDim2.fromScale(0, 1)
     isi.BorderSizePixel = 0
     isi.BackgroundColor3 = C.Sukses
     isi.Parent = track
     T.Sudut(isi, T.Radius.Pil)
+    T.Gradien(isi, Color3.fromRGB(190, 190, 190))
     return track, isi
 end
 
@@ -234,7 +285,7 @@ function T.Toast(parent, bottom)
     end
     return function(message, success)
         if #items == 2 then remove(items[1]) end
-        local line = T.Label(list, "Pesan", tostring(message), UDim2.new(1,0,0,48), UDim2.new(), 14, true)
+        local line = T.Label(list, "Pesan", tostring(message), UDim2.new(1,0,0,52), UDim2.new(), 16, true)
         line.TextWrapped = true
         line.TextTruncate = Enum.TextTruncate.None
         line.TextColor3 = C.Kertas

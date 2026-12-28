@@ -25,27 +25,27 @@ hud.BackgroundTransparency = 1
 hud.Parent = gui
 local showToast = Tema.Toast(gui, 24)
 
-local money = Tema.Kartu(hud,"UangPasif",UDim2.fromOffset(176,53),UDim2.fromOffset(16,16),false)
-local cashText = Tema.Label(money,"Uang","Rp0",UDim2.new(1,-20,0,27),UDim2.fromOffset(10,3),22,true)
+local money = Tema.Kartu(hud,"UangPasif",UDim2.fromOffset(192,56),UDim2.fromOffset(16,16),false)
+local cashText = Tema.Label(money,"Uang","Rp0",UDim2.new(1,-20,0,29),UDim2.fromOffset(10,2),24,true)
 cashText.TextXAlignment = Enum.TextXAlignment.Left
-local passiveText = Tema.Label(money,"Pasif","Rp0/dtk pasif",UDim2.new(1,-20,0,18),UDim2.fromOffset(10,29),13)
+local passiveText = Tema.Label(money,"Pasif","Rp0/dtk pasif",UDim2.new(1,-20,0,20),UDim2.fromOffset(10,32),15)
 passiveText.TextXAlignment = Enum.TextXAlignment.Left
-local levelCard = Tema.Kartu(hud,"LevelXP",UDim2.fromOffset(176,48),UDim2.fromOffset(16,76),false)
-local hudLevel = Tema.Label(levelCard,"Level","Level 1",UDim2.new(1,-20,0,20),UDim2.fromOffset(10,3),14,true)
+local levelCard = Tema.Kartu(hud,"LevelXP",UDim2.fromOffset(192,52),UDim2.fromOffset(16,80),false)
+local hudLevel = Tema.Label(levelCard,"Level","Level 1",UDim2.new(1,-20,0,22),UDim2.fromOffset(10,3),16,true)
 hudLevel.TextXAlignment = Enum.TextXAlignment.Left
 local _, hudXP = Tema.Bar(levelCard,"XP",UDim2.new(1,-20,0,10),UDim2.fromOffset(10,28))
-local reputation = Tema.Kartu(hud,"ReputasiRebirth",UDim2.fromOffset(176,48),UDim2.new(),false)
-local reputationText = Tema.Label(reputation,"Nilai","",UDim2.fromScale(1,1),UDim2.new(),13,true)
-local menuButton = Tema.BuatTombol(hud,"MenuJuragan","Juragan (J)",UDim2.fromOffset(106,48),UDim2.new(),"Sekunder")
-local dailyShortcut = Tema.BuatTombol(hud,"Harian","Harian",UDim2.fromOffset(74,48),UDim2.new(),"Hantu")
-local settingsShortcut = Tema.BuatTombol(hud,"Setting","Setting",UDim2.fromOffset(76,48),UDim2.new(),"Hantu")
+local reputation = Tema.Kartu(hud,"ReputasiRebirth",UDim2.fromOffset(200,44),UDim2.new(),false)
+local reputationText = Tema.Label(reputation,"Nilai","",UDim2.fromScale(1,1),UDim2.new(),15,true)
+local menuButton = Tema.BuatTombol(hud,"MenuJuragan","Juragan (J)",UDim2.fromOffset(110,44),UDim2.new(),"Sekunder")
+local dailyShortcut = Tema.BuatTombol(hud,"Harian","Harian",UDim2.fromOffset(78,44),UDim2.new(),"Hantu")
+local settingsShortcut = Tema.BuatTombol(hud,"Setting","Setting",UDim2.fromOffset(82,44),UDim2.new(),"Hantu")
 
 local settings = Tema.Kartu(gui,"SettingJuragan",UDim2.fromOffset(260,116),UDim2.new(1,-16,0,76),true)
 settings.AnchorPoint = Vector2.new(1,0)
 settings.Visible = false
-Tema.Label(settings,"Judul","Pengaturan",UDim2.new(1,-66,0,48),UDim2.fromOffset(12,0),18,true)
+Tema.Label(settings,"Judul","Pengaturan",UDim2.new(1,-66,0,48),UDim2.fromOffset(12,0),20,true)
 local closeSettings = Tema.BuatTombol(settings,"Tutup","×",UDim2.fromOffset(48,48),UDim2.new(1,-54,0,5),"Hantu")
-local motion = Tema.BuatTombol(settings,"Gerak","Animasi UI: aktif",UDim2.new(1,-24,0,48),UDim2.fromOffset(12,55),"Sekunder")
+local motion = Tema.BuatTombol(settings,"Gerak","Animasi UI: aktif",UDim2.new(1,-24,0,44),UDim2.fromOffset(12,58),"Sekunder")
 motion.Activated:Connect(function()
 	Tema.GerakAktif = not Tema.GerakAktif
 	motion.Text = Tema.GerakAktif and "Animasi UI: aktif" or "Animasi UI: nonaktif"
@@ -72,21 +72,22 @@ header.BackgroundColor3 = C.DaunGelap
 header.BorderSizePixel = 0
 header.Parent = panel
 Tema.Sudut(header,Tema.Radius.Panel)
-local title = Tema.Label(header,"Judul","Usaha Juragan",UDim2.new(1,-76,0,30),UDim2.fromOffset(16,7),23,true)
+Tema.Gradien(header, Color3.fromRGB(150, 165, 155))
+local title = Tema.Label(header,"Judul","Usaha Juragan",UDim2.new(1,-76,0,32),UDim2.fromOffset(16,5),25,true)
 title.TextColor3, title.TextXAlignment = C.Kertas, Enum.TextXAlignment.Left
-local panelMoney = Tema.Label(header,"Saldo","",UDim2.new(1,-76,0,23),UDim2.fromOffset(16,35),14,true)
+local panelMoney = Tema.Label(header,"Saldo","",UDim2.new(1,-76,0,24),UDim2.fromOffset(16,38),16,true)
 panelMoney.TextColor3, panelMoney.TextXAlignment = C.Kertas, Enum.TextXAlignment.Left
 local close = Tema.BuatTombol(header,"Tutup","×",UDim2.fromOffset(48,48),UDim2.new(1,-56,0,8),"Hantu")
 local tabs = Instance.new("Frame")
 tabs.Name = "TabJuragan"
-tabs.Size = UDim2.new(1,-24,0,48)
+tabs.Size = UDim2.new(1,-24,0,44)
 tabs.Position = UDim2.fromOffset(12,76)
 tabs.BackgroundTransparency = 1
 tabs.Parent = panel
 local pages = Instance.new("Frame")
 pages.Name = "Halaman"
-pages.Size = UDim2.new(1,-24,1,-147)
-pages.Position = UDim2.fromOffset(12,134)
+pages.Size = UDim2.new(1,-24,1,-142)
+pages.Position = UDim2.fromOffset(12,130)
 pages.BackgroundTransparency = 1
 pages.Parent = panel
 
@@ -105,7 +106,7 @@ end
 for i,item in tabList do
 	local name,caption = table.unpack(item)
 	local tab = Tema.BuatTombol(tabs,name,caption,UDim2.new(.25,-6,1,0),UDim2.new((i-1)*.25,3,0,0),"Hantu")
-	tab.TextSize = 14
+	tab.TextSize = 16
 	tabButtons[name] = tab
 	tab.Activated:Connect(function() switchTab(name) end)
 
@@ -133,15 +134,15 @@ end
 
 local function infoCard(view, name, heading, height)
 	local card = Tema.Kartu(view,name,UDim2.new(1,0,0,height),UDim2.new(),false)
-	local label = Tema.Label(card,"Judul",heading,UDim2.new(1,-28,0,34),UDim2.fromOffset(14,7),19,true)
+	local label = Tema.Label(card,"Judul",heading,UDim2.new(1,-28,0,34),UDim2.fromOffset(14,7),21,true)
 	label.TextXAlignment = Enum.TextXAlignment.Left
 	return card
 end
 
 local rebirth = infoCard(views.Rebirth,"RingkasanRebirth","Bonus permanen Rebirth",204)
-local rebirthBonus = Tema.Label(rebirth,"Bonus","",UDim2.new(1,-28,0,36),UDim2.fromOffset(14,46),22,true)
+local rebirthBonus = Tema.Label(rebirth,"Bonus","",UDim2.new(1,-28,0,36),UDim2.fromOffset(14,46),24,true)
 rebirthBonus.TextXAlignment = Enum.TextXAlignment.Left
-local requirement = Tema.Label(rebirth,"Syarat","",UDim2.new(1,-28,0,48),UDim2.fromOffset(14,88),15)
+local requirement = Tema.Label(rebirth,"Syarat","",UDim2.new(1,-28,0,48),UDim2.fromOffset(14,88),17)
 requirement.TextXAlignment = Enum.TextXAlignment.Left
 requirement.TextWrapped = true
 local rebirthButton = Tema.BuatTombol(rebirth,"MulaiRebirth","Lanjut ke konfirmasi",UDim2.new(1,-28,0,48),UDim2.fromOffset(14,142),"Mati")
@@ -161,9 +162,9 @@ dialog.ZIndex = Tema.Lapisan.Dialog+1
 local maxDialog = Instance.new("UISizeConstraint")
 maxDialog.MaxSize = Vector2.new(440,205)
 maxDialog.Parent = dialog
-local dialogTitle = Tema.Label(dialog,"Judul","Konfirmasi Rebirth",UDim2.new(1,-28,0,35),UDim2.fromOffset(14,9),20,true)
+local dialogTitle = Tema.Label(dialog,"Judul","Konfirmasi Rebirth",UDim2.new(1,-28,0,35),UDim2.fromOffset(14,9),22,true)
 dialogTitle.ZIndex = Tema.Lapisan.Dialog+2
-local dialogCopy = Tema.Label(dialog,"Dampak","Uang, level, XP, dan upgrade kembali ke awal. Bonus penghasilan permanen bertambah.",UDim2.new(1,-28,0,78),UDim2.fromOffset(14,49),15)
+local dialogCopy = Tema.Label(dialog,"Dampak","Uang, level, XP, dan upgrade kembali ke awal. Bonus penghasilan permanen bertambah.",UDim2.new(1,-28,0,78),UDim2.fromOffset(14,49),17)
 dialogCopy.TextWrapped = true
 dialogCopy.ZIndex = Tema.Lapisan.Dialog+2
 local cancelRebirth = Tema.BuatTombol(dialog,"Batal","Batal",UDim2.new(.42,-18,0,48),UDim2.new(0,14,1,-60),"Hantu")
@@ -171,7 +172,7 @@ local confirmRebirth = Tema.BuatTombol(dialog,"Konfirmasi","Ya, Rebirth",UDim2.n
 cancelRebirth.ZIndex, confirmRebirth.ZIndex = Tema.Lapisan.Dialog+2, Tema.Lapisan.Dialog+2
 
 local daily = infoCard(views.Harian,"BonusHarian","Bonus harian",236)
-local dailyValue = Tema.Label(daily,"NilaiBonus","",UDim2.new(1,-28,0,24),UDim2.fromOffset(14,42),16,true)
+local dailyValue = Tema.Label(daily,"NilaiBonus","",UDim2.new(1,-28,0,26),UDim2.fromOffset(14,42),18,true)
 dailyValue.TextXAlignment = Enum.TextXAlignment.Left
 local calendar = Instance.new("Frame")
 calendar.Name = "Kalender"
@@ -187,8 +188,8 @@ local dayCards = {}
 for i,name in {"Sen","Sel","Rab","Kam","Jum","Sab","Min"} do
 	local day = Tema.Kartu(calendar,"Hari"..i,UDim2.new(),UDim2.new(),false)
 	day.LayoutOrder = i
-	local dayText = Tema.Label(day,"Nama",name,UDim2.new(1,0,0,21),UDim2.fromOffset(0,3),13,true)
-	local marker = Tema.Label(day,"Tanggal","",UDim2.new(1,0,0,24),UDim2.fromOffset(0,24),15,true)
+	local dayText = Tema.Label(day,"Nama",name,UDim2.new(1,0,0,21),UDim2.fromOffset(0,3),15,true)
+	local marker = Tema.Label(day,"Tanggal","",UDim2.new(1,0,0,24),UDim2.fromOffset(0,24),17,true)
 	dayCards[i] = {frame=day,label=dayText,marker=marker}
 end
 local claim = Tema.BuatTombol(daily,"Klaim","Klaim bonus",UDim2.new(1,-28,0,48),UDim2.new(0,14,1,-64),"Utama")
@@ -202,10 +203,10 @@ local passCards = {}
 for i,name in {"DoubleMoney","DoubleXP","VIP"} do
 	local card = infoCard(views.Gamepass,name,"",126)
 	card.LayoutOrder = i
-	local description = Tema.Label(card,"Manfaat",perks[name],UDim2.new(1,-28,0,30),UDim2.fromOffset(14,39),15)
+	local description = Tema.Label(card,"Manfaat",perks[name],UDim2.new(1,-28,0,30),UDim2.fromOffset(14,39),17)
 	description.TextXAlignment = Enum.TextXAlignment.Left
 	description.TextWrapped = true
-	local buy = Tema.BuatTombol(card,"Beli","Belum tersedia",UDim2.new(1,-28,0,48),UDim2.fromOffset(14,68),"Mati")
+	local buy = Tema.BuatTombol(card,"Beli","Belum tersedia",UDim2.new(1,-28,0,44),UDim2.fromOffset(14,72),"Mati")
 	passCards[name] = {frame=card,buy=buy,id=0}
 end
 
@@ -216,13 +217,13 @@ local lastCash
 local profit
 local function showCashGain(amount)
 	if profit then profit:Destroy() end
-	local label = Tema.Label(hud,"UangMasuk","+"..Tema.Rupiah(amount),UDim2.fromOffset(158,24),UDim2.fromOffset(18,129),18,true)
+	local label = Tema.Label(hud,"UangMasuk","+"..Tema.Rupiah(amount),UDim2.fromOffset(168,26),UDim2.fromOffset(18,138),20,true)
 	label.TextColor3 = C.DaunGelap
 	label.BackgroundColor3 = C.Kertas
 	label.BackgroundTransparency = .15
 	Tema.Sudut(label,Tema.Radius.Pil)
 	profit = label
-	Tema.Animasikan(label,.18,{Position=UDim2.fromOffset(18,116)})
+	Tema.Animasikan(label,.18,{Position=UDim2.fromOffset(18,124)})
 	task.delay(.62,function()
 		if profit ~= label then return end
 		Tema.Animasikan(label,.18,{TextTransparency=1,BackgroundTransparency=1}).Completed:Once(function()
@@ -234,17 +235,18 @@ end
 
 local upgradeIcons = {MenuEnak="ME",DapurCepat="DC",Karyawan="KA",KamarKos="KO",Parkiran="PK",Dekorasi="DK",Cabang="CB"}
 local function addUpgrade(info, order)
-	local row = Tema.Kartu(views.Upgrade,info.Name,UDim2.new(1,0,0,112),UDim2.new(),false)
+	local row = Tema.Kartu(views.Upgrade,info.Name,UDim2.new(1,0,0,108),UDim2.new(),false)
 	row.LayoutOrder = order
 	-- TODO: ganti monogram dengan ikon upgrade custom.
-	local icon = Tema.Label(row,"Ikon",upgradeIcons[info.Name] or "+",UDim2.fromOffset(56,56),UDim2.fromOffset(10,14),20,true)
+	local icon = Tema.Label(row,"Ikon",upgradeIcons[info.Name] or "+",UDim2.fromOffset(54,54),UDim2.fromOffset(10,14),22,true)
 	icon.BackgroundTransparency, icon.BackgroundColor3, icon.TextColor3 = 0, C.DaunGelap, C.Kertas
 	Tema.Sudut(icon,Tema.Radius.Kartu)
-	local name = Tema.Label(row,"Nama","",UDim2.new(1,-177,0,24),UDim2.fromOffset(76,8),16,true)
+	Tema.Gradien(icon, Color3.fromRGB(150, 165, 155))
+	local name = Tema.Label(row,"Nama","",UDim2.new(1,-177,0,26),UDim2.fromOffset(76,7),18,true)
 	name.TextXAlignment = Enum.TextXAlignment.Left
-	local level = Tema.Label(row,"Lv","",UDim2.new(1,-177,0,20),UDim2.fromOffset(76,32),13,true)
+	local level = Tema.Label(row,"Lv","",UDim2.new(1,-177,0,21),UDim2.fromOffset(76,33),15,true)
 	level.TextColor3, level.TextXAlignment = C.Daun, Enum.TextXAlignment.Left
-	local effect = Tema.Label(row,"Efek","",UDim2.new(1,-94,0,43),UDim2.fromOffset(76,53),13)
+	local effect = Tema.Label(row,"Efek","",UDim2.new(1,-94,0,43),UDim2.fromOffset(76,55),15)
 	effect.TextXAlignment = Enum.TextXAlignment.Left
 	effect.TextWrapped = true
 	effect.TextTruncate = Enum.TextTruncate.None
@@ -332,10 +334,10 @@ local function resize()
 	local edge = size.X<650 and 16 or 24
 	local narrow = size.X<650
 	reputation.AnchorPoint = narrow and Vector2.zero or Vector2.new(.5,0)
-	reputation.Position = narrow and UDim2.fromOffset(16,132) or UDim2.new(.5,0,0,edge)
-	menuButton.Position = UDim2.new(1,-106-edge,0,edge)
-	dailyShortcut.Position = narrow and UDim2.new(1,-74-edge,0,edge+56) or UDim2.new(1,-188-edge,0,edge)
-	settingsShortcut.Position = narrow and UDim2.new(1,-76-edge,0,edge+112) or UDim2.new(1,-272-edge,0,edge)
+	reputation.Position = narrow and UDim2.fromOffset(16,140) or UDim2.new(.5,0,0,edge)
+	menuButton.Position = UDim2.new(1,-110-edge,0,edge)
+	dailyShortcut.Position = narrow and UDim2.new(1,-78-edge,0,edge+52) or UDim2.new(1,-196-edge,0,edge)
+	settingsShortcut.Position = narrow and UDim2.new(1,-82-edge,0,edge+104) or UDim2.new(1,-286-edge,0,edge)
 	panel.Size = UDim2.fromOffset(math.max(0,math.min(900,size.X-2*edge)),math.max(0,math.min(580,size.Y-2*edge)))
 	local panelWidth = panel.Size.X.Offset
 	local cols = panelWidth<500 and 4 or 7
@@ -350,7 +352,7 @@ task.defer(resize)
 local function refresh(data)
 	state = data
 	local cash = Tema.Rupiah(data.Uang)
-	cashText.Text, panelMoney.Text = cash, cash
+	cashText.Text, panelMoney.Text = "🪙 " .. cash, cash
 	passiveText.Text = Tema.Rupiah(data.PassivePerSecond).."/dtk pasif"
 	hudLevel.Text = string.format("Level %d  ·  %d/%d XP",data.Level,data.XP,data.XPNeeded)
 	reputationText.Text = string.format("Reputasi %d  ·  Rebirth %d",data.Reputasi,data.Rebirth)

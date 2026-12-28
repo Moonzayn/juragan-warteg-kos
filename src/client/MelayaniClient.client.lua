@@ -111,17 +111,17 @@ local exitButton = button(layoutRoot, "Keluar", "Keluar (Q)", "Hantu")
 exitButton.AnchorPoint = Vector2.new(0, 1)
 local serveButton = button(layoutRoot, "Sajikan", "Sajikan", "Utama")
 serveButton.AnchorPoint = Vector2.new(1, 1)
-serveButton.TextSize = 20
+serveButton.TextSize = 21
 local shopToggle = button(layoutRoot, "BeliStok", "Beli stok (B)", "Sekunder")
 shopToggle.AnchorPoint = Vector2.new(1, 1)
-local serveReason = Tema.Label(layoutRoot, "AlasanSajikan", "", UDim2.fromOffset(220, 20), UDim2.new(), 13)
+local serveReason = Tema.Label(layoutRoot, "AlasanSajikan", "", UDim2.fromOffset(280, 22), UDim2.new(), 15, true)
 serveReason.AnchorPoint = Vector2.new(1, 1)
 serveReason.TextColor3 = C.Kertas
 local modeLabel = button(layoutRoot, "ModeMelayani", "", "Hantu")
-modeLabel.TextSize = 13
+modeLabel.TextSize = 15
 
-local moneyFrame = Tema.Kartu(layoutRoot, "SaldoMelayani", UDim2.fromOffset(145, 40), UDim2.new(), false)
-local moneyLabel = Tema.Label(moneyFrame, "Saldo", "Rp0", UDim2.fromScale(1, 1), UDim2.new(), 20, true)
+local moneyFrame = Tema.Kartu(layoutRoot, "SaldoMelayani", UDim2.fromOffset(160, 44), UDim2.new(), false)
+local moneyLabel = Tema.Label(moneyFrame, "Saldo", "Rp0", UDim2.fromScale(1, 1), UDim2.new(), 22, true)
 local shopShade = Instance.new("Frame")
 shopShade.Name = "TiraiStok"
 shopShade.Size = UDim2.fromScale(1,1)
@@ -146,10 +146,11 @@ stockHeader.BorderSizePixel = 0
 stockHeader.ZIndex = Tema.Lapisan.Tirai + 1
 stockHeader.Parent = shopFrame
 Tema.Sudut(stockHeader, Tema.Radius.Panel)
-local stockTitle = Tema.Label(stockHeader, "Judul", "Belanja stok", UDim2.new(1,-65,0,30), UDim2.fromOffset(16,8), 22, true)
+Tema.Gradien(stockHeader, Color3.fromRGB(150, 165, 155))
+local stockTitle = Tema.Label(stockHeader, "Judul", "Belanja stok", UDim2.new(1,-65,0,32), UDim2.fromOffset(16,6), 24, true)
 stockTitle.TextXAlignment = Enum.TextXAlignment.Left
 stockTitle.TextColor3, stockTitle.ZIndex = C.Kertas, Tema.Lapisan.Tirai+2
-local stockBalance = Tema.Label(stockHeader, "Saldo", "", UDim2.new(1,-72,0,25), UDim2.fromOffset(16,38), 14, true)
+local stockBalance = Tema.Label(stockHeader, "Saldo", "", UDim2.new(1,-72,0,25), UDim2.fromOffset(16,40), 16, true)
 stockBalance.TextXAlignment = Enum.TextXAlignment.Left
 stockBalance.TextColor3, stockBalance.ZIndex = C.Kertas, Tema.Lapisan.Tirai+2
 local closeShop = button(stockHeader, "TutupStok", "×", "Hantu")
@@ -159,7 +160,7 @@ closeShop.ZIndex = Tema.Lapisan.Tirai + 2
 
 local stockTabs = Instance.new("Frame")
 stockTabs.Name = "FilterStok"
-stockTabs.Size = UDim2.new(1,-24,0,48)
+stockTabs.Size = UDim2.new(1,-24,0,44)
 stockTabs.Position = UDim2.fromOffset(12,84)
 stockTabs.BackgroundTransparency = 1
 stockTabs.ZIndex = Tema.Lapisan.Tirai + 1
@@ -176,8 +177,8 @@ for i, name in filterNames do
 end
 local scroll = Instance.new("ScrollingFrame")
 scroll.Name = "DaftarStok"
-scroll.Size = UDim2.new(1,-24,1,-157)
-scroll.Position = UDim2.fromOffset(12,144)
+scroll.Size = UDim2.new(1,-24,1,-152)
+scroll.Position = UDim2.fromOffset(12,140)
 scroll.BackgroundTransparency = 1
 scroll.BorderSizePixel = 0
 scroll.ScrollBarThickness = 5
@@ -198,7 +199,7 @@ emptyStock.ZIndex = Tema.Lapisan.Tirai+2
 local orderFrame = Tema.Kartu(layoutRoot, "BonPesanan", UDim2.fromOffset(240, 160), UDim2.new(), true)
 orderFrame.AnchorPoint = Vector2.new(1, 0)
 orderFrame.Visible = false
-local orderTitle = Tema.Label(orderFrame, "Judul", "BON PESANAN", UDim2.new(1,-28,0,32), UDim2.fromOffset(14, 5), 17, true)
+local orderTitle = Tema.Label(orderFrame, "Judul", "BON PESANAN", UDim2.new(1,-28,0,32), UDim2.fromOffset(14, 5), 19, true)
 orderTitle.TextColor3 = C.DaunGelap
 orderTitle.TextXAlignment = Enum.TextXAlignment.Left
 local divider = Instance.new("Frame")
@@ -207,12 +208,12 @@ divider.BorderSizePixel = 0
 divider.Size = UDim2.new(1,-28,0,1)
 divider.Position = UDim2.fromOffset(14, 38)
 divider.Parent = orderFrame
-local orderText = Tema.Label(orderFrame, "DaftarPesanan", "", UDim2.new(1,-28,1,-88), UDim2.fromOffset(14, 46), 15, true)
+local orderText = Tema.Label(orderFrame, "DaftarPesanan", "", UDim2.new(1,-28,1,-88), UDim2.fromOffset(14, 46), 17, true)
 orderText.RichText = true
 orderText.TextXAlignment = Enum.TextXAlignment.Left
 orderText.TextYAlignment = Enum.TextYAlignment.Top
 local patienceBar, patienceFill = Tema.Bar(orderFrame, "Kesabaran", UDim2.new(1,-76,0,10), UDim2.new(0,14,1,-20))
-local patienceTime = Tema.Label(orderFrame, "Detik", "", UDim2.fromOffset(48,20), UDim2.new(1,-61,1,-25), 13, true)
+local patienceTime = Tema.Label(orderFrame, "Detik", "", UDim2.fromOffset(52,22), UDim2.new(1,-65,1,-26), 15, true)
 
 local aimGui = Instance.new("ScreenGui")
 aimGui.Name = "BidikMelayani"
@@ -245,7 +246,7 @@ for _,sign in {-1,1} do
 end
 local crossScale = Instance.new("UIScale")
 crossScale.Parent = crosshair
-local targetName = Tema.Label(aimGui, "TargetLauk", "", UDim2.fromOffset(240, 30), UDim2.fromScale(.5,.73), 15, true)
+local targetName = Tema.Label(aimGui, "TargetLauk", "", UDim2.fromOffset(260, 34), UDim2.fromScale(.5,.73), 17, true)
 targetName.AnchorPoint = Vector2.new(.5, 0)
 targetName.BackgroundColor3 = C.DaunGelap
 targetName.BackgroundTransparency = .16
@@ -265,33 +266,33 @@ local function updateLayout()
 	orderFrame.Size = UDim2.fromOffset(math.min(layout.LebarBon, size.X*.44), math.min(tinggiBon, maksTinggiBon))
 	orderTitle.Position = UDim2.fromOffset(14, compactLandscape and 2 or 5)
 	orderTitle.Size = UDim2.new(1,-28,0,compactLandscape and 22 or 32)
-	orderTitle.TextSize = compactLandscape and 14 or 17
+	orderTitle.TextSize = compactLandscape and 15 or 19
 	divider.Position = UDim2.fromOffset(14, compactLandscape and 25 or 38)
 	orderText.Position = UDim2.fromOffset(14, compactLandscape and 30 or 46)
 	orderText.Size = UDim2.new(1,-28,1,compactLandscape and -49 or -88)
-	orderText.TextSize = compactLandscape and 13 or 15
+	orderText.TextSize = compactLandscape and 15 or 17
 	patienceBar.Position = UDim2.new(0,14,1,compactLandscape and -14 or -20)
 	patienceTime.Position = UDim2.new(1,-61,1,compactLandscape and -19 or -25)
 	moneyFrame.Position = UDim2.fromOffset(edge,edge)
-	modeLabel.Position = UDim2.fromOffset(edge,edge+(compactLandscape and 42 or 48))
-	modeLabel.Size = UDim2.fromOffset(compactLandscape and 122 or 164,compactLandscape and 31 or 48)
-	exitButton.Size = UDim2.fromOffset(narrow and 68 or (layout.Kompak and 82 or 112),48)
+	modeLabel.Position = UDim2.fromOffset(edge,edge+(compactLandscape and 48 or 52))
+	modeLabel.Size = UDim2.fromOffset(compactLandscape and 124 or 150,compactLandscape and 36 or 44)
+	exitButton.Size = UDim2.fromOffset(narrow and 72 or (layout.Kompak and 88 or 112),44)
 	exitButton.Position = UDim2.new(0,edge,1,-edge)
 	local serveWidth = narrow and 116 or (layout.Kompak and 132 or 192)
 	local tinggiSajikan = math.clamp(math.floor(size.Y - edge - size.Y*.82), 40, layout.TinggiAksi)
 	serveButton.Size = UDim2.fromOffset(serveWidth,tinggiSajikan)
 	serveButton.Position = UDim2.new(1,-edge,1,-edge)
 	serveReason.Position = UDim2.new(1,-edge,1,-edge-tinggiSajikan-4)
-	shopToggle.Size = UDim2.fromOffset(narrow and 86 or (layout.Kompak and 94 or 132),48)
+	shopToggle.Size = UDim2.fromOffset(narrow and 90 or (layout.Kompak and 100 or 132),44)
 	shopToggle.Position = UDim2.new(1,-edge-serveWidth-layout.Jarak,1,-edge)
-	startButton.Size = UDim2.fromOffset(190,48)
+	startButton.Size = UDim2.fromOffset(204,50)
 	startButton.Position = UDim2.new(.5,0,1,-edge)
 	local shopWidth = math.min(760, math.floor(size.X*(layout.Kompak and .94 or 1))-2*edge)
 	local shopHeight = math.min(560, math.floor(size.Y*(layout.Kompak and .94 or 1))-2*edge)
 	shopFrame.Size = UDim2.fromOffset(math.max(0,shopWidth),math.max(0,shopHeight))
 	local columns = size.X < 360 and 1 or (size.X >= 900 and size.X > size.Y and 3 or 2)
 	grid.FillDirectionMaxCells = columns
-	grid.CellSize = UDim2.fromOffset(math.max(75,math.floor((shopWidth-32-(columns-1)*10)/columns)),140)
+	grid.CellSize = UDim2.fromOffset(math.max(75,math.floor((shopWidth-32-(columns-1)*10)/columns)),136)
 end
 layoutRoot:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateLayout)
 task.defer(updateLayout)
@@ -331,20 +332,20 @@ for order, name in ipairs(sortedNames) do
 	row.LayoutOrder, row.ZIndex = order, Tema.Lapisan.Tirai+1
 	-- TODO: ganti monogram dan emoji sementara dengan ikon lauk custom.
 	local glyph = info.Ikon:match("^%a+$") and info.Ikon:sub(1,2) or info.Ikon
-	local icon = Tema.Label(row,"Ikon",glyph,UDim2.fromOffset(36,30),UDim2.fromOffset(5,7),15,true)
+	local icon = Tema.Label(row,"Ikon",glyph,UDim2.fromOffset(38,32),UDim2.fromOffset(5,6),18,true)
 	icon.ZIndex = Tema.Lapisan.Tirai+2
-	local nameLabel = Tema.Label(row,"Nama",info.Nama or name,UDim2.new(1,-45,0,26),UDim2.fromOffset(40,9),16,true)
+	local nameLabel = Tema.Label(row,"Nama",info.Nama or name,UDim2.new(1,-47,0,28),UDim2.fromOffset(42,7),18,true)
 	nameLabel.TextXAlignment = Enum.TextXAlignment.Left
 	nameLabel.ZIndex = Tema.Lapisan.Tirai+2
-	local count = Tema.Label(row,"Jumlah","",UDim2.new(1,-18,0,20),UDim2.fromOffset(9,40),14,true)
+	local count = Tema.Label(row,"Jumlah","",UDim2.new(1,-18,0,22),UDim2.fromOffset(9,38),16,true)
 	count.TextXAlignment = Enum.TextXAlignment.Left
 	count.ZIndex = Tema.Lapisan.Tirai+2
-	local price = Tema.Label(row,"Harga","",UDim2.new(1,-18,0,20),UDim2.fromOffset(9,61),13)
+	local price = Tema.Label(row,"Harga","",UDim2.new(1,-18,0,22),UDim2.fromOffset(9,60),15)
 	price.TextXAlignment = Enum.TextXAlignment.Left
 	price.ZIndex = Tema.Lapisan.Tirai+2
 	local buy = button(row,"Beli","Beli","Sekunder")
-	buy.Size = UDim2.new(1,-18,0,48)
-	buy.Position = UDim2.new(0,9,1,-55)
+	buy.Size = UDim2.new(1,-18,0,44)
+	buy.Position = UDim2.new(0,9,1,-52)
 	buy.ZIndex = Tema.Lapisan.Tirai+2
 	stockRows[name] = {Frame=row, Count=count, Price=price, Buy=buy, Info=info}
 	buy.Activated:Connect(function()
@@ -400,7 +401,7 @@ if levelValue then levelValue.Changed:Connect(refreshShop) end
 
 local moneyValue = leaderstats and leaderstats:WaitForChild("Uang", 10)
 local function refreshBalance()
-	moneyLabel.Text = Tema.Rupiah(moneyValue and moneyValue.Value or 0)
+	moneyLabel.Text = "🪙 " .. Tema.Rupiah(moneyValue and moneyValue.Value or 0)
 	stockBalance.Text = moneyLabel.Text.."  ·  KURSOR  ·  B / Esc tutup"
 end
 if moneyValue then moneyValue.Changed:Connect(refreshBalance) end

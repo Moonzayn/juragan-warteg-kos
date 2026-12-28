@@ -27,7 +27,8 @@ gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 gui.DisplayOrder = Tema.Lapisan.HUD
 gui.Parent = player:WaitForChild("PlayerGui")
 
-local pill = Tema.Kartu(gui, "JamCuaca", UDim2.fromOffset(196, 46), UDim2.new(0.5, 0, 0, 14), false)
+-- Di bawah pill reputasi HUD normal; di mode melayani area tengah atas kosong.
+local pill = Tema.Kartu(gui, "JamCuaca", UDim2.fromOffset(196, 46), UDim2.new(0.5, 0, 0, 76), false)
 pill.AnchorPoint = Vector2.new(0.5, 0)
 Tema.Sudut(pill, Tema.Radius.Pil)
 local teksJam = Tema.Label(pill, "Jam", "--:--", UDim2.new(0, 86, 1, 0), UDim2.fromOffset(14, 0), 22, true)
@@ -53,6 +54,7 @@ local function sesuaikanUkuran()
 	local lebar = gui.AbsoluteSize.X
 	local kompak = lebar > 0 and lebar < 700
 	pill.Size = UDim2.fromOffset(kompak and 168 or 196, kompak and 40 or 46)
+	pill.Position = UDim2.new(0.5, 0, 0, kompak and 64 or 76)
 	teksJam.TextSize = kompak and 19 or 22
 	teksCuaca.TextSize = kompak and 13 or 15
 end
