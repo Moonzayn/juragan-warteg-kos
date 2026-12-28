@@ -107,21 +107,91 @@ end
 local startButton = button(layoutRoot, "Mulai", "Mulai melayani", "Utama")
 startButton.AnchorPoint = Vector2.new(.5, 1)
 startButton.Visible = false
-local exitButton = button(layoutRoot, "Keluar", "Keluar (Q)", "Hantu")
-exitButton.AnchorPoint = Vector2.new(0, 1)
-local serveButton = button(layoutRoot, "Sajikan", "Sajikan", "Utama")
-serveButton.AnchorPoint = Vector2.new(1, 1)
-serveButton.TextSize = 21
-local shopToggle = button(layoutRoot, "BeliStok", "Beli stok (B)", "Sekunder")
-shopToggle.AnchorPoint = Vector2.new(1, 1)
-local serveReason = Tema.Label(layoutRoot, "AlasanSajikan", "", UDim2.fromOffset(280, 22), UDim2.new(), 15, true)
-serveReason.AnchorPoint = Vector2.new(1, 1)
-serveReason.TextColor3 = C.Kertas
-local modeLabel = button(layoutRoot, "ModeMelayani", "", "Hantu")
-modeLabel.TextSize = 15
 
-local moneyFrame = Tema.Kartu(layoutRoot, "SaldoMelayani", UDim2.fromOffset(160, 44), UDim2.new(), false)
-local moneyLabel = Tema.Label(moneyFrame, "Saldo", "Rp0", UDim2.fromScale(1, 1), UDim2.new(), 22, true)
+-- Logo tenda tengah atas (hanya desktop, saat melayani).
+local logo = Tema.Logo(layoutRoot)
+logo.AnchorPoint = Vector2.new(.5, 0)
+logo.Position = UDim2.new(.5, 0, 0, 2)
+logo.Visible = false
+local logoScale = Instance.new("UIScale")
+logoScale.Parent = logo
+
+-- Pill uang mockup: koin + saldo + tombol + (membuka panel stok).
+local moneyFrame = Tema.Pill(layoutRoot, "SaldoMelayani", UDim2.fromOffset(246, 54), UDim2.new())
+local coinLabel = Tema.Label(moneyFrame, "Koin", "🪙", UDim2.fromOffset(44, 44), UDim2.fromOffset(8, 5), 30, true)
+local moneyLabel = Tema.Label(moneyFrame, "Saldo", "Rp0", UDim2.new(1, -104, 1, 0), UDim2.fromOffset(54, 0), 28, true)
+moneyLabel.FontFace = Tema.Font.EkstraTebal
+moneyLabel.TextColor3 = C.TeksTerang
+moneyLabel.TextXAlignment = Enum.TextXAlignment.Left
+local plusButton = Instance.new("TextButton")
+plusButton.Name = "TambahStok"
+plusButton.AnchorPoint = Vector2.new(1, .5)
+plusButton.Size = UDim2.fromOffset(38, 38)
+plusButton.Position = UDim2.new(1, -8, .5, 0)
+plusButton.Text = "+"
+plusButton.TextSize = 28
+plusButton.FontFace = Tema.Font.EkstraTebal
+plusButton.TextColor3 = C.TeksTerang
+plusButton.BackgroundColor3 = C.PlusHijau
+plusButton.AutoButtonColor = false
+plusButton.BorderSizePixel = 0
+plusButton.Parent = moneyFrame
+Tema.Sudut(plusButton, 12)
+Tema.Bingkai(plusButton, C.PlusHijauGelap, 2)
+Tema.GradienAsli(plusButton, C.PlusHijau, C.PlusHijauGelap)
+
+local modeLabel = button(layoutRoot, "ModeMelayani", "🔒 LOCK · Tab", "Krem")
+modeLabel.TextSize = 16
+
+-- Bar bawah kayu: Keluar kiri, hint tengah, Beli Stok + SAJIKAN kanan.
+local barBawah = Instance.new("Frame")
+barBawah.Name = "BarBawahKayu"
+barBawah.AnchorPoint = Vector2.new(0, 1)
+barBawah.Size = UDim2.new(1, 0, 0, 98)
+barBawah.Position = UDim2.new(0, 0, 1, 0)
+barBawah.BackgroundColor3 = C.KayuAtas
+barBawah.BorderSizePixel = 0
+barBawah.Active = false
+barBawah.Visible = false
+barBawah.Parent = layoutRoot
+Tema.GradienAsli(barBawah, C.KayuAtas, C.KayuBawah)
+local barGaris = Instance.new("Frame")
+barGaris.Name = "GarisEmasBar"
+barGaris.Size = UDim2.new(1, 0, 0, 3)
+barGaris.BackgroundColor3 = C.Emas
+barGaris.BackgroundTransparency = .35
+barGaris.BorderSizePixel = 0
+barGaris.Active = false
+barGaris.Parent = barBawah
+
+local hintLabel = Tema.Label(barBawah, "HintKontrol",
+	"🖱 Klik: Pilih Menu    F  Sajikan Pesanan    B  Beli Stok    Tab  Lock / Unlock",
+	UDim2.fromOffset(520, 34), UDim2.new(), 12, true)
+hintLabel.AnchorPoint = Vector2.new(.5, .5)
+hintLabel.Position = UDim2.new(.5, 0, .5, 0)
+hintLabel.BackgroundColor3 = C.HintLatar
+hintLabel.BackgroundTransparency = .25
+hintLabel.TextColor3 = C.TeksTerang
+Tema.Sudut(hintLabel, Tema.Radius.Pil)
+
+local exitButton = button(barBawah, "Keluar", "🚪 Keluar (Q)", "Hantu")
+exitButton.AnchorPoint = Vector2.new(0, .5)
+exitButton.FontFace = Tema.Font.EkstraTebal
+local serveButton = button(barBawah, "Sajikan", "🍽️ SAJIKAN (F)", "Utama")
+serveButton.AnchorPoint = Vector2.new(1, .5)
+serveButton.FontFace = Tema.Font.EkstraTebal
+Tema.RadiusTombol(serveButton, Tema.Radius.Sajikan)
+local shopToggle = button(barBawah, "BeliStok", "📦 Beli Stok (B)", "Sekunder")
+shopToggle.AnchorPoint = Vector2.new(1, .5)
+shopToggle.FontFace = Tema.Font.EkstraTebal
+local serveReason = Tema.Label(layoutRoot, "AlasanSajikan", "", UDim2.fromOffset(340, 24), UDim2.new(), 15, true)
+serveReason.AnchorPoint = Vector2.new(1, 1)
+serveReason.TextXAlignment = Enum.TextXAlignment.Right
+serveReason.TextColor3 = C.TeksTerang
+serveReason.BackgroundColor3 = C.HintLatar
+serveReason.BackgroundTransparency = .3
+Tema.Sudut(serveReason, Tema.Radius.Pil)
+
 local shopShade = Instance.new("Frame")
 shopShade.Name = "TiraiStok"
 shopShade.Size = UDim2.fromScale(1,1)
@@ -141,7 +211,7 @@ shopScale.Parent = shopFrame
 local stockHeader = Instance.new("Frame")
 stockHeader.Name = "KepalaStok"
 stockHeader.Size = UDim2.new(1,0,0,74)
-stockHeader.BackgroundColor3 = C.DaunGelap
+stockHeader.BackgroundColor3 = C.PilHijau
 stockHeader.BorderSizePixel = 0
 stockHeader.ZIndex = Tema.Lapisan.Tirai + 1
 stockHeader.Parent = shopFrame
@@ -149,7 +219,8 @@ Tema.Sudut(stockHeader, Tema.Radius.Panel)
 Tema.Gradien(stockHeader, Color3.fromRGB(150, 165, 155))
 local stockTitle = Tema.Label(stockHeader, "Judul", "Belanja stok", UDim2.new(1,-65,0,32), UDim2.fromOffset(16,6), 24, true)
 stockTitle.TextXAlignment = Enum.TextXAlignment.Left
-stockTitle.TextColor3, stockTitle.ZIndex = C.Kertas, Tema.Lapisan.Tirai+2
+stockTitle.FontFace = Tema.Font.Logo
+stockTitle.TextColor3, stockTitle.ZIndex = C.TulisanLogo, Tema.Lapisan.Tirai+2
 local stockBalance = Tema.Label(stockHeader, "Saldo", "", UDim2.new(1,-72,0,25), UDim2.fromOffset(16,40), 16, true)
 stockBalance.TextXAlignment = Enum.TextXAlignment.Left
 stockBalance.TextColor3, stockBalance.ZIndex = C.Kertas, Tema.Lapisan.Tirai+2
@@ -196,24 +267,133 @@ local emptyStock = Tema.Label(shopFrame,"TidakAdaStok","Tidak ada stok menipis."
 emptyStock.Visible = false
 emptyStock.ZIndex = Tema.Lapisan.Tirai+2
 
-local orderFrame = Tema.Kartu(layoutRoot, "BonPesanan", UDim2.fromOffset(240, 160), UDim2.new(), true)
+-- Bon Pesanan kertas mockup: header krem tua, baris checkbox, footer
+-- progress + counter, pill timer kesabaran kuning.
+local orderFrame = Instance.new("Frame")
+orderFrame.Name = "BonPesanan"
 orderFrame.AnchorPoint = Vector2.new(1, 0)
+orderFrame.Size = UDim2.fromOffset(307, 222)
+orderFrame.BackgroundColor3 = C.BonKertas
+orderFrame.BorderSizePixel = 0
+orderFrame.Active = false
 orderFrame.Visible = false
-local orderTitle = Tema.Label(orderFrame, "Judul", "BON PESANAN", UDim2.new(1,-28,0,32), UDim2.fromOffset(14, 5), 19, true)
-orderTitle.TextColor3 = C.DaunGelap
+orderFrame.Parent = layoutRoot
+Tema.Sudut(orderFrame, 16)
+Tema.Bingkai(orderFrame, C.BonOutline, 2)
+Tema.GradienAsli(orderFrame, C.BonKertas, C.KertasLembut)
+local orderHeader = Instance.new("Frame")
+orderHeader.Name = "KepalaBon"
+orderHeader.Size = UDim2.new(1, 0, 0, 52)
+orderHeader.BackgroundColor3 = C.BonHeader
+orderHeader.BorderSizePixel = 0
+orderHeader.Active = false
+orderHeader.Parent = orderFrame
+Tema.Sudut(orderHeader, 16)
+local orderTitle = Tema.Label(orderHeader, "Judul", "📋 Bon Pesanan", UDim2.new(1,-28,0,44), UDim2.fromOffset(14, 4), 30, true)
+orderTitle.FontFace = Tema.Font.Logo
+orderTitle.TextColor3 = C.BonJudul
 orderTitle.TextXAlignment = Enum.TextXAlignment.Left
-local divider = Instance.new("Frame")
-divider.BackgroundColor3 = C.Garis
-divider.BorderSizePixel = 0
-divider.Size = UDim2.new(1,-28,0,1)
-divider.Position = UDim2.fromOffset(14, 38)
-divider.Parent = orderFrame
-local orderText = Tema.Label(orderFrame, "DaftarPesanan", "", UDim2.new(1,-28,1,-88), UDim2.fromOffset(14, 46), 17, true)
-orderText.RichText = true
-orderText.TextXAlignment = Enum.TextXAlignment.Left
-orderText.TextYAlignment = Enum.TextYAlignment.Top
-local patienceBar, patienceFill = Tema.Bar(orderFrame, "Kesabaran", UDim2.new(1,-76,0,10), UDim2.new(0,14,1,-20))
-local patienceTime = Tema.Label(orderFrame, "Detik", "", UDim2.fromOffset(52,22), UDim2.new(1,-65,1,-26), 15, true)
+local rowsFrame = Instance.new("Frame")
+rowsFrame.Name = "BarisPesanan"
+rowsFrame.Size = UDim2.new(1, -20, 1, -116)
+rowsFrame.Position = UDim2.fromOffset(10, 56)
+rowsFrame.BackgroundTransparency = 1
+rowsFrame.BorderSizePixel = 0
+rowsFrame.Active = false
+rowsFrame.ClipsDescendants = true
+rowsFrame.Parent = orderFrame
+local rowsLayout = Instance.new("UIListLayout")
+rowsLayout.Padding = UDim.new(0, 2)
+rowsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+rowsLayout.Parent = rowsFrame
+local orderFooter = Instance.new("Frame")
+orderFooter.Name = "KakiBon"
+orderFooter.AnchorPoint = Vector2.new(0, 1)
+orderFooter.Size = UDim2.new(1, -20, 0, 54)
+orderFooter.Position = UDim2.new(0, 10, 1, -6)
+orderFooter.BackgroundTransparency = 1
+orderFooter.BorderSizePixel = 0
+orderFooter.Active = false
+orderFooter.Parent = orderFrame
+local patienceBar, patienceFill = Tema.Bar(orderFooter, "ProgresPesanan", UDim2.new(1,-64,0,14), UDim2.fromOffset(0, 4))
+local progressCounter = Tema.Label(orderFooter, "HitungProgres", "0/0", UDim2.fromOffset(56,24), UDim2.new(1,-56,0,-2), 20, true)
+progressCounter.FontFace = Tema.Font.EkstraTebal
+progressCounter.TextColor3 = C.BonJudul
+local timerPill = Instance.new("Frame")
+timerPill.Name = "TimerKesabaran"
+timerPill.AnchorPoint = Vector2.new(1, 1)
+timerPill.Size = UDim2.fromOffset(132, 30)
+timerPill.Position = UDim2.new(1, 0, 1, 0)
+timerPill.BackgroundColor3 = C.TimerKuning
+timerPill.BorderSizePixel = 0
+timerPill.Active = false
+timerPill.Parent = orderFooter
+Tema.Sudut(timerPill, Tema.Radius.Pil)
+Tema.Bingkai(timerPill, C.BonOutline, 1.5)
+local patienceTime = Tema.Label(timerPill, "Detik", "🕒 70 detik", UDim2.fromScale(1,1), UDim2.new(), 20, true)
+patienceTime.FontFace = Tema.Font.EkstraTebal
+patienceTime.TextColor3 = C.TimerTeks
+
+-- Baris bon dibangun ulang tiap pesanan/resize berubah.
+local skalaLayar = 1
+local function bangunBarisBon()
+	for _, anak in rowsFrame:GetChildren() do
+		if anak:IsA("Frame") then anak:Destroy() end
+	end
+	if not currentOrder then return end
+	local jumlah = #currentOrder.Items + #(currentOrder.WrongItems or {})
+	local tinggiBaris = math.floor((jumlah >= 4 and 34 or 42) * math.clamp(skalaLayar, .72, 1))
+	local ikonTampil = layoutRoot.AbsoluteSize.X >= 1000
+	local urutan = 0
+	local function baris(nama, selesai, salah)
+		urutan += 1
+		local row = Instance.new("Frame")
+		row.Name = "Baris"..urutan
+		row.LayoutOrder = urutan
+		row.Size = UDim2.new(1, 0, 0, tinggiBaris)
+		row.BorderSizePixel = 0
+		row.Active = false
+		row.BackgroundColor3 = selesai and C.BonSelesai or C.BonKertas
+		row.BackgroundTransparency = selesai and 0 or 1
+		row.Parent = rowsFrame
+		Tema.Sudut(row, 10)
+		local kotak = Tema.Label(row, "Centang", selesai and "✓" or (salah and "✗" or ""),
+			UDim2.fromOffset(21, 21), UDim2.new(0, 6, .5, -10), 15, true)
+		kotak.BackgroundTransparency = 0
+		kotak.BackgroundColor3 = selesai and C.CentangHijau or (salah and C.Sambal or C.BonKertas)
+		kotak.TextColor3 = C.TeksTerang
+		Tema.Sudut(kotak, Tema.Radius.Pil)
+		Tema.Bingkai(kotak, selesai and C.CentangHijau or C.BonOutline, 1.5)
+		if selesai then
+			local skalaCentang = Instance.new("UIScale")
+			skalaCentang.Scale = 1.15
+			skalaCentang.Parent = kotak
+			Tema.Animasikan(skalaCentang, .18, {Scale=1})
+		end
+		local info = menu[nama]
+		local teks = (ikonTampil and info and (info.Ikon.." ") or "")
+			.. (info and (info.Nama or nama) or nama) .. (salah and " (salah)" or "")
+		local label = Tema.Label(row, "Nama", teks, UDim2.new(1, -42, 1, 0), UDim2.fromOffset(36, 0),
+			math.max(15, math.floor(22*math.clamp(skalaLayar, .72, 1))), true)
+		label.TextXAlignment = Enum.TextXAlignment.Left
+		label.TextColor3 = salah and C.Sambal or C.BonJudul
+	end
+	local selesaiCount = 0
+	for _, nama in ipairs(currentOrder.Items) do
+		local selesai = currentOrder.Taken[nama] == true
+		if selesai then selesaiCount += 1 end
+		baris(nama, selesai, false)
+	end
+	for _, nama in ipairs(currentOrder.WrongItems or {}) do
+		baris(nama, false, true)
+	end
+	local total = #currentOrder.Items
+	patienceFill.Size = UDim2.fromScale(total > 0 and selesaiCount/total or 0, 1)
+	progressCounter.Text = selesaiCount.."/"..total
+	-- Tinggi bon acuan mockup: 2 item 180, 3 item 222, 4 item 232.
+	local tinggiDasar = jumlah <= 2 and 180 or (jumlah == 3 and 222 or 232 + (jumlah-4)*34)
+	tinggiBonDiinginkan = tinggiDasar
+end
 
 local aimGui = Instance.new("ScreenGui")
 aimGui.Name = "BidikMelayani"
@@ -246,6 +426,7 @@ for _,sign in {-1,1} do
 end
 local crossScale = Instance.new("UIScale")
 crossScale.Parent = crosshair
+-- Label crosshair lama dimatikan permanen: diganti label baki + badge stok.
 local targetName = Tema.Label(aimGui, "TargetLauk", "", UDim2.fromOffset(260, 34), UDim2.fromScale(.5,.73), 17, true)
 targetName.AnchorPoint = Vector2.new(.5, 0)
 targetName.BackgroundColor3 = C.DaunGelap
@@ -254,49 +435,96 @@ targetName.TextColor3 = C.Kertas
 targetName.Visible = false
 Tema.Sudut(targetName, Tema.Radius.Pil)
 
+orderFrame.ZIndex, barBawah.ZIndex, moneyFrame.ZIndex, logo.ZIndex, modeLabel.ZIndex = 10, 10, 10, 10, 10
+local layoutTerakhir = {Desktop=true, Mobile=false, Tegak=false, SkalaTeks=1}
+local updateServingCursor -- forward declaration, diisi di bawah
+
 local function updateLayout()
 	local size = layoutRoot.AbsoluteSize
+	if size.X <= 0 or size.Y <= 0 then return end
 	local layout = Tema.Ukuran(size)
+	layoutTerakhir = layout
+	local s = layout.SkalaTeks
+	skalaLayar = s
+	local desktop, portrait = layout.Desktop, layout.Tegak
+	local function px(nilai, minimum) return math.max(minimum or 0, math.floor(nilai*s)) end
+
+	-- Logo tengah atas lebar 27,9% (desktop saja).
+	local lebarLogo = math.floor(size.X * .279)
+	logoScale.Scale = lebarLogo / 357
+	logo.Position = UDim2.new(.5, 0, 0, 2)
+
+	-- Pill uang + LOCK di bawahnya.
+	if desktop then
+		moneyFrame.Size = UDim2.fromOffset(px(246), px(54))
+		moneyFrame.Position = UDim2.new(.009, 0, .108, 0)
+	else
+		moneyFrame.Size = UDim2.fromOffset(196, 46)
+		moneyFrame.Position = UDim2.fromOffset(10, 8)
+	end
+	coinLabel.TextSize = px(30, 20)
+	moneyLabel.TextSize = px(28, 18)
+	modeLabel.Size = UDim2.fromOffset(px(145), px(31, 26))
+	modeLabel.Position = UDim2.new(.009, 0, .108, px(54)+8)
+	modeLabel.TextSize = px(16, 13)
+
+	-- Bon kanan atas; tidak menutupi baki (tinggi dibatasi).
+	local lebarBon = desktop and px(307) or math.min(252, math.floor(size.X*.46))
+	local tinggiBon = math.clamp(math.floor(tinggiBonDiinginkan * (desktop and s or .8)), 132, math.floor(size.Y*.36))
+	orderFrame.Size = UDim2.fromOffset(lebarBon, tinggiBon)
+	orderFrame.Position = desktop and UDim2.new(.992, 0, .099, 0) or UDim2.new(1, -8, 0, 58)
+	orderTitle.TextSize = px(30, 19)
+	orderHeader.Size = UDim2.new(1, 0, 0, px(52, 38))
+	rowsFrame.Position = UDim2.fromOffset(10, px(52, 38)+4)
+	rowsFrame.Size = UDim2.new(1, -20, 1, -(px(52, 38)+64))
+	progressCounter.TextSize = px(20, 15)
+	patienceTime.TextSize = px(20, 15)
+
+	-- Bar bawah kayu + tombol.
+	local tinggiBar = desktop and math.max(80, math.floor(size.Y*.136)) or 68
+	barBawah.Size = UDim2.new(1, 0, 0, tinggiBar)
+	if desktop then
+		exitButton.Size = UDim2.fromOffset(px(127), px(62, 48))
+		exitButton.Position = UDim2.new(0, 16, .5, 0)
+		serveButton.Size = UDim2.fromOffset(px(264), px(75, 52))
+		serveButton.Position = UDim2.new(1, -16, .5, 0)
+		shopToggle.Size = UDim2.fromOffset(px(196), px(64, 48))
+		shopToggle.Position = UDim2.new(1, -16-px(264)-14, .5, 0)
+		exitButton.TextSize, shopToggle.TextSize, serveButton.TextSize = px(19, 15), px(22, 16), px(31, 20)
+		local lebarHint = size.X - px(127) - px(196) - px(264) - 90
+		hintLabel.Visible = lebarHint >= 320
+		hintLabel.Size = UDim2.fromOffset(math.min(560, math.max(0, lebarHint)), 34)
+		hintLabel.TextSize = px(12, 11)
+	else
+		-- Mobile: Keluar 22% / Stok 28% / SAJIKAN 50%, tinggi 52.
+		exitButton.Size = UDim2.new(.22, -14, 0, 52)
+		exitButton.Position = UDim2.new(0, 8, .5, 0)
+		shopToggle.Size = UDim2.new(.28, -14, 0, 52)
+		shopToggle.Position = UDim2.new(.22, 2, .5, 0)
+		serveButton.Size = UDim2.new(.50, -14, 0, 52)
+		serveButton.Position = UDim2.new(1, -8, .5, 0)
+		exitButton.TextSize, shopToggle.TextSize, serveButton.TextSize = 15, 16, 20
+		hintLabel.Visible = false
+	end
+	serveReason.Position = UDim2.new(1, -16, 1, -tinggiBar-6)
+
+	startButton.Size = UDim2.fromOffset(220, 54)
+	startButton.TextSize = 19
+	startButton.Position = UDim2.new(.5, 0, 1, -20)
 	local edge = layout.Tepi
-	local narrow = size.X < 380
-	local compactLandscape = size.X > size.Y and size.Y < 365
-	orderFrame.Position = UDim2.new(1,-edge,0,compactLandscape and edge-24 or edge)
-	local maksTinggiBon = math.max(compactLandscape and 68 or 90, math.floor(size.Y*.38) - edge)
-	local tinggiBon = compactLandscape and tinggiBonDiinginkan-35 or tinggiBonDiinginkan
-	orderFrame.Size = UDim2.fromOffset(math.min(layout.LebarBon, size.X*.44), math.min(tinggiBon, maksTinggiBon))
-	orderTitle.Position = UDim2.fromOffset(14, compactLandscape and 2 or 5)
-	orderTitle.Size = UDim2.new(1,-28,0,compactLandscape and 22 or 32)
-	orderTitle.TextSize = compactLandscape and 15 or 19
-	divider.Position = UDim2.fromOffset(14, compactLandscape and 25 or 38)
-	orderText.Position = UDim2.fromOffset(14, compactLandscape and 30 or 46)
-	orderText.Size = UDim2.new(1,-28,1,compactLandscape and -49 or -88)
-	orderText.TextSize = compactLandscape and 15 or 17
-	patienceBar.Position = UDim2.new(0,14,1,compactLandscape and -14 or -20)
-	patienceTime.Position = UDim2.new(1,-61,1,compactLandscape and -19 or -25)
-	moneyFrame.Position = UDim2.fromOffset(edge,edge)
-	modeLabel.Position = UDim2.fromOffset(edge,edge+(compactLandscape and 48 or 52))
-	modeLabel.Size = UDim2.fromOffset(compactLandscape and 124 or 150,compactLandscape and 36 or 44)
-	exitButton.Size = UDim2.fromOffset(narrow and 72 or (layout.Kompak and 88 or 112),44)
-	exitButton.Position = UDim2.new(0,edge,1,-edge)
-	local serveWidth = narrow and 116 or (layout.Kompak and 132 or 192)
-	local tinggiSajikan = math.clamp(math.floor(size.Y - edge - size.Y*.82), 40, layout.TinggiAksi)
-	serveButton.Size = UDim2.fromOffset(serveWidth,tinggiSajikan)
-	serveButton.Position = UDim2.new(1,-edge,1,-edge)
-	serveReason.Position = UDim2.new(1,-edge,1,-edge-tinggiSajikan-4)
-	shopToggle.Size = UDim2.fromOffset(narrow and 90 or (layout.Kompak and 100 or 132),44)
-	shopToggle.Position = UDim2.new(1,-edge-serveWidth-layout.Jarak,1,-edge)
-	startButton.Size = UDim2.fromOffset(204,50)
-	startButton.Position = UDim2.new(.5,0,1,-edge)
 	local shopWidth = math.min(760, math.floor(size.X*(layout.Kompak and .94 or 1))-2*edge)
 	local shopHeight = math.min(560, math.floor(size.Y*(layout.Kompak and .94 or 1))-2*edge)
 	shopFrame.Size = UDim2.fromOffset(math.max(0,shopWidth),math.max(0,shopHeight))
 	local columns = size.X < 360 and 1 or (size.X >= 900 and size.X > size.Y and 3 or 2)
 	grid.FillDirectionMaxCells = columns
 	grid.CellSize = UDim2.fromOffset(math.max(75,math.floor((shopWidth-32-(columns-1)*10)/columns)),136)
+	if currentOrder then bangunBarisBon() end
+	if updateServingCursor then updateServingCursor() end
 end
 layoutRoot:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateLayout)
 task.defer(updateLayout)
 exitButton.Visible, shopToggle.Visible, serveButton.Visible, serveReason.Visible = false, false, false, false
+barBawah.Visible, logo.Visible = false, false
 moneyFrame.Visible, modeLabel.Visible = false, false
 
 local highlight = Instance.new("Highlight")
@@ -395,19 +623,135 @@ for name, tab in pairs(filterButtons) do
 end
 refreshShop()
 
+-- Label tiap baki (nama + harga asli menu Rp4-18) mengikuti posisi hitbox.
+-- Active=false semua: tidak pernah menghalangi klik. Label crosshair lama
+-- dimatikan; info stok tampil sebagai badge di label baki yang di-hover.
+local labelBaki = {}
+local targetSaatIni = nil
+do
+	local jarak = {}
+	for name in pairs(menu) do
+		local item = bakiFolder:FindFirstChild(name)
+		local hitbox = item and item:FindFirstChild("Hitbox")
+		if hitbox and hitbox:IsA("BasePart") then
+			table.insert(jarak, (hitbox.Position - cameraOrigin.Position).Magnitude)
+		end
+	end
+	table.sort(jarak)
+	local median = jarak[math.max(1, math.floor(#jarak/2))] or 0
+	for name, info in pairs(menu) do
+		local item = bakiFolder:FindFirstChild(name)
+		local hitbox = item and item:FindFirstChild("Hitbox")
+		if hitbox and hitbox:IsA("BasePart") then
+			local depan = (hitbox.Position - cameraOrigin.Position).Magnitude <= median
+			local frame = Instance.new("Frame")
+			frame.Name = "LabelBaki"..name
+			frame.AnchorPoint = Vector2.new(.5, 0)
+			frame.Size = depan and UDim2.fromOffset(123, 37) or UDim2.fromOffset(99, 32)
+			frame.BackgroundColor3 = C.LabelBakiAtas
+			frame.BorderSizePixel = 0
+			frame.Active = false
+			frame.Visible = false
+			frame.ZIndex = 5
+			frame.Parent = layoutRoot
+			Tema.Sudut(frame, Tema.Radius.LabelBaki)
+			local bingkai = Tema.Bingkai(frame, C.BonOutline, 1)
+			Tema.GradienAsli(frame, C.LabelBakiAtas, C.LabelBakiBawah)
+			local skalaLabel = Instance.new("UIScale")
+			skalaLabel.Parent = frame
+			local namaLabel = Tema.Label(frame, "Nama", info.Nama or name,
+				UDim2.new(1, -6, 0, 19), UDim2.fromOffset(3, 1), depan and 14 or 13, true)
+			namaLabel.TextColor3 = C.LabelBakiTeks
+			namaLabel.Active = false
+			local hargaLabel = Tema.Label(frame, "Harga", Tema.Rupiah(info.Harga),
+				UDim2.new(1, -6, 0, 16), UDim2.fromOffset(3, depan and 19 or 16), 13, true)
+			hargaLabel.TextColor3 = C.LabelBakiTeks
+			hargaLabel.Active = false
+			local badge = Tema.Label(frame, "BadgeStok", "", UDim2.fromOffset(72, 22),
+				UDim2.new(.5, -36, 0, -26), 13, true)
+			badge.BackgroundTransparency = 0
+			badge.BackgroundColor3 = C.PilHijau
+			badge.TextColor3 = C.TeksTerang
+			badge.Active = false
+			badge.Visible = false
+			Tema.Sudut(badge, Tema.Radius.Pil)
+			Tema.Bingkai(badge, C.Emas, 1.5)
+			labelBaki[name] = {Frame=frame, Nama=namaLabel, Harga=hargaLabel, Badge=badge,
+				Bingkai=bingkai, Skala=skalaLabel, Hitbox=hitbox, Depan=depan, Keadaan=""}
+		end
+	end
+end
+
+local function perbaruiLabelBaki()
+	local tampil = active and not shopOpen
+	local ukuran = layoutRoot.AbsoluteSize
+	local tinggiBar = barBawah.AbsoluteSize.Y
+	for name, label in pairs(labelBaki) do
+		if not tampil or (not layoutTerakhir.Desktop and targetSaatIni ~= name) then
+			label.Frame.Visible = false
+			continue
+		end
+		local titik, diLayar = camera:WorldToScreenPoint(
+			label.Hitbox.Position - Vector3.new(0, label.Hitbox.Size.Y/2, 0))
+		if not diLayar or titik.Z <= 0 or titik.Y > ukuran.Y - tinggiBar - 8 then
+			label.Frame.Visible = false
+			continue
+		end
+		label.Frame.Visible = true
+		label.Frame.Position = UDim2.fromOffset(titik.X, titik.Y + 6)
+		local stok = stocks[name] or 0
+		local aktifLabel = targetSaatIni == name
+		local diinginkan = currentOrder and table.find(currentOrder.Items, name)
+			and not currentOrder.Taken[name]
+		local keadaan = (stok <= 0 and "habis") or (aktifLabel and "aktif")
+			or (diinginkan and "ingin") or "biasa"
+		if label.Keadaan ~= keadaan then
+			label.Keadaan = keadaan
+			if keadaan == "habis" then
+				label.Frame.BackgroundColor3 = C.Mati
+				Tema.GradienAsli(label.Frame, C.Mati, C.TeksMati)
+				label.Harga.Text = "HABIS"
+				label.Harga.TextColor3 = C.Sambal
+				label.Bingkai.Color, label.Bingkai.Thickness = C.BonOutline, 1
+			elseif keadaan == "aktif" then
+				label.Frame.BackgroundColor3 = C.LabelAktif
+				Tema.GradienAsli(label.Frame, C.LabelAktif, C.GlowEmas)
+				label.Harga.Text = Tema.Rupiah(menu[name].Harga)
+				label.Harga.TextColor3 = C.LabelBakiTeks
+				label.Bingkai.Color, label.Bingkai.Thickness = C.GlowEmas, 2.5
+			else
+				label.Frame.BackgroundColor3 = C.LabelBakiAtas
+				Tema.GradienAsli(label.Frame, C.LabelBakiAtas, C.LabelBakiBawah)
+				label.Harga.Text = Tema.Rupiah(menu[name].Harga)
+				label.Harga.TextColor3 = C.LabelBakiTeks
+				label.Bingkai.Color = keadaan == "ingin" and C.CentangHijau or C.BonOutline
+				label.Bingkai.Thickness = keadaan == "ingin" and 2 or 1
+			end
+		end
+		label.Badge.Visible = aktifLabel
+		if aktifLabel then
+			label.Badge.Text = stok <= 0 and "HABIS" or ("Stok "..stok)
+			label.Badge.BackgroundColor3 = stok <= 0 and C.Sambal or C.PilHijau
+			label.Skala.Scale = 1 + .04*(.5 + .5*math.sin(os.clock()*7))
+		else
+			label.Skala.Scale = 1
+		end
+	end
+end
+
 local leaderstats = player:WaitForChild("leaderstats", 15)
 local levelValue = leaderstats and leaderstats:WaitForChild("Level", 15)
 if levelValue then levelValue.Changed:Connect(refreshShop) end
 
 local moneyValue = leaderstats and leaderstats:WaitForChild("Uang", 10)
 local function refreshBalance()
-	moneyLabel.Text = "🪙 " .. Tema.Rupiah(moneyValue and moneyValue.Value or 0)
-	stockBalance.Text = moneyLabel.Text.."  ·  KURSOR  ·  B / Esc tutup"
+	moneyLabel.Text = Tema.Rupiah(moneyValue and moneyValue.Value or 0)
+	stockBalance.Text = "🪙 "..moneyLabel.Text.."  ·  KURSOR  ·  B / Esc tutup"
 end
 if moneyValue then moneyValue.Changed:Connect(refreshBalance) end
 refreshBalance()
 
-local toast = Tema.Toast(layoutRoot, 86)
+local toast = Tema.Toast(layoutRoot, 118)
 local function showNotification(message, kind)
 	toast(message, kind ~= "Error")
 end
@@ -435,7 +779,7 @@ local function plateCount()
 	return n
 end
 
-local function updateServingCursor()
+updateServingCursor = function()
 	local nextLocked = active and preferLock and not shopOpen
 	if locked and not nextLocked then cursorView = servingView end
 	if locked ~= nextLocked then
@@ -446,15 +790,17 @@ local function updateServingCursor()
 	local show = active and not shopOpen
 	crosshair.Visible = locked
 	moneyFrame.Visible = show
-	modeLabel.Visible = show
-	modeLabel.Text = (locked and "LOCK" or "KURSOR") .. "  ·  Tab"
+	logo.Visible = show and layoutTerakhir.Desktop
+	modeLabel.Visible = show and layoutTerakhir.Desktop
+	modeLabel.Text = (locked and "🔒 LOCK" or "🖱 KURSOR") .. "  ·  Tab"
 	targetName.Visible = false
+	barBawah.Visible = show
 	exitButton.Visible, shopToggle.Visible, serveButton.Visible = show, show, show
 	orderFrame.Visible = show and currentOrder ~= nil
 	-- SAJIKAN aktif begitu piring tidak kosong, walau tidak sesuai/lengkap;
 	-- pembayaran dipotong server untuk item salah/kurang.
 	local ready = currentOrder ~= nil and plateCount() >= 1
-	serveButton.Text = locked and "SAJIKAN (F)" or "SAJIKAN"
+	serveButton.Text = locked and "🍽️ SAJIKAN (F)" or "🍽️ SAJIKAN"
 	serveButton.Active = ready
 	Tema.GayaTombol(serveButton, ready and "Utama" or "Mati")
 	local adaSalah = currentOrder and currentOrder.WrongItems and #currentOrder.WrongItems > 0
@@ -473,29 +819,14 @@ local function updateServingCursor()
 	paintCrosshair(C.Putih, 1)
 	highlight.Enabled = false
 	highlight.Adornee = nil
-	targetName.Text = ""
+	targetSaatIni = nil
 	applyCursorMode()
 end
 
 local function updateOrder(data)
 	currentOrder = data
-	if data then
-		local lines = {}
-		for _, name in ipairs(data.Items) do
-			local checked = data.Taken[name] == true
-			-- TODO: ganti ikon sementara dengan ikon lauk custom.
-			lines[#lines+1] = string.format("%s  %s %s", checked and "✓" or "○", menu[name].Ikon, menu[name].Nama or name)
-		end
-		for _, name in ipairs(data.WrongItems or {}) do
-			lines[#lines+1] = string.format('<font color="#B32D25">✗  %s %s (salah)</font>',
-				menu[name] and menu[name].Ikon or "", menu[name] and (menu[name].Nama or name) or name)
-		end
-		orderText.Text = table.concat(lines, "\n")
-		tinggiBonDiinginkan = 90 + #lines*21
-		updateLayout()
-	else
-		orderText.Text = ""
-	end
+	bangunBarisBon()
+	updateLayout()
 	updateServingCursor()
 end
 
@@ -591,28 +922,27 @@ end
 
 local function raycastTarget(pointerPosition)
 	local position = locked and camera.ViewportSize * 0.5 or pointerPosition or cursorPoint
-	if not position then return nil end
+	if not position then targetSaatIni = nil return nil end
 	local ray = camera:ViewportPointToRay(position.X, position.Y)
 	local result = workspace:Raycast(ray.Origin, ray.Direction * 80, hitboxRaycast)
 	local part = result and result.Instance
 	local itemName = part and part:GetAttribute("ServingItem")
 	if type(itemName) == "string" and menu[itemName] then
+		targetSaatIni = itemName
 		highlight.Adornee = part.Parent
 		local empty = (stocks[itemName] or 0) <= 0
 		local wanted = currentOrder and table.find(currentOrder.Items, itemName) and not currentOrder.Taken[itemName]
 		local diPiring = currentOrder and currentOrder.Plate and table.find(currentOrder.Plate, itemName)
-		local color = empty and C.Sambal or (diPiring and C.Sekunder or (wanted and C.Kunyit or C.Waspada))
-		highlight.FillColor = color
+		local color = empty and C.Sambal or (diPiring and C.Sekunder or (wanted and C.GlowEmas or C.Waspada))
+		highlight.FillColor = empty and C.Sambal or C.LabelAktif
+		highlight.OutlineColor = color
 		paintCrosshair(color, 1.2)
-		targetName.Visible = true
 		highlight.Enabled = true
-		targetName.Text = string.format("%s %s  ·  %s", empty and "×" or "", menu[itemName].Nama or itemName, empty and "Habis" or "Stok "..(stocks[itemName] or 0))
 		return itemName
 	else
+		targetSaatIni = nil
 		highlight.Enabled = false
 		highlight.Adornee = nil
-		targetName.Visible = false
-		targetName.Text = ""
 		paintCrosshair(C.Putih, 1)
 	end
 end
@@ -718,6 +1048,7 @@ serveButton.Activated:Connect(function()
 	if not locked and not shopOpen and currentOrder and plateCount() >= 1 then ServeOrder:FireServer(currentOrder.Id) end
 end)
 shopToggle.Activated:Connect(function() setShopOpen(not shopOpen) end)
+plusButton.Activated:Connect(function() if active then setShopOpen(true) end end)
 closeShop.Activated:Connect(function() setShopOpen(false) end)
 
 local function findItemObject(name)
@@ -858,16 +1189,26 @@ RunService:BindToRenderStep("MelayaniCamera", Enum.RenderPriority.Camera.Value +
 		camera.CFrame = servingView
 		camera.Focus = servingView + servingView.LookVector * 9
 		if not shopOpen then raycastTarget() end
+		perbaruiLabelBaki()
+		if highlight.Enabled then
+			highlight.FillTransparency = .72 + .1*math.sin(os.clock()*7)
+		end
+		local skalaSajikan = serveButton:FindFirstChild("SkalaTombol")
+		if skalaSajikan and currentOrder and currentOrder.Complete and plateCount() >= 1 then
+			skalaSajikan.Scale = 1 + .045*(.5 + .5*math.sin(os.clock()*6))
+		end
 		if currentOrder then
 			local elapsed = workspace:GetServerTimeNow() - (currentOrder.FrontSinceServerTime or workspace:GetServerTimeNow())
 			local left = currentOrder.Patience - elapsed
-			local size, color, seconds = Tema.Kesabaran(left, currentOrder.Patience)
-			patienceFill.Size = size
-			patienceFill.BackgroundColor3 = color
-			patienceFill.BackgroundTransparency = color == C.Sambal and Tema.GerakAktif and .18*(1+math.sin(elapsed*7)) or 0
-			patienceTime.Text = seconds
+			local _, color, seconds = Tema.Kesabaran(left, currentOrder.Patience)
+			local rasio = currentOrder.Patience > 0 and math.clamp(left/currentOrder.Patience, 0, 1) or 0
+			timerPill.BackgroundColor3 = rasio < .2 and C.Sambal or (rasio < .5 and color or C.TimerKuning)
+			timerPill.BackgroundTransparency = rasio < .2 and Tema.GerakAktif and .22*(1+math.sin(elapsed*7)) or 0
+			patienceTime.TextColor3 = rasio < .2 and C.TeksTerang or C.TimerTeks
+			patienceTime.Text = "🕒 "..seconds
 		end
 	else
+		perbaruiLabelBaki()
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		if root and initial.ZoneFrame then
