@@ -144,7 +144,8 @@ local function titikKurir()
 	local p = titik and titik:FindFirstChild("PintuKurir")
 	if p then return p.CFrame end
 	local zona = titik and titik:FindFirstChild("ZoneMelayani")
-	return zona and CFrame.new(zona.Position.X + 6, 0, zona.Position.Z - 3) or CFrame.new(0, 0, 0)
+	-- Pintu servis belakang, jauh dari etalase dan meja kasir.
+	return zona and CFrame.new(zona.Position.X - 4.2, 0, zona.Position.Z - 3.6) * CFrame.Angles(0, math.pi, 0) or CFrame.new(0, 0, 0)
 end
 
 local terima -- diisi di bawah
