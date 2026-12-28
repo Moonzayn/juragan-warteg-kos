@@ -1153,11 +1153,25 @@ local function raycastTarget(pointerPosition)
 	end
 end
 
+-- Server menolak pilihan yang berjarak < 0,22 dtk. Klik cepat ditahan sebentar, bukan dibuang.
+local pilihBerikut = 0
+local function kirimPilihan(item, id)
+	local sekarang = os.clock()
+	local kapan = math.max(sekarang, pilihBerikut)
+	if kapan - sekarang > 0.6 then return end -- klik beruntun berlebihan diabaikan
+	pilihBerikut = kapan + 0.26
+	if kapan == sekarang then
+		PickItem:FireServer(item, id)
+	else
+		task.delay(kapan - sekarang, function() PickItem:FireServer(item, id) end)
+	end
+end
+
 local function pickTarget(touchPosition)
 	local item = raycastTarget(touchPosition)
 	-- Baki kosong tetap dikirim: server yang menjawab "Stok habis", jadi klik tidak hilang diam-diam.
 	if item and currentOrder then
-		PickItem:FireServer(item, currentOrder.Id)
+		kirimPilihan(item, currentOrder.Id)
 	end
 end
 
