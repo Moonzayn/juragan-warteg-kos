@@ -328,3 +328,51 @@ Tangkapan layar: `docs/uji-kasir/` (01 diambil sebelum pill hari/jam digeser ke 
 - Jarak monitor ke label baki baris belakang jauh di bawah 64 px yang diminta spesifikasi (tidak menutupi).
 - Posisi monitor lebih tinggi dan lebih ke dalam daripada spesifikasi, agar masuk layar tanpa mengubah kamera.
 - Ukuran jendela lain, layar ponsel, suara kasir, performa, server terbit dengan banyak pemain.
+
+## Smartphone Pasok W (paket 2 dari 3 asset baru, 29 Des 2026)
+
+### Yang dipasang
+- Aplikasi HP (`PasokHP.client.lua`, panel 480×820 yang diskalakan) lewat tombol Stok atau B: tab Stok (18 bahan, keranjang), Pesanan, Review, Akun. Prop `HPPasok` di tangan saat dibuka.
+- Server (`PasokServer.server.lua`, `Ulasan.lua`, `KatalogPasok.lua`): semua harga, saldo, stok, waktu kirim, dan review dihitung server. Pesanan tersimpan lewat DataService.
+- Beli stok instan lama dihapus. Stok hanya bertambah lewat "Terima Barang" dari kurir.
+- Kurir di `WartegPoints.PintuKurir` (-33.5, 0, -10.5), di luar zona melayani. Tombol **R** (tahan 1 detik).
+
+### Diperbaiki saat tes
+- Panel digambar ulang tiap detik sehingga tap bisa hilang. Sekarang hanya saat isinya berubah.
+- Titik kurir lama masuk zona melayani dan tombol E bentrok dengan "Mulai Melayani".
+- Keranjang kosong tidak punya tombol kembali.
+
+### Hasil tes di Studio (skrip disalin lewat MCP, bukan Rojo sync)
+| Tes | Hasil |
+|---|---|
+| Tes luring `tests/jalankan.py` | lulus |
+| Pesan dari Pasar Pagi, Grosir Hemat, Kilat Dapur | ketiganya sampai |
+| Stok sebelum Terima Barang | tidak bertambah |
+| Stok sesudah diterima | tempe 20→36, ayam 18→30, kangkung 18→30, perkedel 20→40 |
+| Batal dalam 15 detik / sesudahnya | refund penuh / ditolak |
+| Jumlah negatif, bahan palsu, pemasok palsu, ID transaksi ganda, pesanan ke-4 | semua ditolak server |
+| Saldo sesudah semua transaksi | cocok (Rp903) |
+| Pesanan dan review setelah play test diulang | tetap ada |
+| Stok menipis, Pesan Ulang | pengingat tampil; keranjang terisi, tidak membayar |
+| Tab Review | dua review ★1 "lama antre" dari pelanggan yang benar-benar menunggu |
+| HP saat melayani | tidak menutupi baki, Bon, monitor |
+| Error Output | hanya `Requester does not have permission for Asset` (sudah ada sebelumnya) dan keluaran skrip uji |
+
+Tangkapan layar: `docs/uji-pasok/`.
+
+Catatan data: pembelian uji tersimpan di data pemain Studio. Stok kangkung masih 3 karena sengaja diturunkan untuk tes pengingat.
+
+### Berbeda dari spesifikasi
+- Harga dibagi 1000 agar sesuai skala uang game. Bahan mentah langsung menjadi stok lauk, tanpa masak atau basi.
+- Bumbu, teh, jeruk, gula masuk "gudang bahan" dan belum dipakai.
+- Jarak tombol kurir 6 stud (spesifikasi 2,5). Terima Barang tanpa dialog konfirmasi, satu paket per tekan.
+- Sebab review "harga tidak sesuai bon" tidak ada (sumber data satu). Selera rasa dan "pelanggan langganan" tidak dibuat.
+- Perkiraan stok habis dari laju jual tidak dibuat; pengingat hanya saat sisa ≤5.
+- UI toko lama masih ada di kode tetapi tersembunyi.
+
+### Belum diverifikasi
+- Review dari salah ambil, item kurang, stok habis, dan kasir lambat (hanya tes luring).
+- Efek rating pada jumlah pelanggan dan tip saat bermain.
+- Pesanan darurat (hutang) di Studio, pengiriman gagal dan refund.
+- Di jendela tes yang kecil, panel menutupi sebagian tombol Keluar saat melayani (Q tetap jalan) dan teksnya kecil. Layar ponsel dan ukuran lain belum dicoba.
+- Performa dan server terbit dengan banyak pemain.
