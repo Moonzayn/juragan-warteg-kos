@@ -117,33 +117,78 @@ modeLabel.TextSize = 13
 
 local moneyFrame = Tema.Kartu(layoutRoot, "SaldoMelayani", UDim2.fromOffset(145, 40), UDim2.new(), false)
 local moneyLabel = Tema.Label(moneyFrame, "Saldo", "Rp0", UDim2.fromScale(1, 1), UDim2.new(), 20, true)
-local shopFrame = Tema.Kartu(layoutRoot, "PanelStok", UDim2.fromOffset(350, 320), UDim2.new(), true)
-shopFrame.AnchorPoint = Vector2.new(0, .5)
+local shopShade = Instance.new("Frame")
+shopShade.Name = "TiraiStok"
+shopShade.Size = UDim2.fromScale(1,1)
+shopShade.BackgroundColor3 = C.Bayang
+shopShade.BackgroundTransparency = .45
+shopShade.BorderSizePixel = 0
+shopShade.Visible = false
+shopShade.Active = true
+shopShade.ZIndex = Tema.Lapisan.Tirai - 1
+shopShade.Parent = layoutRoot
+local shopFrame = Tema.Kartu(layoutRoot, "PanelStok", UDim2.fromOffset(760,560), UDim2.fromScale(.5,.5), true)
+shopFrame.AnchorPoint = Vector2.new(.5,.5)
 shopFrame.Visible = false
 shopFrame.ZIndex = Tema.Lapisan.Tirai
-local stockTitle = Tema.Label(shopFrame, "Judul", "Belanja stok", UDim2.new(1, -70, 0, 54), UDim2.fromOffset(16, 0), 22, true)
+local shopScale = Instance.new("UIScale")
+shopScale.Parent = shopFrame
+local stockHeader = Instance.new("Frame")
+stockHeader.Name = "KepalaStok"
+stockHeader.Size = UDim2.new(1,0,0,74)
+stockHeader.BackgroundColor3 = C.DaunGelap
+stockHeader.BorderSizePixel = 0
+stockHeader.ZIndex = Tema.Lapisan.Tirai + 1
+stockHeader.Parent = shopFrame
+Tema.Sudut(stockHeader, Tema.Radius.Panel)
+local stockTitle = Tema.Label(stockHeader, "Judul", "Belanja stok", UDim2.new(1,-65,0,30), UDim2.fromOffset(16,8), 22, true)
 stockTitle.TextXAlignment = Enum.TextXAlignment.Left
-stockTitle.ZIndex = Tema.Lapisan.Tirai + 1
-local closeShop = button(shopFrame, "TutupStok", "×", "Hantu")
-closeShop.Size = UDim2.fromOffset(48, 48)
-closeShop.Position = UDim2.new(1, -54, 0, 6)
-closeShop.ZIndex = Tema.Lapisan.Tirai + 1
+stockTitle.TextColor3, stockTitle.ZIndex = C.Kertas, Tema.Lapisan.Tirai+2
+local stockBalance = Tema.Label(stockHeader, "Saldo", "", UDim2.new(1,-72,0,25), UDim2.fromOffset(16,38), 14, true)
+stockBalance.TextXAlignment = Enum.TextXAlignment.Left
+stockBalance.TextColor3, stockBalance.ZIndex = C.Kertas, Tema.Lapisan.Tirai+2
+local closeShop = button(stockHeader, "TutupStok", "×", "Hantu")
+closeShop.Size = UDim2.fromOffset(48,48)
+closeShop.Position = UDim2.new(1,-60,0,12)
+closeShop.ZIndex = Tema.Lapisan.Tirai + 2
+
+local stockTabs = Instance.new("Frame")
+stockTabs.Name = "FilterStok"
+stockTabs.Size = UDim2.new(1,-24,0,48)
+stockTabs.Position = UDim2.fromOffset(12,84)
+stockTabs.BackgroundTransparency = 1
+stockTabs.ZIndex = Tema.Lapisan.Tirai + 1
+stockTabs.Parent = shopFrame
+local filterNames = {"Semua","Menipis","Terkunci"}
+local filterButtons = {}
+local stockFilter = "Semua"
+for i, name in filterNames do
+	local tab = button(stockTabs, name, name, i==1 and "Sekunder" or "Hantu")
+	tab.Size = UDim2.new(1/3,-6,1,0)
+	tab.Position = UDim2.new((i-1)/3,3,0,0)
+	tab.ZIndex = Tema.Lapisan.Tirai+2
+	filterButtons[name] = tab
+end
 local scroll = Instance.new("ScrollingFrame")
 scroll.Name = "DaftarStok"
-scroll.Size = UDim2.new(1, -20, 1, -65)
-scroll.Position = UDim2.fromOffset(10, 60)
+scroll.Size = UDim2.new(1,-24,1,-157)
+scroll.Position = UDim2.fromOffset(12,144)
 scroll.BackgroundTransparency = 1
 scroll.BorderSizePixel = 0
 scroll.ScrollBarThickness = 5
 scroll.ScrollBarImageColor3 = C.Daun
 scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 scroll.CanvasSize = UDim2.new()
-scroll.ZIndex = Tema.Lapisan.Tirai + 1
+scroll.ZIndex = Tema.Lapisan.Tirai+1
 scroll.Parent = shopFrame
-local listLayout = Instance.new("UIListLayout")
-listLayout.Padding = UDim.new(0, 8)
-listLayout.SortOrder = Enum.SortOrder.LayoutOrder
-listLayout.Parent = scroll
+local grid = Instance.new("UIGridLayout")
+grid.Name = "GridStok"
+grid.CellPadding = UDim2.fromOffset(10,10)
+grid.SortOrder = Enum.SortOrder.LayoutOrder
+grid.Parent = scroll
+local emptyStock = Tema.Label(shopFrame,"TidakAdaStok","Tidak ada stok menipis.",UDim2.new(1,-24,0,48),UDim2.fromOffset(12,152),16,true)
+emptyStock.Visible = false
+emptyStock.ZIndex = Tema.Lapisan.Tirai+2
 
 local orderFrame = Tema.Kartu(layoutRoot, "BonPesanan", UDim2.fromOffset(240, 160), UDim2.new(), true)
 orderFrame.AnchorPoint = Vector2.new(1, 0)
@@ -221,8 +266,12 @@ local function updateLayout()
 	shopToggle.Position = UDim2.new(1,-edge-serveWidth-layout.Jarak,1,-edge)
 	startButton.Size = UDim2.fromOffset(190,48)
 	startButton.Position = UDim2.new(.5,0,1,-edge)
-	shopFrame.Position = UDim2.new(0,edge,.5,0)
-	shopFrame.Size = UDim2.fromOffset(math.min(350,size.X-2*edge),math.min(450,size.Y-2*edge))
+	local shopWidth = math.min(760, math.floor(size.X*(layout.Kompak and .94 or 1))-2*edge)
+	local shopHeight = math.min(560, math.floor(size.Y*(layout.Kompak and .94 or 1))-2*edge)
+	shopFrame.Size = UDim2.fromOffset(math.max(0,shopWidth),math.max(0,shopHeight))
+	local columns = size.X < 360 and 1 or (size.X >= 900 and size.X > size.Y and 3 or 2)
+	grid.FillDirectionMaxCells = columns
+	grid.CellSize = UDim2.fromOffset(math.max(75,math.floor((shopWidth-32-(columns-1)*10)/columns)),140)
 end
 layoutRoot:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateLayout)
 task.defer(updateLayout)
@@ -258,18 +307,27 @@ end)
 
 for order, name in ipairs(sortedNames) do
 	local info = menu[name]
-	local row = Tema.Kartu(scroll, name, UDim2.new(1,-8,0,66), UDim2.new(), false)
-	row.LayoutOrder, row.ZIndex = order, Tema.Lapisan.Tirai + 1
-	local text = Tema.Label(row, "Info", "", UDim2.new(1,-116,1,0), UDim2.fromOffset(10,0), 14, true)
-	text.TextXAlignment = Enum.TextXAlignment.Left
-	text.TextWrapped = true
-	text.ZIndex = Tema.Lapisan.Tirai + 2
-	local buy = button(row, "Beli", "Beli", "Sekunder")
-	buy.Size = UDim2.fromOffset(92,48)
-	buy.Position = UDim2.new(1,-102,.5,-24)
-	buy.ZIndex = Tema.Lapisan.Tirai + 2
-	stockRows[name] = {Text=text, Buy=buy, Info=info}
-	buy.Activated:Connect(function() BuyStock:FireServer(name) end)
+	local row = Tema.Kartu(scroll, name, UDim2.new(), UDim2.new(), false)
+	row.LayoutOrder, row.ZIndex = order, Tema.Lapisan.Tirai+1
+	local icon = Tema.Label(row,"Ikon",info.Ikon,UDim2.fromOffset(36,30),UDim2.fromOffset(5,7),15,true)
+	icon.ZIndex = Tema.Lapisan.Tirai+2
+	local nameLabel = Tema.Label(row,"Nama",name,UDim2.new(1,-45,0,26),UDim2.fromOffset(40,9),16,true)
+	nameLabel.TextXAlignment = Enum.TextXAlignment.Left
+	nameLabel.ZIndex = Tema.Lapisan.Tirai+2
+	local count = Tema.Label(row,"Jumlah","",UDim2.new(1,-18,0,20),UDim2.fromOffset(9,40),14,true)
+	count.TextXAlignment = Enum.TextXAlignment.Left
+	count.ZIndex = Tema.Lapisan.Tirai+2
+	local price = Tema.Label(row,"Harga","",UDim2.new(1,-18,0,20),UDim2.fromOffset(9,61),13)
+	price.TextXAlignment = Enum.TextXAlignment.Left
+	price.ZIndex = Tema.Lapisan.Tirai+2
+	local buy = button(row,"Beli","Beli","Sekunder")
+	buy.Size = UDim2.new(1,-18,0,48)
+	buy.Position = UDim2.new(0,9,1,-55)
+	buy.ZIndex = Tema.Lapisan.Tirai+2
+	stockRows[name] = {Frame=row, Count=count, Price=price, Buy=buy, Info=info}
+	buy.Activated:Connect(function()
+		if buy.Active then BuyStock:FireServer(name) end
+	end)
 end
 
 local function getLevel()
@@ -280,14 +338,37 @@ end
 
 local function refreshShop()
 	local level = getLevel()
+	local shown = 0
 	for name, row in pairs(stockRows) do
 		local unlocked = level >= row.Info.Level
-		row.Text.Text = string.format("%s %s\nStok: %d  •  +%d / Rp%d", row.Info.Ikon, name, stocks[name] or 0, restockAmount, row.Info.HargaBeliStok)
-		row.Text.TextColor3 = unlocked and C.Tinta or C.Sekunder
-		row.Buy.Text = unlocked and "BELI" or ("LEVEL " .. row.Info.Level)
+		local amount = stocks[name] or 0
+		local visible = stockFilter == "Semua"
+			or (stockFilter == "Menipis" and unlocked and amount <= 5)
+			or (stockFilter == "Terkunci" and not unlocked)
+		row.Frame.Visible = visible
+		if visible then shown += 1 end
+		row.Frame.BackgroundColor3 = unlocked and C.Kertas or C.KertasLembut
+		row.Count.Text = unlocked and ("Stok "..amount) or ("Terkunci • Lv "..row.Info.Level)
+		row.Count.TextColor3 = amount <= 5 and unlocked and C.Sambal or C.Tinta
+		row.Price.Text = Tema.Rupiah(row.Info.HargaBeliStok).." / +"..restockAmount
+		row.Price.TextColor3 = C.Sekunder
+		row.Buy.Text = unlocked and "Beli" or "🔒  Level "..row.Info.Level
 		row.Buy.Active = unlocked
+		row.Buy.Interactable = unlocked
 		Tema.GayaTombol(row.Buy, unlocked and "Sekunder" or "Mati")
 	end
+	emptyStock.Visible = shown == 0
+	emptyStock.Text = stockFilter == "Menipis" and "Tidak ada stok menipis." or "Tidak ada lauk terkunci."
+	for name, tab in pairs(filterButtons) do
+		Tema.GayaTombol(tab, name == stockFilter and "Sekunder" or "Hantu")
+	end
+end
+for name, tab in pairs(filterButtons) do
+	tab.Activated:Connect(function()
+		stockFilter = name
+		scroll.CanvasPosition = Vector2.zero
+		refreshShop()
+	end)
 end
 refreshShop()
 
@@ -298,6 +379,7 @@ if levelValue then levelValue.Changed:Connect(refreshShop) end
 local moneyValue = leaderstats and leaderstats:WaitForChild("Uang", 10)
 local function refreshBalance()
 	moneyLabel.Text = Tema.Rupiah(moneyValue and moneyValue.Value or 0)
+	stockBalance.Text = moneyLabel.Text.."  ·  KURSOR  ·  B / Esc tutup"
 end
 if moneyValue then moneyValue.Changed:Connect(refreshBalance) end
 refreshBalance()
@@ -331,7 +413,7 @@ local function updateServingCursor()
 	local show = active and not shopOpen
 	crosshair.Visible = locked
 	moneyFrame.Visible = show
-	modeLabel.Visible = active
+	modeLabel.Visible = show
 	modeLabel.Text = (locked and "LOCK" or "KURSOR") .. "  ·  Tab"
 	targetName.Visible = false
 	exitButton.Visible, shopToggle.Visible, serveButton.Visible = show, show, show
@@ -369,6 +451,11 @@ end
 local function setShopOpen(open)
 	shopOpen = open and active
 	shopFrame.Visible = shopOpen
+	shopShade.Visible = shopOpen
+	if shopOpen then
+		shopScale.Scale = .96
+		Tema.Animasikan(shopScale, Tema.Durasi.Panel, {Scale=1})
+	end
 	updateServingCursor()
 end
 
@@ -532,11 +619,15 @@ ContextActionService:BindAction("SajikanPesanan", function(_, state)
 	return Enum.ContextActionResult.Sink
 end, false, Tema.Pintasan.Sajikan)
 
-ContextActionService:BindAction("KeluarMelayani", function(_, state)
+ContextActionService:BindAction("KeluarMelayani", function(_, state, input)
 	if not active then return Enum.ContextActionResult.Pass end
 	if state == Enum.UserInputState.Begin then
-		suppressAutoStart = true
-		RequestExit:FireServer()
+		if shopOpen and input.KeyCode == Enum.KeyCode.Escape then
+			setShopOpen(false)
+		else
+			suppressAutoStart = true
+			RequestExit:FireServer()
+		end
 	end
 	return Enum.ContextActionResult.Sink
 end, false, Enum.KeyCode.Q, Enum.KeyCode.Escape)
