@@ -536,7 +536,6 @@ local function beginService(player)
 	player:SetAttribute("SedangMelayani", true)
 	Event:FireClient(player, "Service", {Active = true, Camera = cameraPoint.CFrame})
 	Event:FireClient(player, "FullStock", publicStock())
-	notify(player, "Mode melayani dimulai!", "Success")
 	if #queue == 0 then task.delay(1, spawnCustomer) else sendFrontState() end
 end
 

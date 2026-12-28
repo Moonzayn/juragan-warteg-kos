@@ -102,6 +102,7 @@ end
 
 local startButton = button(layoutRoot, "Mulai", "Mulai melayani", "Utama")
 startButton.AnchorPoint = Vector2.new(.5, 1)
+startButton.Visible = false
 local exitButton = button(layoutRoot, "Keluar", "Keluar (Q)", "Hantu")
 exitButton.AnchorPoint = Vector2.new(0, 1)
 local serveButton = button(layoutRoot, "Sajikan", "Sajikan", "Utama")
@@ -251,18 +252,19 @@ local function updateLayout()
 	local size = layoutRoot.AbsoluteSize
 	local layout = Tema.Ukuran(size)
 	local edge = layout.Tepi
+	local narrow = size.X < 380
 	orderFrame.Position = UDim2.new(1,-edge,0,edge)
 	orderFrame.Size = UDim2.fromOffset(math.min(layout.LebarBon, size.X*.44), orderFrame.Size.Y.Offset)
 	moneyFrame.Position = UDim2.fromOffset(edge,edge)
 	modeLabel.Position = UDim2.fromOffset(edge,edge+48)
 	modeLabel.Size = UDim2.fromOffset(164,48)
-	exitButton.Size = UDim2.fromOffset(layout.Kompak and 82 or 112,48)
+	exitButton.Size = UDim2.fromOffset(narrow and 68 or (layout.Kompak and 82 or 112),48)
 	exitButton.Position = UDim2.new(0,edge,1,-edge)
-	local serveWidth = layout.Kompak and 132 or 192
+	local serveWidth = narrow and 116 or (layout.Kompak and 132 or 192)
 	serveButton.Size = UDim2.fromOffset(serveWidth,layout.TinggiAksi)
 	serveButton.Position = UDim2.new(1,-edge,1,-edge)
 	serveReason.Position = UDim2.new(1,-edge,1,-edge-layout.TinggiAksi-4)
-	shopToggle.Size = UDim2.fromOffset(layout.Kompak and 94 or 132,48)
+	shopToggle.Size = UDim2.fromOffset(narrow and 86 or (layout.Kompak and 94 or 132),48)
 	shopToggle.Position = UDim2.new(1,-edge-serveWidth-layout.Jarak,1,-edge)
 	startButton.Size = UDim2.fromOffset(190,48)
 	startButton.Position = UDim2.new(.5,0,1,-edge)
@@ -309,7 +311,9 @@ for order, name in ipairs(sortedNames) do
 	local info = menu[name]
 	local row = Tema.Kartu(scroll, name, UDim2.new(), UDim2.new(), false)
 	row.LayoutOrder, row.ZIndex = order, Tema.Lapisan.Tirai+1
-	local icon = Tema.Label(row,"Ikon",info.Ikon,UDim2.fromOffset(36,30),UDim2.fromOffset(5,7),15,true)
+	-- TODO: ganti monogram dan emoji sementara dengan ikon lauk custom.
+	local glyph = info.Ikon:match("^%a+$") and info.Ikon:sub(1,2) or info.Ikon
+	local icon = Tema.Label(row,"Ikon",glyph,UDim2.fromOffset(36,30),UDim2.fromOffset(5,7),15,true)
 	icon.ZIndex = Tema.Lapisan.Tirai+2
 	local nameLabel = Tema.Label(row,"Nama",name,UDim2.new(1,-45,0,26),UDim2.fromOffset(40,9),16,true)
 	nameLabel.TextXAlignment = Enum.TextXAlignment.Left
@@ -394,6 +398,8 @@ local function paintCrosshair(color, scale)
 		if part.BackgroundColor3 ~= color then part.BackgroundColor3 = color end
 	end
 	if crossScale.Scale ~= scale then crossScale.Scale = scale end
+	local rotation = color == C.Sambal and 45 or 0
+	if crosshair.Rotation ~= rotation then crosshair.Rotation = rotation end
 end
 
 local function applyCursorMode()
@@ -482,6 +488,18 @@ local function showLocalAvatar()
 	table.clear(avatarTransparency)
 end
 
+local function fitServingFov()
+	if not active then return end
+	local viewport = camera.ViewportSize
+	local base = initial.CameraFov or 66
+	if viewport.X <= 0 or viewport.Y <= 0 then return end
+	local aspect = viewport.X / viewport.Y
+	-- A portrait viewport needs a wider vertical angle to retain the same tray width.
+	local tangent = math.tan(math.rad(base * .5)) * math.max(1, 1.24 / aspect)
+	camera.FieldOfView = math.min(120, math.deg(2 * math.atan(tangent)))
+end
+camera:GetPropertyChangedSignal("ViewportSize"):Connect(fitServingFov)
+
 local function setActive(value, suppliedCamera)
 	if active == value then
 		if suppliedCamera and suppliedCamera ~= cameraOrigin then
@@ -492,7 +510,7 @@ local function setActive(value, suppliedCamera)
 	end
 	active = value
 	if suppliedCamera then cameraOrigin = suppliedCamera end
-	startButton.Visible = not value
+	startButton.Visible = false
 	if value then
 		savedCameraType = camera.CameraType
 		savedCameraSubject = camera.CameraSubject
@@ -500,7 +518,7 @@ local function setActive(value, suppliedCamera)
 		savedPlayerList = StarterGui:GetCoreGuiEnabled(Enum.CoreGuiType.PlayerList)
 		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
 		camera.CameraType = Enum.CameraType.Scriptable
-		camera.FieldOfView = initial.CameraFov
+		fitServingFov()
 		hideLocalAvatar(player.Character)
 		yaw, pitch = 0, 0
 		cursorView = cameraOrigin
@@ -782,6 +800,7 @@ RunService:BindToRenderStep("MelayaniCamera", Enum.RenderPriority.Camera.Value +
 			local localPosition = initial.ZoneFrame:PointToObjectSpace(root.Position)
 			local half = initial.ZoneSize * 0.5
 			local inside = math.abs(localPosition.X) <= half.X and math.abs(localPosition.Y) <= half.Y and math.abs(localPosition.Z) <= half.Z
+			startButton.Visible = inside and not playerGui:GetAttribute("PanelJuraganTerbuka")
 			if inside then
 				outsideZoneSince = nil
 			else

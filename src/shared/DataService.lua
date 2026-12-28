@@ -10,6 +10,7 @@ local DataStoreService = game:GetService("DataStoreService")
 local MarketplaceService = game:GetService("MarketplaceService")
 
 local DataService = {}
+local REBIRTH_BONUS = 0.25
 
 DataService.CONFIG = {
 	DATASTORE_NAME = "JuraganWartegV2",
@@ -191,7 +192,7 @@ end
 function DataService.MoneyMultiplier(player)
 	local d = DataService.Get(player)
 	if not d then return 1 end
-	local multiplier = 1 + d.Rebirth * 0.25
+	local multiplier = 1 + d.Rebirth * REBIRTH_BONUS
 	multiplier *= 1 + (d.Upgrades.Dekorasi or 0) * 0.10
 	multiplier *= 1 + (d.Upgrades.Cabang or 0) * 0.35
 	if DataService.OwnsPass(player, "DoubleMoney") then multiplier *= 2 end
@@ -310,6 +311,10 @@ function DataService.Rebirth(player)
 	return true, "Rebirth berhasil! Penghasilan permanen +25%."
 end
 
+local function dailyReward(player, data)
+	return roundMoney((500 + data.Level * 150) * DataService.MoneyMultiplier(player))
+end
+
 function DataService.ClaimDaily(player)
 	local d = DataService.Get(player)
 	if not d then return false, "Data belum siap." end
@@ -321,7 +326,7 @@ function DataService.ClaimDaily(player)
 			math.floor(remaining / 3600), math.ceil((remaining % 3600) / 60))
 	end
 	d.LastDaily = now
-	local reward = roundMoney((500 + d.Level * 150) * DataService.MoneyMultiplier(player))
+	local reward = dailyReward(player, d)
 	DataService.AddMoney(player, reward)
 	return true, "Bonus harian diklaim: Rp" .. reward .. "!"
 end
@@ -349,7 +354,11 @@ function DataService.BuildState(player)
 		HutangStok = d.HutangStok, TotalEarned = d.TotalEarned,
 		Upgrades = table.clone(d.Upgrades), UpgradeCatalog = catalog, Gamepasses = passes,
 		DailyRemaining = math.max(0, DataService.CONFIG.DAILY_COOLDOWN - (os.time() - d.LastDaily)),
+		DailyReward = dailyReward(player, d),
+		LastDailyAt = d.LastDaily,
 		RebirthRequirement = DataService.CONFIG.REBIRTH_LEVEL,
+		RebirthBonus = d.Rebirth * REBIRTH_BONUS,
+		NextRebirthBonus = (d.Rebirth + 1) * REBIRTH_BONUS,
 		PassivePerSecond = DataService.PassivePerSecond(player),
 		CurrentMenu = "Melayani FPS di etalase",
 	}
