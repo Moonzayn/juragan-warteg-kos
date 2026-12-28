@@ -15,7 +15,8 @@ PENEMPATAN v2:
 
 local CONFIG = {
 	MAX_QUEUE = 5,
-	PATIENCE_SECONDS = 85,
+	PATIENCE_SECONDS = 26, -- dasar; dikali sifat tipe dan hujan
+	PATIENCE_MAX = 30, -- permintaan pemilik: pelanggan tidak menunggu lebih lama dari ini
 	SPAWN_INTERVAL_NORMAL = {8, 13},
 	SPAWN_INTERVAL_BUSY = {4, 7},
 	SPAWN_INTERVAL_SEPI = {14, 22},
@@ -457,7 +458,7 @@ local function mulaiDilayani(customer)
 	-- Kesabaran & tip dihitung sejak pelanggan sampai di depan etalase.
 	-- Hujan: pelanggan lebih sabar (+30%).
 	local sabar = CONFIG.PATIENCE_SECONDS * Tipe.DAFTAR[customer.Tipe].Sabar
-	customer.Patience = math.floor(cuacaSaatIni() == "Hujan" and sabar * 1.3 or sabar)
+	customer.Patience = math.min(CONFIG.PATIENCE_MAX, math.floor(cuacaSaatIni() == "Hujan" and sabar * 1.3 or sabar))
 	customer.FrontSince = os.clock()
 	customer.FrontSinceServerTime = workspace:GetServerTimeNow()
 	sendFrontState()
@@ -875,7 +876,7 @@ ServeOrder.OnServerEvent:Connect(function(player, customerId)
 		potongan += CONFIG.MENU[itemName].Harga + CONFIG.DENDA_ITEM_SALAH
 	end
 	local sempurna = jumlahKurang == 0 and customer.Wrong == 0
-	local speedRatio = math.clamp(1 - elapsed / CONFIG.PATIENCE_SECONDS, 0, 1)
+	local speedRatio = math.clamp(1 - elapsed / (customer.Patience or CONFIG.PATIENCE_SECONDS), 0, 1)
 	local tip = 0
 	if sempurna then
 		local tipBonus = 1 + (data.Upgrades.Parkiran or 0) * 0.10 + (data.Upgrades.DapurCepat or 0) * 0.05
