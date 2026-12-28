@@ -1,0 +1,13 @@
+{
+  "name": "JuraganWartegKos",
+  "tree": {
+    "$className": "DataModel",
+    "ServerScriptService": {
+      "$path": "src/server",
+      "DataService": { "$path": "src/shared/DataService.lua" }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": { "$path": "src/client" }
+    }
+  }
+}

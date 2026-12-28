@@ -1,0 +1,450 @@
+--[[
+PENEMPATAN: ServerScriptService/DataService (ModuleScript)
+SATU sumber kebenaran ekonomi Juragan Warteg & Kos v2.
+Semua uang/XP/Level/Reputasi/Rebirth/upgrade/gamepass lewat modul ini.
+Jangan buat leaderstats atau DataStore pemain di script lain.
+]]
+
+local Players = game:GetService("Players")
+local DataStoreService = game:GetService("DataStoreService")
+local MarketplaceService = game:GetService("MarketplaceService")
+
+local DataService = {}
+
+DataService.CONFIG = {
+	DATASTORE_NAME = "JuraganWartegV2",
+	STARTING_MONEY = 500,
+	BASE_REPUTATION = 100,
+	REBIRTH_LEVEL = 10,
+	DAILY_COOLDOWN = 20 * 60 * 60,
+	AUTOSAVE_INTERVAL = 60,
+	LOAD_RETRIES = 3,
+}
+
+-- Isi ID gamepass setelah dibuat di Creator Dashboard. 0 = belum aktif.
+DataService.GAMEPASS_IDS = {
+	DoubleMoney = 0,
+	DoubleXP = 0,
+	VIP = 0,
+}
+DataService.GAMEPASS_NAMES = {
+	DoubleMoney = "Uang 2x",
+	DoubleXP = "XP 2x",
+	VIP = "VIP Juragan",
+}
+
+DataService.UPGRADE_ORDER = {
+	"MenuEnak", "DapurCepat", "Karyawan", "KamarKos", "Parkiran", "Dekorasi", "Cabang",
+}
+DataService.UPGRADES = {
+	MenuEnak = {Display = "Menu Enak", BasePrice = 250, MaxLevel = 20, Effect = "+15% harga jual per level"},
+	DapurCepat = {Display = "Dapur Cepat", BasePrice = 400, MaxLevel = 15, Effect = "Tip kesabaran +5% per level"},
+	Karyawan = {Display = "Karyawan", BasePrice = 700, MaxLevel = 20, Effect = "+Rp25 uang pasif/detik per level"},
+	KamarKos = {Display = "Kamar Kos", BasePrice = 1800, MaxLevel = 20, Effect = "+Rp90 sewa pasif/detik per level"},
+	Parkiran = {Display = "Parkiran", BasePrice = 1200, MaxLevel = 15, Effect = "+10% tip pelanggan per level"},
+	Dekorasi = {Display = "Dekorasi", BasePrice = 3000, MaxLevel = 15, Effect = "+10% semua uang per level"},
+	Cabang = {Display = "Cabang", BasePrice = 12000, MaxLevel = 10, Effect = "+35% semua uang per level"},
+}
+
+local dataStore = DataStoreService:GetDataStore(DataService.CONFIG.DATASTORE_NAME)
+local sessions = {} -- [player] = {Data=..., Loaded=bool, SetupStarted=bool, Passes={}}
+local changedCallbacks = {}
+
+local function roundMoney(value)
+	return math.max(0, math.floor((tonumber(value) or 0) + 0.5))
+end
+
+local function defaultUpgrades()
+	local result = {}
+	for _, name in ipairs(DataService.UPGRADE_ORDER) do result[name] = 0 end
+	return result
+end
+
+local function defaultData()
+	return {
+		Uang = DataService.CONFIG.STARTING_MONEY,
+		XP = 0, -- XP progres menuju level berikutnya (bukan kumulatif)
+		Level = 1,
+		Rebirth = 0,
+		Reputasi = DataService.CONFIG.BASE_REPUTATION,
+		Upgrades = defaultUpgrades(),
+		TotalEarned = 0,
+		LastDaily = 0,
+		HutangStok = 0, -- hutang stok darurat, dilunasi otomatis dari penghasilan
+	}
+end
+
+local function sanitize(raw)
+	local result = defaultData()
+	if type(raw) ~= "table" then return result end
+	result.Uang = math.min(roundMoney(raw.Uang), 2^31 - 1)
+	result.XP = math.clamp(math.floor(tonumber(raw.XP) or 0), 0, 10^7)
+	result.Level = math.clamp(math.floor(tonumber(raw.Level) or 1), 1, 500)
+	result.Rebirth = math.clamp(math.floor(tonumber(raw.Rebirth) or 0), 0, 1000)
+	result.Reputasi = math.clamp(math.floor(tonumber(raw.Reputasi) or result.Reputasi), 0, 100000)
+	result.TotalEarned = roundMoney(raw.TotalEarned)
+	result.LastDaily = math.clamp(math.floor(tonumber(raw.LastDaily) or 0), 0, os.time())
+	result.HutangStok = roundMoney(raw.HutangStok)
+	if type(raw.Upgrades) == "table" then
+		for name, def in pairs(DataService.UPGRADES) do
+			result.Upgrades[name] = math.clamp(math.floor(tonumber(raw.Upgrades[name]) or 0), 0, def.MaxLevel)
+		end
+	end
+	return result
+end
+
+function DataService.XPNeeded(level)
+	return math.floor(100 * (math.max(1, level) ^ 1.5))
+end
+
+function DataService.UpgradePrice(name, level)
+	local def = DataService.UPGRADES[name]
+	if not def then return nil end
+	return math.floor(def.BasePrice * (1.6 ^ level) + 0.5)
+end
+
+local function session(player)
+	return sessions[player]
+end
+
+function DataService.IsLoaded(player)
+	local s = session(player)
+	return s ~= nil and s.Loaded == true
+end
+
+-- Mengembalikan tabel data hanya bila sudah termuat. Aksi ekonomi WAJIB cek ini.
+function DataService.Get(player)
+	local s = session(player)
+	if not s or not s.Loaded then return nil end
+	return s.Data
+end
+
+function DataService.OnChanged(callback)
+	table.insert(changedCallbacks, callback)
+end
+
+local function fireChanged(player)
+	for _, callback in ipairs(changedCallbacks) do
+		task.spawn(callback, player)
+	end
+end
+
+local function syncLeaderstats(player)
+	local s = session(player)
+	if not s or not s.Loaded then return end
+	local leaderstats = player:FindFirstChild("leaderstats")
+	if not leaderstats then return end
+	local d = s.Data
+	local values = {Uang = d.Uang, XP = d.XP, Level = d.Level, Reputasi = d.Reputasi, Rebirth = d.Rebirth}
+	for name, value in pairs(values) do
+		local object = leaderstats:FindFirstChild(name)
+		if object then object.Value = value end
+	end
+end
+
+local function createLeaderstats(player)
+	if player:FindFirstChild("leaderstats") then return end
+	local leaderstats = Instance.new("Folder")
+	leaderstats.Name = "leaderstats"
+	for _, name in ipairs({"Uang", "XP", "Level", "Reputasi", "Rebirth"}) do
+		local value = Instance.new("IntValue")
+		value.Name = name
+		value.Value = name == "Level" and 1 or (name == "Reputasi" and DataService.CONFIG.BASE_REPUTATION or 0)
+		value.Parent = leaderstats
+	end
+	leaderstats.Parent = player
+end
+
+function DataService.OwnsPass(player, passName)
+	local s = session(player)
+	return s ~= nil and s.Passes[passName] == true
+end
+
+local function loadPasses(player)
+	local s = session(player)
+	if not s then return end
+	for passName, passId in pairs(DataService.GAMEPASS_IDS) do
+		if passId > 0 and s.Passes[passName] ~= true then
+			local ok, owned = pcall(function()
+				return MarketplaceService:UserOwnsGamePassAsync(player.UserId, passId)
+			end)
+			-- Jangan timpa true dari pembelian yang terjadi selama yield.
+			if player.Parent == Players and sessions[player] == s and s.Passes[passName] ~= true then
+				s.Passes[passName] = ok and owned == true
+			end
+		end
+	end
+	if player.Parent == Players then fireChanged(player) end
+end
+
+function DataService.MarkPassOwned(player, passName)
+	local s = session(player)
+	if s then
+		s.Passes[passName] = true
+		fireChanged(player)
+	end
+end
+
+-- Multiplier uang dari rebirth/upgrade/gamepass. Dipakai reward melayani,
+-- passive income, daily, dan bonus level. Harga beli stok TIDAK dikali ini.
+function DataService.MoneyMultiplier(player)
+	local d = DataService.Get(player)
+	if not d then return 1 end
+	local multiplier = 1 + d.Rebirth * 0.25
+	multiplier *= 1 + (d.Upgrades.Dekorasi or 0) * 0.10
+	multiplier *= 1 + (d.Upgrades.Cabang or 0) * 0.35
+	if DataService.OwnsPass(player, "DoubleMoney") then multiplier *= 2 end
+	if DataService.OwnsPass(player, "VIP") then multiplier *= 1.25 end
+	return multiplier
+end
+
+function DataService.PassivePerSecond(player)
+	local d = DataService.Get(player)
+	if not d then return 0 end
+	local base = (d.Upgrades.Karyawan or 0) * 25 + (d.Upgrades.KamarKos or 0) * 90
+	return roundMoney(base * DataService.MoneyMultiplier(player))
+end
+
+-- Tambah uang (sudah termasuk multiplier bila pemanggil menghitungnya).
+-- Hutang stok darurat dilunasi lebih dulu. Mengembalikan jumlah bersih masuk.
+function DataService.AddMoney(player, amount)
+	local d = DataService.Get(player)
+	if not d then return 0 end
+	amount = roundMoney(amount)
+	if amount <= 0 then return 0 end
+	d.TotalEarned = roundMoney(d.TotalEarned + amount)
+	if d.HutangStok > 0 then
+		local bayar = math.min(d.HutangStok, amount)
+		d.HutangStok -= bayar
+		amount -= bayar
+	end
+	d.Uang = math.min(roundMoney(d.Uang + amount), 2^31 - 1)
+	syncLeaderstats(player)
+	fireChanged(player)
+	return amount
+end
+
+-- Kurangi uang. false bila data belum termuat atau uang kurang. Atomik di server.
+function DataService.SpendMoney(player, amount)
+	local d = DataService.Get(player)
+	if not d then return false end
+	amount = roundMoney(amount)
+	if amount <= 0 then return true end
+	if d.Uang < amount then return false end
+	d.Uang -= amount
+	syncLeaderstats(player)
+	fireChanged(player)
+	return true
+end
+
+-- Stok darurat: catat hutang, dilunasi dari penghasilan berikutnya.
+function DataService.AddStockDebt(player, amount)
+	local d = DataService.Get(player)
+	if not d then return false end
+	d.HutangStok = roundMoney(d.HutangStok + roundMoney(amount))
+	fireChanged(player)
+	return true
+end
+
+-- Tambah XP progres; naik level berulang dengan batas aman.
+-- Mengembalikan jumlah level yang naik.
+function DataService.AddXP(player, amount)
+	local d = DataService.Get(player)
+	if not d then return 0 end
+	amount = math.clamp(math.floor(tonumber(amount) or 0), 0, 10^6)
+	if DataService.OwnsPass(player, "DoubleXP") then amount *= 2 end
+	d.XP += amount
+	local gained = 0
+	while d.XP >= DataService.XPNeeded(d.Level) and gained < 100 do
+		d.XP -= DataService.XPNeeded(d.Level)
+		d.Level += 1
+		gained += 1
+	end
+	syncLeaderstats(player)
+	fireChanged(player)
+	if gained > 0 then
+		DataService.AddMoney(player, roundMoney(250 * d.Level * DataService.MoneyMultiplier(player)))
+	end
+	return gained
+end
+
+function DataService.AddReputation(player, delta)
+	local d = DataService.Get(player)
+	if not d then return end
+	d.Reputasi = math.clamp(d.Reputasi + math.floor(delta or 0), 0, 100000)
+	syncLeaderstats(player)
+	fireChanged(player)
+end
+
+function DataService.BuyUpgrade(player, name)
+	local d = DataService.Get(player)
+	if not d or type(name) ~= "string" then return false, "Data belum siap." end
+	local def = DataService.UPGRADES[name]
+	if not def then return false, "Upgrade tidak valid." end
+	local level = d.Upgrades[name] or 0
+	if level >= def.MaxLevel then return false, def.Display .. " sudah level maksimum." end
+	local price = DataService.UpgradePrice(name, level)
+	if not DataService.SpendMoney(player, price) then
+		return false, "Uang belum cukup. Butuh Rp" .. price
+	end
+	d.Upgrades[name] = level + 1
+	fireChanged(player)
+	return true, def.Display .. " naik ke level " .. (level + 1) .. "!"
+end
+
+function DataService.Rebirth(player)
+	local d = DataService.Get(player)
+	if not d then return false, "Data belum siap." end
+	if d.Level < DataService.CONFIG.REBIRTH_LEVEL then
+		return false, "Rebirth membutuhkan Level " .. DataService.CONFIG.REBIRTH_LEVEL .. "."
+	end
+	d.Uang = DataService.CONFIG.STARTING_MONEY
+	d.XP = 0
+	d.Level = 1
+	d.Upgrades = defaultUpgrades()
+	d.Rebirth += 1
+	-- Reputasi dan HutangStok dipertahankan.
+	syncLeaderstats(player)
+	fireChanged(player)
+	return true, "Rebirth berhasil! Penghasilan permanen +25%."
+end
+
+function DataService.ClaimDaily(player)
+	local d = DataService.Get(player)
+	if not d then return false, "Data belum siap." end
+	local now = os.time()
+	local elapsed = now - d.LastDaily
+	if elapsed < DataService.CONFIG.DAILY_COOLDOWN then
+		local remaining = DataService.CONFIG.DAILY_COOLDOWN - elapsed
+		return false, string.format("Bonus harian tersedia dalam %dj %dm.",
+			math.floor(remaining / 3600), math.ceil((remaining % 3600) / 60))
+	end
+	d.LastDaily = now
+	local reward = roundMoney((500 + d.Level * 150) * DataService.MoneyMultiplier(player))
+	DataService.AddMoney(player, reward)
+	return true, "Bonus harian diklaim: Rp" .. reward .. "!"
+end
+
+function DataService.BuildState(player)
+	local d = DataService.Get(player)
+	if not d then return nil end
+	local catalog = {}
+	for _, name in ipairs(DataService.UPGRADE_ORDER) do
+		local def = DataService.UPGRADES[name]
+		local level = d.Upgrades[name] or 0
+		table.insert(catalog, {
+			Name = name, Display = def.Display, Level = level, MaxLevel = def.MaxLevel,
+			Price = level < def.MaxLevel and DataService.UpgradePrice(name, level) or 0,
+			Effect = def.Effect,
+		})
+	end
+	local passes = {}
+	for name, id in pairs(DataService.GAMEPASS_IDS) do
+		passes[name] = {Id = id, Display = DataService.GAMEPASS_NAMES[name], Owned = DataService.OwnsPass(player, name)}
+	end
+	return {
+		Uang = d.Uang, XP = d.XP, XPNeeded = DataService.XPNeeded(d.Level),
+		Level = d.Level, Rebirth = d.Rebirth, Reputasi = d.Reputasi,
+		HutangStok = d.HutangStok, TotalEarned = d.TotalEarned,
+		Upgrades = table.clone(d.Upgrades), UpgradeCatalog = catalog, Gamepasses = passes,
+		DailyRemaining = math.max(0, DataService.CONFIG.DAILY_COOLDOWN - (os.time() - d.LastDaily)),
+		RebirthRequirement = DataService.CONFIG.REBIRTH_LEVEL,
+		PassivePerSecond = DataService.PassivePerSecond(player),
+		CurrentMenu = "Melayani FPS di etalase",
+	}
+end
+
+local function snapshot(d)
+	return {
+		Uang = d.Uang, XP = d.XP, Level = d.Level, Rebirth = d.Rebirth,
+		Reputasi = d.Reputasi, Upgrades = table.clone(d.Upgrades),
+		TotalEarned = d.TotalEarned, LastDaily = d.LastDaily, HutangStok = d.HutangStok,
+	}
+end
+
+-- Save hanya untuk sesi yang load-nya sukses. Sesi gagal load tidak pernah
+-- menimpa data asli dengan nilai default.
+function DataService.Save(player)
+	local s = session(player)
+	if not s or not s.Loaded then return false end
+	local data = snapshot(s.Data)
+	local ok, err = pcall(function()
+		dataStore:UpdateAsync("Player_" .. player.UserId, function() return data end)
+	end)
+	if not ok then warn("[DataService] Gagal menyimpan " .. player.Name .. ": " .. tostring(err)) end
+	return ok
+end
+
+local function setupPlayer(player)
+	if sessions[player] and sessions[player].SetupStarted then return end
+	sessions[player] = {Data = nil, Loaded = false, SetupStarted = true, Passes = {}}
+	player:SetAttribute("DataLoaded", false)
+	createLeaderstats(player)
+
+	local loadedData = nil
+	for attempt = 1, DataService.CONFIG.LOAD_RETRIES do
+		local ok, result = pcall(function()
+			return dataStore:GetAsync("Player_" .. player.UserId)
+		end)
+		if ok then
+			loadedData = sanitize(result)
+			break
+		end
+		warn("[DataService] Load gagal (" .. attempt .. ") " .. player.Name .. ": " .. tostring(result))
+		if attempt < DataService.CONFIG.LOAD_RETRIES then task.wait(2 ^ attempt) end
+	end
+
+	if player.Parent ~= Players or not sessions[player] then
+		sessions[player] = nil
+		return
+	end
+	if not loadedData then
+		-- Tetap tidak Loaded: aksi ekonomi diblokir, save dilarang.
+		warn("[DataService] Data " .. player.Name .. " gagal dimuat; ekonomi dinonaktifkan sesi ini.")
+		return
+	end
+	sessions[player].Data = loadedData
+	sessions[player].Loaded = true
+	player:SetAttribute("DataLoaded", true)
+	syncLeaderstats(player)
+	fireChanged(player)
+	task.spawn(loadPasses, player)
+end
+
+Players.PlayerAdded:Connect(function(player)
+	task.spawn(setupPlayer, player)
+end)
+for _, player in ipairs(Players:GetPlayers()) do
+	task.spawn(setupPlayer, player)
+end
+
+Players.PlayerRemoving:Connect(function(player)
+	DataService.Save(player)
+	sessions[player] = nil
+end)
+
+task.spawn(function()
+	while true do
+		task.wait(DataService.CONFIG.AUTOSAVE_INTERVAL)
+		for player in pairs(sessions) do
+			if player.Parent == Players then task.spawn(DataService.Save, player) end
+		end
+	end
+end)
+
+game:BindToClose(function()
+	local pending = 0
+	for player, s in pairs(sessions) do
+		if s.Loaded then
+			pending += 1
+			task.spawn(function()
+				DataService.Save(player)
+				pending -= 1
+			end)
+		end
+	end
+	local deadline = os.clock() + 25
+	while pending > 0 and os.clock() < deadline do task.wait(0.1) end
+end)
+
+return DataService

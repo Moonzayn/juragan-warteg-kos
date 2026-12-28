@@ -1,0 +1,808 @@
+--[[
+PENEMPATAN v2:
+1. Simpan file ini sebagai ServerScriptService/MelayaniServer.server.lua.
+   WAJIB ada ServerScriptService/DataService (ModuleScript) dan JuraganServer.
+   Ekonomi (uang/XP/Level/Reputasi) hanya lewat DataService, bukan di sini.
+   Stok warteg GLOBAL satu warteg, tersimpan di DataStore JuraganWartegStokV2.
+2. Pindahkan NPC01 sampai NPC30 ke ServerStorage/NPCVariants.
+3. Workspace harus memiliki EtalaseWarteg, MejaKursi, Kasir, PiringSaji, dan BakiLauk.
+4. BakiLauk harus berupa Folder/Model berisi objek bernama persis seperti item pada CONFIG.MENU.
+   Setiap objek lauk minimal mempunyai satu BasePart/MeshPart yang dapat diarahkan crosshair.
+5. Opsional: buat Workspace/WartegPoints berisi BasePart bernama Camera, ZoneMelayani,
+   Spawn, Queue1..Queue5, Eat1..Eat5, dan Exit. Jika tidak ada, script membuat titik otomatis.
+6. Ganti HANYA ID animasi 0 di CONFIG.ANIMATIONS setelah animasi Roblox di-upload.
+]]
+
+local CONFIG = {
+	MAX_QUEUE = 5,
+	PATIENCE_SECONDS = 85,
+	SPAWN_INTERVAL_NORMAL = {8, 13},
+	SPAWN_INTERVAL_BUSY = {4, 7},
+	BUSY_HOURS = {{11, 14}, {17, 20}},
+	PICK_COOLDOWN = 0.22,
+	SERVE_COOLDOWN = 0.8,
+	BUY_COOLDOWN = 0.3,
+	MAX_SERVICE_DISTANCE = 18,
+	MAX_ITEM_DISTANCE = 30,
+	IDLE_TIMEOUT = 180,
+	RESTOCK_AMOUNT = 10,
+	EMERGENCY_RESTOCK = 5,
+
+	-- GANTI angka 0 dengan ID animasi milik Anda setelah upload.
+	ANIMATIONS = {
+		Jalan = 0,
+		AntreIdle = 0,
+		Makan = 0,
+	},
+
+	MENU = {
+		NasiPutih = {Harga = 6, StokAwal = 30, HargaBeliStok = 25, Level = 1, Ikon = "🍚"},
+		TelurBalado = {Harga = 9, StokAwal = 20, HargaBeliStok = 35, Level = 1, Ikon = "🥚"},
+		TempeOrek = {Harga = 7, StokAwal = 24, HargaBeliStok = 28, Level = 1, Ikon = "TEMPE"},
+		TahuGoreng = {Harga = 7, StokAwal = 24, HargaBeliStok = 28, Level = 1, Ikon = "TAHU"},
+		Kangkung = {Harga = 8, StokAwal = 20, HargaBeliStok = 32, Level = 2, Ikon = "🥬"},
+		Sambal = {Harga = 4, StokAwal = 30, HargaBeliStok = 18, Level = 2, Ikon = "🌶"},
+		Kerupuk = {Harga = 4, StokAwal = 35, HargaBeliStok = 18, Level = 2, Ikon = "KRPK"},
+		AyamGoreng = {Harga = 14, StokAwal = 18, HargaBeliStok = 48, Level = 3, Ikon = "🍗"},
+		Perkedel = {Harga = 8, StokAwal = 20, HargaBeliStok = 30, Level = 3, Ikon = "PERK"},
+		SayurLodeh = {Harga = 9, StokAwal = 18, HargaBeliStok = 36, Level = 4, Ikon = "LODEH"},
+		IkanGoreng = {Harga = 15, StokAwal = 16, HargaBeliStok = 52, Level = 5, Ikon = "🐟"},
+		Rendang = {Harga = 18, StokAwal = 14, HargaBeliStok = 60, Level = 6, Ikon = "REND"},
+		EsTeh = {Harga = 6, StokAwal = 25, HargaBeliStok = 25, Level = 2, Ikon = "🧋"},
+		Kopi = {Harga = 7, StokAwal = 20, HargaBeliStok = 30, Level = 3, Ikon = "☕"},
+		EsJeruk = {Harga = 8, StokAwal = 20, HargaBeliStok = 34, Level = 4, Ikon = "🍊"},
+	},
+}
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+local DataStoreService = game:GetService("DataStoreService")
+local Lighting = game:GetService("Lighting")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+local HttpService = game:GetService("HttpService")
+local ServerScriptService = game:GetService("ServerScriptService")
+
+local DataService = require(ServerScriptService:WaitForChild("DataService", 10))
+-- Stok global warteg (satu warteg bersama), persisten antar restart.
+local stockStore = DataStoreService:GetDataStore("JuraganWartegStokV2")
+local stockLoaded = false
+local stockSaveQueued = false
+
+local remotes = ReplicatedStorage:FindFirstChild("MelayaniRemotes") or Instance.new("Folder")
+remotes.Name = "MelayaniRemotes"
+remotes.Parent = ReplicatedStorage
+
+local function remote(name, className)
+	local object = remotes:FindFirstChild(name) or Instance.new(className)
+	object.Name = name
+	object.Parent = remotes
+	return object
+end
+
+local RequestStart = remote("RequestStart", "RemoteEvent")
+local RequestExit = remote("RequestExit", "RemoteEvent")
+local PickItem = remote("PickItem", "RemoteEvent")
+local ServeOrder = remote("ServeOrder", "RemoteEvent")
+local BuyStock = remote("BuyStock", "RemoteEvent")
+local Event = remote("Event", "RemoteEvent")
+local GetInitialState = remote("GetInitialState", "RemoteFunction")
+
+local function waitOrWarn(parent, name)
+	local object = parent:WaitForChild(name, 15)
+	if not object then warn("[MelayaniServer] Objek hilang: " .. name .. " (periksa Workspace/ServerStorage)") end
+	return object
+end
+local etalase = waitOrWarn(workspace, "EtalaseWarteg")
+local mejaKursi = waitOrWarn(workspace, "MejaKursi")
+local kasir = waitOrWarn(workspace, "Kasir")
+local piringSaji = waitOrWarn(workspace, "PiringSaji")
+local bakiFolder = waitOrWarn(workspace, "BakiLauk")
+local npcFolder = waitOrWarn(ServerStorage, "NPCVariants")
+if not (etalase and mejaKursi and kasir and piringSaji and bakiFolder and npcFolder) then
+	warn("[MelayaniServer] Setup tidak lengkap, mekanik melayani dinonaktifkan.")
+	return
+end
+
+local function getPivotPosition(object)
+	if object:IsA("Model") then
+		return object:GetPivot().Position
+	elseif object:IsA("BasePart") then
+		return object.Position
+	end
+	return Vector3.zero
+end
+
+local function getFirstPart(object)
+	if object:IsA("BasePart") then return object end
+	return object:FindFirstChildWhichIsA("BasePart", true)
+end
+
+local function createPoint(parent, name, position, lookAt)
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Size = Vector3.new(4, 1, 4)
+	part.Transparency = 1
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CFrame = CFrame.lookAt(position, lookAt)
+	part.Parent = parent
+	return part
+end
+
+local points = workspace:FindFirstChild("WartegPoints") or Instance.new("Folder")
+points.Name = "WartegPoints"
+points.Parent = workspace
+
+local etalasePos = getPivotPosition(etalase)
+local kasirPos = getPivotPosition(kasir)
+local forward = Vector3.new(0, 0, -1)
+if etalase:IsA("Model") then
+	forward = etalase:GetPivot().LookVector
+elseif etalase:IsA("BasePart") then
+	forward = etalase.CFrame.LookVector
+end
+local right = forward:Cross(Vector3.yAxis).Unit
+
+local cameraPoint = points:FindFirstChild("Camera")
+	or createPoint(points, "Camera", etalasePos - forward * 5 + Vector3.new(0, 3.5, 0), etalasePos + forward * 7)
+local zonePoint = points:FindFirstChild("ZoneMelayani")
+	or createPoint(points, "ZoneMelayani", etalasePos - forward * 4, etalasePos)
+zonePoint.Size = Vector3.new(12, 7, 8)
+zonePoint.CanTouch = true
+local spawnPoint = points:FindFirstChild("Spawn")
+	or createPoint(points, "Spawn", etalasePos + forward * 34 + right * 8, etalasePos)
+local exitPoint = points:FindFirstChild("Exit")
+	or createPoint(points, "Exit", etalasePos + forward * 38 - right * 8, etalasePos + forward * 45)
+
+local queuePoints = {}
+local eatPoints = {}
+for index = 1, CONFIG.MAX_QUEUE do
+	queuePoints[index] = points:FindFirstChild("Queue" .. index)
+		or createPoint(points, "Queue" .. index, etalasePos + forward * (7 + (index - 1) * 4), etalasePos)
+	eatPoints[index] = points:FindFirstChild("Eat" .. index)
+		or createPoint(points, "Eat" .. index, getPivotPosition(mejaKursi) + right * ((index - 3) * 3), etalasePos)
+end
+
+local promptParent = getFirstPart(kasir) or getFirstPart(etalase) or Instance.new("Part")
+local startPrompt = promptParent:FindFirstChild("MulaiMelayaniPrompt") or Instance.new("ProximityPrompt")
+startPrompt.Name = "MulaiMelayaniPrompt"
+startPrompt.ActionText = "Mulai Melayani"
+startPrompt.ObjectText = "Warteg"
+startPrompt.KeyboardKeyCode = Enum.KeyCode.E
+startPrompt.HoldDuration = 0
+startPrompt.MaxActivationDistance = 14
+startPrompt.RequiresLineOfSight = false
+startPrompt.Parent = promptParent
+
+local stocks = {}
+local itemObjects = {}
+local stockLabels = {}
+local activeServer = nil
+local queue = {}
+local cooldowns = {}
+local savedOriginals = {}
+
+local function allMenuNamesForLevel(level)
+	local result = {}
+	for name, info in pairs(CONFIG.MENU) do
+		if level >= info.Level then
+			table.insert(result, name)
+		end
+	end
+	table.sort(result)
+	return result
+end
+
+local function createStockLabel(name, object)
+	local adornee = getFirstPart(object)
+	if not adornee then return end
+	local gui = adornee:FindFirstChild("StockGui") or Instance.new("BillboardGui")
+	gui.Name = "StockGui"
+	gui.Size = UDim2.fromOffset(120, 42)
+	gui.StudsOffset = Vector3.new(0, 1.5, 0)
+	gui.AlwaysOnTop = true
+	gui.MaxDistance = 45
+	gui.Adornee = adornee
+	gui.Parent = adornee
+	local label = gui:FindFirstChild("Label") or Instance.new("TextLabel")
+	label.Name = "Label"
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+	label.BackgroundTransparency = 0.15
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.Font = Enum.Font.GothamBold
+	label.TextScaled = true
+	label.Parent = gui
+	stockLabels[name] = label
+end
+
+local function updateStockVisual(name)
+	local object = itemObjects[name]
+	local amount = stocks[name] or 0
+	if stockLabels[name] then
+		stockLabels[name].Text = string.format("%s  •  %d", name, amount)
+		stockLabels[name].BackgroundColor3 = amount > 0 and Color3.fromRGB(30, 105, 45) or Color3.fromRGB(130, 35, 35)
+	end
+	if object then
+		local parts = object:GetDescendants()
+		if object:IsA("BasePart") then table.insert(parts, object) end
+		for _, descendant in ipairs(parts) do
+			if descendant:IsA("BasePart") then
+				if savedOriginals[descendant] == nil then
+					savedOriginals[descendant] = descendant.Transparency
+			end
+				descendant:SetAttribute("ServingItem", name)
+				descendant:SetAttribute("StockHabis", amount <= 0)
+				descendant.Transparency = amount > 0 and savedOriginals[descendant] or math.max(savedOriginals[descendant], 0.72)
+			end
+		end
+	end
+end
+
+for name, info in pairs(CONFIG.MENU) do
+	local object = bakiFolder:FindFirstChild(name)
+	if not object then
+		warn("[MelayaniServer] BakiLauk tidak memiliki objek bernama " .. name .. ", item dinonaktifkan.")
+	else
+		itemObjects[name] = object
+		stocks[name] = info.StokAwal
+		createStockLabel(name, object)
+		updateStockVisual(name)
+	end
+end
+
+-- Muat stok global tersimpan. Gagal muat = pakai stok awal dan TIDAK save,
+-- supaya tidak menimpa stok asli.
+task.spawn(function()
+	for attempt = 1, 3 do
+		local ok, saved = pcall(function() return stockStore:GetAsync("StokGlobal") end)
+		if ok then
+			if type(saved) == "table" then
+				for name in pairs(CONFIG.MENU) do
+					if itemObjects[name] and tonumber(saved[name]) then
+						stocks[name] = math.clamp(math.floor(saved[name]), 0, 100000)
+						updateStockVisual(name)
+					end
+				end
+			end
+			stockLoaded = true
+			return
+		end
+		warn("[MelayaniServer] Load stok gagal (" .. attempt .. "): " .. tostring(saved))
+		task.wait(2 ^ attempt)
+	end
+end)
+
+local function queueStockSave()
+	if not stockLoaded or stockSaveQueued then return end
+	stockSaveQueued = true
+	task.delay(10, function()
+		stockSaveQueued = false
+		if not stockLoaded then return end
+		local snapshot = {}
+		for name, amount in pairs(stocks) do snapshot[name] = amount end
+		pcall(function()
+			stockStore:UpdateAsync("StokGlobal", function() return snapshot end)
+		end)
+	end)
+end
+
+local function publicStock()
+	local copy = {}
+	for name, amount in pairs(stocks) do copy[name] = amount end
+	return copy
+end
+
+
+local function notify(player, text, kind)
+	if player and player.Parent then
+		Event:FireClient(player, "Notify", {Text = text, Kind = kind or "Info"})
+	end
+end
+
+local function broadcastStock(name)
+	for _, player in ipairs(Players:GetPlayers()) do
+		Event:FireClient(player, "Stock", {Name = name, Amount = stocks[name]})
+	end
+end
+
+-- Cooldown hanya terpakai setelah validasi lolos (commit terpisah).
+local function cooldownReady(player, action, duration)
+	local last = cooldowns[player] and cooldowns[player][action] or 0
+	return os.clock() - last >= duration
+end
+local function commitCooldown(player, action)
+	cooldowns[player] = cooldowns[player] or {}
+	cooldowns[player][action] = os.clock()
+end
+local lastActionAt = {}
+
+local function isNearStation(player)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	return root and (root.Position - zonePoint.Position).Magnitude <= CONFIG.MAX_SERVICE_DISTANCE
+end
+
+local function setAnimation(model, animationName)
+	local id = CONFIG.ANIMATIONS[animationName]
+	if not id or id <= 0 then return end
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	local animator
+	if humanoid then
+		animator = humanoid:FindFirstChildOfClass("Animator") or Instance.new("Animator", humanoid)
+	else
+		local controller = model:FindFirstChildOfClass("AnimationController") or Instance.new("AnimationController", model)
+		animator = controller:FindFirstChildOfClass("Animator") or Instance.new("Animator", controller)
+	end
+	for _, track in ipairs(animator:GetPlayingAnimationTracks()) do track:Stop(0.15) end
+	local animation = Instance.new("Animation")
+	animation.AnimationId = "rbxassetid://" .. id
+	local ok, track = pcall(function() return animator:LoadAnimation(animation) end)
+	animation:Destroy()
+	if ok then
+		track.Looped = true
+		track:Play(0.2)
+	end
+end
+
+local function ensurePrimary(model)
+	if model.PrimaryPart then return model.PrimaryPart end
+	local preferred = model:FindFirstChild("Root", true) or model:FindFirstChild("HumanoidRootPart", true) or getFirstPart(model)
+	if preferred and preferred:IsA("BasePart") then model.PrimaryPart = preferred end
+	return model.PrimaryPart
+end
+
+local function moveNPC(model, targetPart, speed)
+	if not model.Parent or not targetPart then return false end
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	if humanoid and humanoid.RootPart then
+		humanoid.WalkSpeed = speed or 10
+		humanoid:MoveTo(targetPart.Position)
+		local finished = false
+		local connection
+		connection = humanoid.MoveToFinished:Connect(function()
+			finished = true
+			connection:Disconnect()
+		end)
+		local deadline = os.clock() + 15
+		while model.Parent and not finished and os.clock() < deadline do task.wait(0.1) end
+		return model.Parent ~= nil
+	end
+
+	local primary = ensurePrimary(model)
+	if not primary then return false end
+	for _, descendant in ipairs(model:GetDescendants()) do
+		if descendant:IsA("BasePart") then
+			descendant.Anchored = true
+			descendant.CanCollide = false
+		end
+	end
+	local start = model:GetPivot()
+	local destination = CFrame.lookAt(targetPart.Position, targetPart.Position + targetPart.CFrame.LookVector)
+	local distance = (start.Position - destination.Position).Magnitude
+	local value = Instance.new("CFrameValue")
+	value.Value = start
+	local connection = value:GetPropertyChangedSignal("Value"):Connect(function()
+		if model.Parent then model:PivotTo(value.Value) end
+	end)
+	local tween = TweenService:Create(value, TweenInfo.new(math.max(0.2, distance / (speed or 10)), Enum.EasingStyle.Linear), {Value = destination})
+	tween:Play()
+	tween.Completed:Wait()
+	connection:Disconnect()
+	value:Destroy()
+	return model.Parent ~= nil
+end
+
+local function getHead(model)
+	local head = model:FindFirstChild("Head", true)
+	if head and head:IsA("BasePart") then return head end
+	return ensurePrimary(model)
+end
+
+local function updateBubble(customer, protest)
+	if not customer.Model.Parent then return end
+	local head = getHead(customer.Model)
+	if not head then return end
+	local gui = head:FindFirstChild("PesananBubble") or Instance.new("BillboardGui")
+	gui.Name = "PesananBubble"
+	gui.Size = UDim2.fromOffset(260, 40 + #customer.Order * 30)
+	gui.StudsOffset = Vector3.new(0, 3.3, 0)
+	gui.AlwaysOnTop = true
+	gui.MaxDistance = 65
+	gui.Adornee = head
+	gui.Parent = head
+	local frame = gui:FindFirstChild("Frame") or Instance.new("Frame")
+	frame.Name = "Frame"
+	frame.Size = UDim2.fromScale(1, 1)
+	frame.BackgroundColor3 = Color3.fromRGB(255, 248, 225)
+	frame.BackgroundTransparency = 0.05
+	frame.BorderSizePixel = 0
+	frame.Parent = gui
+	local corner = frame:FindFirstChildOfClass("UICorner") or Instance.new("UICorner", frame)
+	corner.CornerRadius = UDim.new(0, 14)
+	for _, child in ipairs(frame:GetChildren()) do
+		if child:IsA("TextLabel") then child:Destroy() end
+	end
+	for index, itemName in ipairs(customer.Order) do
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.new(1, -16, 0, 27)
+		label.Position = UDim2.fromOffset(8, 7 + (index - 1) * 29)
+		label.BackgroundTransparency = 1
+		label.TextXAlignment = Enum.TextXAlignment.Left
+		label.Font = Enum.Font.GothamBold
+		label.TextSize = 16
+		label.TextColor3 = customer.Taken[itemName] and Color3.fromRGB(31, 145, 57) or Color3.fromRGB(45, 38, 30)
+		label.Text = string.format("%s  %s  %s", customer.Taken[itemName] and "✓" or "○", CONFIG.MENU[itemName].Ikon, itemName)
+		label.Parent = frame
+	end
+	if protest then
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.new(1, -16, 0, 28)
+		label.Position = UDim2.fromOffset(8, 7 + #customer.Order * 29)
+		label.BackgroundTransparency = 1
+		label.TextColor3 = Color3.fromRGB(190, 35, 35)
+		label.Font = Enum.Font.GothamBold
+		label.TextSize = 15
+		label.Text = protest
+		label.Parent = frame
+		gui.Size = gui.Size + UDim2.fromOffset(0, 28)
+		task.delay(2, function()
+			if customer.Model.Parent and not customer.Done then updateBubble(customer) end
+		end)
+	end
+end
+
+local function orderComplete(customer)
+	for _, itemName in ipairs(customer.Order) do
+		if not customer.Taken[itemName] then return false end
+	end
+	return true
+end
+
+local function sendFrontState()
+	if not activeServer then return end
+	local customer = queue[1]
+	if not customer then
+		Event:FireClient(activeServer, "Order", nil)
+		return
+	end
+	Event:FireClient(activeServer, "Order", {
+		Id = customer.Id,
+		Items = customer.Order,
+		Taken = customer.Taken,
+		Complete = orderComplete(customer),
+		Wrong = customer.Wrong,
+		FrontSinceServerTime = customer.FrontSinceServerTime or workspace:GetServerTimeNow(),
+		Patience = CONFIG.PATIENCE_SECONDS,
+	})
+end
+
+local function shiftQueue()
+	for index, customer in ipairs(queue) do
+		customer.QueueIndex = index
+		if index == 1 and not customer.FrontSince then
+			-- Kesabaran & tip dihitung sejak pelanggan di depan antrean.
+			customer.FrontSince = os.clock()
+			customer.FrontSinceServerTime = workspace:GetServerTimeNow()
+		end
+		task.spawn(function()
+			setAnimation(customer.Model, "Jalan")
+			moveNPC(customer.Model, queuePoints[index], 10)
+			if customer.Model.Parent then setAnimation(customer.Model, "AntreIdle") end
+		end)
+	end
+	sendFrontState()
+end
+
+local function removeCustomer(customer)
+	local index = table.find(queue, customer)
+	if index then table.remove(queue, index) end
+	shiftQueue()
+end
+
+local function leaveNPC(customer, destination, eatFirst)
+	customer.Done = true
+	task.spawn(function()
+		if not customer.Model.Parent then return end
+		local bubble = getHead(customer.Model) and getHead(customer.Model):FindFirstChild("PesananBubble")
+		if bubble then bubble:Destroy() end
+		setAnimation(customer.Model, "Jalan")
+		if eatFirst then
+			moveNPC(customer.Model, destination, 10)
+			if not customer.Model.Parent then return end
+			setAnimation(customer.Model, "Makan")
+			task.wait(math.random(10, 16))
+			setAnimation(customer.Model, "Jalan")
+		end
+		moveNPC(customer.Model, exitPoint, 11)
+		if customer.Model.Parent then customer.Model:Destroy() end
+	end)
+end
+
+local function spawnCustomer()
+	if not activeServer or #queue >= CONFIG.MAX_QUEUE then return end
+	local data = DataService.Get(activeServer)
+	if not data then return end
+	local available = {}
+	for _, name in ipairs(allMenuNamesForLevel(data.Level)) do
+		if itemObjects[name] then table.insert(available, name) end
+	end
+	if #available < 2 then return end
+	local template = npcFolder:FindFirstChild(string.format("NPC%02d", math.random(1, 30)))
+	if not template then return end
+	local model = template:Clone()
+	model.Name = "Pelanggan_" .. HttpService:GenerateGUID(false)
+	model.Parent = workspace
+	ensurePrimary(model)
+	model:PivotTo(spawnPoint.CFrame)
+
+	local count = math.min(math.random(2, 4), #available)
+	local order = {}
+	-- Utamakan item berstok supaya pesanan selalu bisa diselesaikan.
+	local stocked, empty = {}, {}
+	for _, name in ipairs(available) do
+		table.insert((stocks[name] or 0) > 0 and stocked or empty, name)
+	end
+	local pool = {}
+	for _, name in ipairs(stocked) do table.insert(pool, name) end
+	for _, name in ipairs(empty) do table.insert(pool, name) end
+	local pickFrom = math.min(#stocked, count)
+	for _ = 1, count do
+		local limit = pickFrom > 0 and pickFrom or #pool
+		local pick = math.random(1, limit)
+		table.insert(order, table.remove(pool, pick))
+		if pickFrom > 0 then pickFrom -= 1 end
+	end
+	local customer = {
+		Id = HttpService:GenerateGUID(false),
+		Model = model,
+		Order = order,
+		Taken = {},
+		Wrong = 0,
+		FrontSince = nil,
+		FrontSinceServerTime = nil,
+		Done = false,
+		QueueIndex = #queue + 1,
+	}
+	table.insert(queue, customer)
+	updateBubble(customer)
+	setAnimation(model, "Jalan")
+	task.spawn(function()
+		moveNPC(model, queuePoints[customer.QueueIndex], 10)
+		if model.Parent then setAnimation(model, "AntreIdle") end
+	end)
+	if #queue == 1 then shiftQueue() end
+end
+
+local function beginService(player)
+	if not cooldownReady(player, "Start", 1) then return end
+	commitCooldown(player, "Start")
+	if not DataService.IsLoaded(player) then
+		notify(player, "Data belum siap, coba lagi sebentar.", "Error")
+		return
+	end
+	if activeServer == player then
+		Event:FireClient(player, "Service", {Active = true, Camera = cameraPoint.CFrame})
+		return
+	end
+	if activeServer and activeServer.Parent then
+		notify(player, "Tempat melayani sedang dipakai pemain lain.", "Error")
+		return
+	end
+	if not isNearStation(player) then
+		notify(player, "Dekati area belakang etalase terlebih dahulu.", "Error")
+		return
+	end
+	activeServer = player
+	lastActionAt[player] = os.clock()
+	player:SetAttribute("SedangMelayani", true)
+	Event:FireClient(player, "Service", {Active = true, Camera = cameraPoint.CFrame})
+	Event:FireClient(player, "FullStock", publicStock())
+	notify(player, "Mode melayani dimulai!", "Success")
+	if #queue == 0 then task.delay(1, spawnCustomer) else sendFrontState() end
+end
+
+local function endService(player)
+	if activeServer ~= player then return end
+	activeServer = nil
+	player:SetAttribute("SedangMelayani", false)
+	Event:FireClient(player, "Service", {Active = false})
+	for _, customer in ipairs(queue) do
+		leaveNPC(customer, exitPoint, false)
+	end
+	table.clear(queue)
+end
+
+-- Pelayan aktif tidak boleh terkunci: mati, jauh, idle, atau keluar = sesi berakhir.
+task.spawn(function()
+	while true do
+		task.wait(1)
+		local player = activeServer
+		if player then
+			local character = player.Character
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			local idle = os.clock() - (lastActionAt[player] or 0) > CONFIG.IDLE_TIMEOUT
+			if player.Parent ~= Players or not humanoid or humanoid.Health <= 0
+				or not isNearStation(player) or idle then
+				endService(player)
+			end
+		end
+	end
+end)
+Players.PlayerRemoving:Connect(function(player)
+	if activeServer == player then endService(player) end
+	cooldowns[player] = nil
+	lastActionAt[player] = nil
+end)
+
+startPrompt.Triggered:Connect(beginService)
+RequestStart.OnServerEvent:Connect(beginService)
+RequestExit.OnServerEvent:Connect(endService)
+
+PickItem.OnServerEvent:Connect(function(player, itemName, customerId)
+	if player ~= activeServer or type(itemName) ~= "string" or type(customerId) ~= "string" then return end
+	if not cooldownReady(player, "Pick", CONFIG.PICK_COOLDOWN) then return end
+	if not isNearStation(player) then return end
+	local info = CONFIG.MENU[itemName]
+	local customer = queue[1]
+	local data = DataService.Get(player)
+	if not info or not customer or not data or data.Level < info.Level then return end
+	if customer.Id ~= customerId then return end -- pelanggan sudah berganti
+	local object = itemObjects[itemName]
+	local part = object and getFirstPart(object)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not part or not root or (root.Position - part.Position).Magnitude > CONFIG.MAX_ITEM_DISTANCE then return end
+	commitCooldown(player, "Pick")
+	lastActionAt[player] = os.clock()
+	if (stocks[itemName] or 0) <= 0 then
+		notify(player, "Stok " .. itemName .. " habis. Beli stok (tombol B).", "Error")
+		Event:FireClient(player, "Wrong", {Text = "Stok habis!"})
+		return
+	end
+	local requested = table.find(customer.Order, itemName) ~= nil
+	if not requested or customer.Taken[itemName] then
+		customer.Wrong += 1
+		local protests = {"Bukan itu pesananku!", "Aduh, lauknya salah!", "Yang benar dong, Juragan!"}
+		local protest = protests[math.random(1, #protests)]
+		updateBubble(customer, protest)
+		Event:FireClient(player, "Wrong", {Text = protest})
+		sendFrontState()
+		return
+	end
+	stocks[itemName] -= 1
+	customer.Taken[itemName] = true
+	updateStockVisual(itemName)
+	broadcastStock(itemName)
+	queueStockSave()
+	updateBubble(customer)
+	Event:FireClient(player, "Correct", {Name = itemName})
+	sendFrontState()
+end)
+
+ServeOrder.OnServerEvent:Connect(function(player, customerId)
+	if player ~= activeServer or type(customerId) ~= "string" then return end
+	if not cooldownReady(player, "Serve", CONFIG.SERVE_COOLDOWN) then return end
+	if not isNearStation(player) then return end
+	local customer = queue[1]
+	local data = DataService.Get(player)
+	if not customer or not data or customer.Id ~= customerId or not orderComplete(customer) then return end
+	commitCooldown(player, "Serve")
+	lastActionAt[player] = os.clock()
+
+	local elapsed = os.clock() - (customer.FrontSince or os.clock())
+	local subtotal = 0
+	for _, itemName in ipairs(customer.Order) do subtotal += CONFIG.MENU[itemName].Harga end
+	subtotal = math.floor(subtotal * (1 + (data.Upgrades.MenuEnak or 0) * 0.15) + 0.5)
+	local speedRatio = math.clamp(1 - elapsed / CONFIG.PATIENCE_SECONDS, 0, 1)
+	local tipBonus = 1 + (data.Upgrades.Parkiran or 0) * 0.10 + (data.Upgrades.DapurCepat or 0) * 0.05
+	local speedTip = math.floor(subtotal * 0.35 * speedRatio * tipBonus)
+	local accuracyPenalty = customer.Wrong * math.max(2, math.floor(subtotal * 0.08))
+	local tip = math.max(0, speedTip - accuracyPenalty)
+	local payment = math.floor((subtotal + tip) * DataService.MoneyMultiplier(player) + 0.5)
+	local xpGain = 12 + #customer.Order * 5 + math.floor(speedRatio * 8)
+	local bersih = DataService.AddMoney(player, payment)
+	DataService.AddXP(player, xpGain)
+	if customer.Wrong == 0 then DataService.AddReputation(player, 1) end
+
+	Event:FireClient(player, "Served", {
+		CustomerPosition = customer.Model:GetPivot().Position,
+		Subtotal = subtotal, Tip = tip, Payment = bersih, XP = xpGain,
+	})
+	notify(player, string.format("Dibayar Rp%d • Tip Rp%d • +%d XP", bersih, tip, xpGain), "Success")
+	removeCustomer(customer)
+	leaveNPC(customer, eatPoints[math.random(1, #eatPoints)], true)
+end)
+
+BuyStock.OnServerEvent:Connect(function(player, itemName)
+	if player ~= activeServer or type(itemName) ~= "string" then return end
+	if not cooldownReady(player, "Buy", CONFIG.BUY_COOLDOWN) then return end
+	if not isNearStation(player) then return end
+	local info = CONFIG.MENU[itemName]
+	local data = DataService.Get(player)
+	if not info or not data or data.Level < info.Level or not itemObjects[itemName] then return end
+	commitCooldown(player, "Buy")
+	lastActionAt[player] = os.clock()
+	if DataService.SpendMoney(player, info.HargaBeliStok) then
+		stocks[itemName] = (stocks[itemName] or 0) + CONFIG.RESTOCK_AMOUNT
+		notify(player, string.format("Stok %s +%d", itemName, CONFIG.RESTOCK_AMOUNT), "Success")
+	else
+		-- Jaminan jalur selesai: item dibutuhkan pesanan depan dan stok habis
+		-- boleh hutang stok darurat, dilunasi dari penghasilan berikutnya.
+		local customer = queue[1]
+		local dibutuhkan = customer and table.find(customer.Order, itemName)
+			and not customer.Taken[itemName] and (stocks[itemName] or 0) <= 0
+		if not dibutuhkan then
+			notify(player, "Uang tidak cukup untuk membeli stok.", "Error")
+			return
+		end
+		DataService.AddStockDebt(player, info.HargaBeliStok)
+		stocks[itemName] = (stocks[itemName] or 0) + CONFIG.EMERGENCY_RESTOCK
+		notify(player, string.format("Stok darurat %s +%d, hutang Rp%d dilunasi dari penghasilan.",
+			itemName, CONFIG.EMERGENCY_RESTOCK, info.HargaBeliStok), "Info")
+	end
+	updateStockVisual(itemName)
+	broadcastStock(itemName)
+	queueStockSave()
+end)
+
+GetInitialState.OnServerInvoke = function(player)
+	if not cooldownReady(player, "Initial", 1) then return nil end
+	commitCooldown(player, "Initial")
+	local data = DataService.Get(player)
+	local menu = {}
+	for name, info in pairs(CONFIG.MENU) do
+		if itemObjects[name] then
+			menu[name] = {Harga = info.Harga, HargaBeliStok = info.HargaBeliStok, Level = info.Level, Ikon = info.Ikon}
+		end
+	end
+	return {
+		Stock = publicStock(), Menu = menu, RestockAmount = CONFIG.RESTOCK_AMOUNT,
+		Level = data and data.Level or 1, Active = activeServer == player,
+		Camera = cameraPoint.CFrame, ZonePosition = zonePoint.Position, ZoneSize = zonePoint.Size,
+	}
+end
+
+-- Kesabaran hanya pelanggan terdepan, dihitung sejak di depan antrean.
+local lastPatienceCheck = 0
+RunService.Heartbeat:Connect(function()
+	local now = os.clock()
+	if now - lastPatienceCheck < 0.25 then return end
+	lastPatienceCheck = now
+	local customer = queue[1]
+	if customer and customer.FrontSince and now - customer.FrontSince >= CONFIG.PATIENCE_SECONDS then
+		table.remove(queue, 1)
+		if activeServer then
+			DataService.AddReputation(activeServer, -2)
+			notify(activeServer, "Pelanggan kehabisan kesabaran. Reputasi -2", "Error")
+		end
+		leaveNPC(customer, exitPoint, false)
+		shiftQueue()
+	end
+end)
+
+game:BindToClose(function()
+	if stockLoaded then
+		local snapshot = {}
+		for name, amount in pairs(stocks) do snapshot[name] = amount end
+		pcall(function()
+			stockStore:UpdateAsync("StokGlobal", function() return snapshot end)
+		end)
+	end
+end)
+
+task.spawn(function()
+	while true do
+		local busy = false
+		local hour = Lighting.ClockTime
+		for _, range in ipairs(CONFIG.BUSY_HOURS) do
+			if hour >= range[1] and hour < range[2] then busy = true break end
+		end
+		local interval = busy and CONFIG.SPAWN_INTERVAL_BUSY or CONFIG.SPAWN_INTERVAL_NORMAL
+		task.wait(math.random(interval[1], interval[2]))
+		spawnCustomer()
+	end
+end)
