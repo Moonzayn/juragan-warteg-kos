@@ -1155,7 +1155,8 @@ end
 
 local function pickTarget(touchPosition)
 	local item = raycastTarget(touchPosition)
-	if item and currentOrder and (stocks[item] or 0) > 0 then
+	-- Baki kosong tetap dikirim: server yang menjawab "Stok habis", jadi klik tidak hilang diam-diam.
+	if item and currentOrder then
 		PickItem:FireServer(item, currentOrder.Id)
 	end
 end

@@ -28,6 +28,12 @@ atmosphere.Parent = Lighting
 local koreksi = Lighting:FindFirstChildOfClass("ColorCorrectionEffect") or Instance.new("ColorCorrectionEffect")
 koreksi.Parent = Lighting
 
+-- Pemilik: cahaya terlalu silau. Redam pantulan di meja/etalase dan pendar.
+Lighting.ExposureCompensation = -0.2
+Lighting.EnvironmentSpecularScale = 0.2
+local bloom = Lighting:FindFirstChildOfClass("BloomEffect")
+if bloom then bloom.Intensity, bloom.Threshold = 0.3, 2.2 end
+
 local function faseDariJam(jam)
 	if jam >= 5 and jam < 10 then return "Pagi" end
 	if jam >= 10 and jam < 15 then return "Siang" end
@@ -37,11 +43,11 @@ end
 
 -- Preset pencahayaan per cuaca; malam meredupkan semua preset.
 local PRESET = {
-	Cerah = {Brightness = 2.2, Ambient = Color3.fromRGB(120, 130, 140), FogEnd = 900, FogColor = Color3.fromRGB(190, 215, 235), Density = 0.25, Haze = 0.5, Saturation = 0.08},
-	Panas = {Brightness = 2.8, Ambient = Color3.fromRGB(150, 140, 120), FogEnd = 650, FogColor = Color3.fromRGB(245, 225, 185), Density = 0.32, Haze = 1.6, Saturation = 0.16},
-	Berawan = {Brightness = 1.6, Ambient = Color3.fromRGB(105, 112, 120), FogEnd = 600, FogColor = Color3.fromRGB(175, 185, 195), Density = 0.38, Haze = 1.2, Saturation = -0.05},
-	Hujan = {Brightness = 1.15, Ambient = Color3.fromRGB(80, 92, 108), FogEnd = 320, FogColor = Color3.fromRGB(130, 148, 165), Density = 0.5, Haze = 2.4, Saturation = -0.14},
-	Berangin = {Brightness = 1.9, Ambient = Color3.fromRGB(115, 128, 130), FogEnd = 750, FogColor = Color3.fromRGB(185, 210, 220), Density = 0.3, Haze = 0.9, Saturation = 0.02},
+	Cerah = {Brightness = 1.6, Ambient = Color3.fromRGB(120, 130, 140), FogEnd = 900, FogColor = Color3.fromRGB(190, 215, 235), Density = 0.25, Haze = 0.5, Saturation = 0.08},
+	Panas = {Brightness = 1.9, Ambient = Color3.fromRGB(150, 140, 120), FogEnd = 650, FogColor = Color3.fromRGB(245, 225, 185), Density = 0.32, Haze = 1.6, Saturation = 0.16},
+	Berawan = {Brightness = 1.3, Ambient = Color3.fromRGB(105, 112, 120), FogEnd = 600, FogColor = Color3.fromRGB(175, 185, 195), Density = 0.38, Haze = 1.2, Saturation = -0.05},
+	Hujan = {Brightness = 1.05, Ambient = Color3.fromRGB(80, 92, 108), FogEnd = 320, FogColor = Color3.fromRGB(130, 148, 165), Density = 0.5, Haze = 2.4, Saturation = -0.14},
+	Berangin = {Brightness = 1.45, Ambient = Color3.fromRGB(115, 128, 130), FogEnd = 750, FogColor = Color3.fromRGB(185, 210, 220), Density = 0.3, Haze = 0.9, Saturation = 0.02},
 }
 
 local jam = JAM_MULAI
@@ -94,7 +100,7 @@ local function pasangLampu(namaObjek)
 	bohlam.Parent = workspace
 	local cahaya = Instance.new("PointLight")
 	cahaya.Color = Color3.fromRGB(255, 190, 96)
-	cahaya.Brightness = 2.4
+	cahaya.Brightness = 1.4
 	cahaya.Range = 26
 	cahaya.Parent = bohlam
 	table.insert(lampu, {Bohlam = bohlam, Cahaya = cahaya})
