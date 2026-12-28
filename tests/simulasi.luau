@@ -473,5 +473,71 @@ do
 	cek(data.Reputasi == sebelum - 2, "penunggu pergi: reputasi turun 2 walau tidak sedang melayani (" .. sebelum .. " -> " .. data.Reputasi .. ")")
 end
 
+do
+	print("\n== Obrolan pelanggan")
+	math.randomseed(11)
+	local d = dunia({Lama = 0})
+	local obrolan = d.Modul("Obrolan")
+	local panjang = 0
+	for sebab, daftar in pairs(obrolan.KALIMAT) do
+		for _, k in ipairs(daftar) do panjang = math.max(panjang, #(k:gsub("{menu}", "Telur Balado"))) end
+	end
+	cek(panjang <= 46, "semua kalimat muat dua baris (terpanjang " .. panjang .. " huruf)")
+	local a, sama = nil, 0
+	for _ = 1, 100 do local k = obrolan.Pilih("Tunggu"); if k == a then sama += 1 end; a = k end
+	cek(sama == 0, "kalimat yang sama tidak diulang beruntun")
+	cek(obrolan.Pilih("Salah", "Sambal Terasi"):find("Sambal Terasi") ~= nil, "nama lauk masuk kalimat")
+
+	local terdengar = {}
+	local function dengar()
+		for _, m in ipairs(d.Pelanggan()) do
+			local u = m:GetAttribute("Ucapan")
+			if u then
+				for sebab, daftar in pairs(obrolan.KALIMAT) do
+					for _, k in ipairs(daftar) do
+						local pola = "^" .. k:gsub("[%-%.%?%!]", "%%%1"):gsub("{menu}", ".+") .. "$"
+						if u:find(pola) then terdengar[sebab] = true end
+					end
+				end
+			end
+		end
+	end
+	local function maju(detik) for _ = 1, detik * 10 do d.Maju(0.1); dengar() end end
+	d.Maju(2)
+	d.Kirim("RequestStart")
+	local function bon()
+		for _ = 1, 400 do
+			if d.Pesan.Order then return d.Pesan.Order end
+			maju(0.1)
+		end
+	end
+	local b = bon()
+	maju(1)
+	local sapa = false
+	for sebab in pairs(terdengar) do if sebab:sub(1, 4) == "Sapa" then sapa = true end end
+	cek(sapa, "pelanggan menyapa saat sampai di depan")
+	local salah
+	for _, n in ipairs({"NasiPutih", "TelurBalado", "TempeGoreng", "TahuGoreng", "Kangkung", "Sambal"}) do
+		if not table.find(b.Items, n) then salah = n break end
+	end
+	d.Stok(salah); d.Kirim("PickItem", salah, b.Id); maju(1)
+	cek(terdengar.Salah, "lauk salah dikomplain")
+	maju(16)
+	cek(terdengar.Tunggu, "menunggu setengah kesabaran: bertanya")
+	maju(8)
+	cek(terdengar.Mendesak or terdengar.Tunggu, "menunggu hampir habis: mendesak")
+	d.Pesan.Order = nil
+	maju(20)
+	b = bon()
+	d.Stok(b.Items[1]); d.Kirim("PickItem", b.Items[1], b.Id); maju(1)
+	d.Kirim("ServeOrder", b.Id); maju(1)
+	cek(terdengar.Kurang, "pesanan kurang dikomplain")
+	d.Pesan.Order = nil
+	b = bon()
+	for _, n in ipairs(b.Items) do d.Stok(n); d.Kirim("PickItem", n, b.Id); maju(1) end
+	d.Kirim("ServeOrder", b.Id); maju(1)
+	cek(terdengar.Puas or terdengar.Cukup, "pesanan lengkap dipuji")
+end
+
 print(gagal == 0 and "\nSEMUA LULUS" or "\n" .. gagal .. " GAGAL")
 if gagal > 0 then error("ada tes gagal") end

@@ -23,6 +23,7 @@ local CONFIG = {
 	BUSY_HOURS = {{11, 14}, {17, 20}},
 	JAM_SEPI = {{0, 6}, {22, 24}},
 	LAJU_ANTRE = 5, -- sama untuk semua di lajur antre supaya tidak saling susul
+	JEDA_OBROLAN = 3.5, -- jarak antar celoteh santai (antre, makan)
 	JEDA_MAJU = 0.15, -- jeda reaksi sebelum maju selangkah
 	TUNGGU_SLOT_DETIK = 5, -- paling lama menunggu slot depan kosong
 	BATAS_JALAN_DETIK = 120, -- lewat ini pelanggan di jalan dianggap macet
@@ -547,6 +548,18 @@ local function ucap(customer, teks)
 	end
 end
 
+local Obrolan = require(ServerScriptService:WaitForChild("Obrolan", 10))
+local obrolanSantai = 0 -- celoteh tidak penting diberi jarak agar gelembung tidak menumpuk
+
+local function ngobrol(customer, sebab, menu, santai)
+	if santai then
+		if os.clock() - obrolanSantai < CONFIG.JEDA_OBROLAN then return end
+		obrolanSantai = os.clock()
+	end
+	local info = menu and CONFIG.MENU[menu]
+	ucap(customer, Obrolan.Pilih(sebab, info and info.Nama))
+end
+
 local function ucapAlasan(customer, sebab)
 	local pilihan = Tipe.ALASAN_PERGI[sebab]
 	ucap(customer, pilihan[math.random(1, #pilihan)])
@@ -560,6 +573,7 @@ local function mulaiDilayani(customer)
 	customer.Patience = math.min(CONFIG.PATIENCE_MAX, math.floor(cuacaSaatIni() == "Hujan" and sabar * 1.3 or sabar))
 	customer.FrontSince = os.clock()
 	customer.FrontSinceServerTime = workspace:GetServerTimeNow()
+	ngobrol(customer, "Sapa" .. customer.Tipe)
 	sendFrontState()
 end
 
@@ -662,9 +676,11 @@ local function leaveNPC(customer, eatFirst)
 				-- Meja kotor: menunggu di samping bangku sampai dibersihkan (maks 15 detik).
 				ok = Gerak.Jalan(model, rute, customer.Laju, hadap, {Tunda = 1.5, Tetap = 1})
 				if ok then
+					ngobrol(customer, "MejaKotor")
 					local mulai = os.clock()
 					while meja:Terhalang(nomor) and os.clock() - mulai < 15 and model.Parent do task.wait(0.5) end
 					local terhalang = meja:Terhalang(nomor)
+					if terhalang and model.Parent then ngobrol(customer, "PergiKotor") end
 					if os.clock() - mulai > 10 and model.Parent then catatMejaKotor(customer, terhalang) end
 					if not terhalang and tuju ~= kursi.Position then
 						ok = Gerak.Jalan(model, {tuju, kursi.Position}, customer.Laju, hadap, {Tunda = 0, Tetap = 1})
@@ -680,8 +696,15 @@ local function leaveNPC(customer, eatFirst)
 				meja:Mulai(nomor, customer.Dimakan or {}, customer.Minum)
 				local lama = math.random(10, 16)
 				local awal = os.clock()
+				local komentar = math.random() < 0.6 and awal + math.random(4, 8)
 				repeat
 					task.wait(0.5)
+					if komentar and os.clock() >= komentar and model.Parent then
+						komentar = nil
+						local menu = customer.Dimakan and customer.Dimakan[1]
+						local pedas = table.find(customer.Dimakan or {}, "Sambal")
+						ngobrol(customer, pedas and "MakanSambal" or "Makan", menu, true)
+					end
 					meja:Progres(nomor, (os.clock() - awal) / lama)
 				until os.clock() - awal >= lama or not model.Parent
 				meja:Selesai(nomor)
@@ -900,8 +923,8 @@ local function endService(player)
 	Event:FireClient(player, "Service", {Active = false})
 	bonTahanSampai = 0
 	terbitkanBon(nil)
-	for _, customer in ipairs(queue) do
-		ucapAlasan(customer, "Tutup")
+	for urutan, customer in ipairs(queue) do
+		if urutan <= 2 then ucapAlasan(customer, "Tutup") end
 		customer.Bubar = true
 		customer.Laju = CONFIG.LAJU_ANTRE -- bubar beriringan, tidak saling susul
 		leaveNPC(customer, false)
@@ -1022,6 +1045,7 @@ PickItem.OnServerEvent:Connect(function(player, itemName, customerId)
 	if (stocks[itemName] or 0) <= 0 then
 		notify(player, "Stok " .. (info.Nama or itemName) .. " habis. Pesan di HP (tombol B).", "Error")
 		Event:FireClient(player, "Wrong", {Text = "Stok habis!"})
+		if table.find(customer.Order, itemName) then ngobrol(customer, "StokHabis", itemName) end
 		return
 	end
 	if table.find(customer.Plate, itemName) then
@@ -1043,6 +1067,7 @@ PickItem.OnServerEvent:Connect(function(player, itemName, customerId)
 	else
 		customer.Wrong += 1
 		table.insert(customer.WrongItems, itemName)
+		ngobrol(customer, "Salah", itemName)
 		local protests = {"Bukan itu pesananku!", "Aduh, lauknya salah!", "Yang benar dong, Juragan!"}
 		local protest = protests[math.random(1, #protests)]
 		Event:FireClient(player, "Wrong", {Text = protest .. " Pembayaran akan dipotong.", Name = itemName})
@@ -1128,6 +1153,15 @@ ServeOrder.OnServerEvent:Connect(function(player, customerId)
 		notify(player, string.format("Dibayar Rp%d • Tip Rp%d • +%d XP", bersih, tip, xpGain), "Success")
 	end
 	catatKejadian(player, customer, elapsed, false)
+	do
+		local hilang
+		for _, nama in ipairs(customer.Order) do
+			if not customer.Taken[nama] then hilang = nama break end
+		end
+		if hilang then ngobrol(customer, "Kurang", hilang)
+		elseif customer.Wrong > 0 then ngobrol(customer, "SalahBayar")
+		else ngobrol(customer, speedRatio >= 0.4 and "Puas" or "Cukup") end
+	end
 	leaveNPC(customer, true)
 	removeCustomer(customer)
 end)
@@ -1165,6 +1199,19 @@ RunService.Heartbeat:Connect(function()
 		end
 	end
 	local customer = queue[1]
+	if customer and customer.FrontSince then
+		local bagian = (now - customer.FrontSince) / (customer.Patience or CONFIG.PATIENCE_SECONDS)
+		if bagian >= 0.8 and not customer.Mendesak then
+			customer.Mendesak = true
+			ngobrol(customer, "Mendesak")
+		elseif bagian >= 0.5 and bagian < 0.8 and not customer.Menunggu then
+			customer.Menunggu = true
+			ngobrol(customer, "Tunggu")
+		end
+	end
+	if #queue >= 2 and math.random() < 0.02 then
+		ngobrol(queue[math.random(2, #queue)], "Antre", nil, true)
+	end
 	if customer and not customer.FrontSince then
 		if not customer.Model.Parent then
 			customer.Done = true
