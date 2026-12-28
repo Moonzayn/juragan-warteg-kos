@@ -126,3 +126,13 @@ Tes dijalankan terpisah dengan input keyboard Play Test satu tombol per snapshot
 3. **Q saja:** baseline dipastikan LOCK aktif di zona sebelum keypress; tidak ada perpindahan karakter keluar zona pada pengujian ini. Satu keypress Q menghasilkan indikator KURSOR/non-serving, `MouseBehavior=Default`, ikon mouse true, panel tertutup, `CameraType=Custom`, dan FOV kembali 70. **Lulus.**
 
 Ketiga binding bekerja pada tes terisolasi. Snapshot gabungan sebelumnya memang tidak cukup untuk menilai Q karena karakter sudah dipindah keluar zona dan sesi dapat berubah/auto-start. Tidak perlu menambah print debug atau mengubah kode binding. Tidak ada perubahan kode pada tindak lanjut ini. Tes presisi klik 15 lauk/tepi/celah dan viewport kedua tetap belum dilakukan; lanjutkan sebagai tes manual pemilik/Zet.
+
+## Tugas tes klik presisi dan alur sajikan (28 Des 17:12 WIB)
+Input Tab/B/Q terbukti beres terisolasi. Lanjut tes yang tertunda:
+1. Mode KURSOR: klik tengah tiap 15 lauk, tepi tiap baki, celah antar baki. Tengah/tepi kena lauk itu, celah tidak kena. Laporkan per lauk, terutama baris atas vs bawah.
+2. Mode LOCK: crosshair ke tiap lauk, klik, label dan hasil klik harus sama.
+3. Alur penuh: terima pesanan, klik lauk benar sampai lengkap, SAJIKAN F di LOCK dan klik di KURSOR, uang dan XP bertambah, pelanggan makan lalu pergi, antrean maju.
+4. Lauk salah klik: protes dan tip berkurang, pesanan tidak rusak.
+5. Screenshot HUD normal, LOCK, KURSOR, panel stok, panel Juragan. Kirim ke pemilik lewat laporan.
+6. Viewport kedua ukuran kecil: GUI tidak menutupi baki, kartu pesanan maks 38% tinggi, SAJIKAN mulai >=82%.
+Perbaiki yang gagal, tes ulang, laporkan per poin, commit, push.
