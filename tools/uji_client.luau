@@ -71,6 +71,7 @@ local function cekPresisi()
 end
 
 -- Pantau NPC: tembus meja, duduk, loncatan, jarak.
+local jejakTembus = false
 local lalu, loncat, tembus, duduk, maksNpc, dudukMaks = {}, 0, {}, {}, 0, 0
 local jumlahDuduk = 0
 game:GetService("RunService").RenderStepped:Connect(function()
@@ -90,6 +91,7 @@ game:GetService("RunService").RenderStepped:Connect(function()
 					if math.abs(q.X) < 2.7 and math.abs(q.Z) < 1.4 and not tembus[m] then
 						tembus[m] = true
 						titikTembus ..= ("[%s %.1f,%.1f %s] "):format(satu.Name, q.X, q.Z, tostring(m:GetAttribute("Pulang")))
+						if not jejakTembus then jejakTembus = true titikTembus ..= "\nJALUR " .. (tostring(m:GetAttribute("JalurNPC")):gsub("%%.(%%d)%%d+", ".%%1")) .. "\n" end
 					end
 				end
 			end
