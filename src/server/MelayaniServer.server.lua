@@ -564,7 +564,8 @@ local function leaveNPC(customer, eatFirst)
 				local putar = tempat.Memutar(tuju, pulang)
 				local keluar = gabung(tuju ~= kursi.Position and {tuju} or {}, putar)
 				Gerak.Jalan(model, gabung(keluar, Gerak.Rute("Meja" .. meja .. "Pulang" .. customer.Asal,
-					keluar[#keluar] or kursi.Position, pulang)), customer.Laju, nil, {Tunda = 6})
+					keluar[#keluar] or kursi.Position, pulang)), customer.Laju, nil,
+					{Tunda = 6, Tetap = tuju ~= kursi.Position and 1 or nil}) -- titik Dekati jangan digeser ke arah meja
 			end
 		else
 			model:SetAttribute("Pulang", true)
