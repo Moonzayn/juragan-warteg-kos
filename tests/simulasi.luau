@@ -137,7 +137,7 @@ local function dunia(opsi)
 
 	for _, n in ipairs({"EtalaseWarteg", "MejaKursi", "Kasir", "PiringSaji"}) do baru("Part", n, baru("Model", n, ws)) end
 	local baki = baru("Folder", "BakiLauk", ws)
-	for _, n in ipairs({"NasiPutih","TelurBalado","TempeOrek","TahuGoreng","Kangkung","Sambal","Kerupuk","AyamGoreng","Perkedel","SayurLodeh","IkanGoreng","Rendang","EsTeh","Kopi","EsJeruk"}) do baru("Part", n, baki) end
+	for _, n in ipairs({"NasiPutih","TelurBalado","TempeGoreng","TahuGoreng","Kangkung","Sambal","AyamGoreng","Perkedel","SopSayur","IkanKembung","Rendang","TelurDadar","SateUsus","TerongBalado","BakwanJagung"}) do baru("Part", n, baki) end
 	local npc = baru("Folder", "NPCVariants", ss)
 	for i = 1, 30 do local m = baru("Model", string.format("NPC%02d", i), npc); m:SetAttribute("RigNPC", true); baru("MeshPart", "Skin", m) end
 	local titik = baru("Folder", "WartegPoints", ws)

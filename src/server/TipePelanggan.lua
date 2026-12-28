@@ -11,31 +11,31 @@ Tipe.DAFTAR = {
 		Nama = "Pekerja kantoran", Asal = {"Jalan", "Parkir"},
 		Bobot = {{7, 9, 2}, {11, 14, 7}, {17, 19, 3}},
 		Cuaca = {Hujan = 0.5}, Sabar = 0.9, Laju = 5.4, Jumlah = {2, 3},
-		Suka = {"NasiPutih", "AyamGoreng", "Rendang", "EsTeh"}, BatalAntre = 0.35,
+		Suka = {"NasiPutih", "AyamGoreng", "Rendang", "IkanKembung"}, BatalAntre = 0.35,
 	},
 	Mahasiswa = {
 		Nama = "Mahasiswa", Asal = {"Gang", "Jalan"},
 		Bobot = {{9, 11, 2}, {11, 15, 4}, {18, 23, 4}},
 		Cuaca = {Hujan = 0.7}, Sabar = 1.1, Laju = 5, Jumlah = {2, 3},
-		Suka = {"NasiPutih", "TelurBalado", "TempeOrek", "TahuGoreng"}, BatalAntre = 0.1,
+		Suka = {"NasiPutih", "TelurBalado", "TempeGoreng", "TahuGoreng"}, BatalAntre = 0.1,
 	},
 	Ojol = {
 		Nama = "Ojek online", Asal = {"Parkir"},
 		Bobot = {{6, 11, 2}, {11, 14, 4}, {17, 22, 4}},
 		Cuaca = {Hujan = 1.2}, Sabar = 0.85, Laju = 5.6, Jumlah = {2, 4},
-		Suka = {"NasiPutih", "AyamGoreng", "Sambal", "Kopi"}, BatalAntre = 0.3,
+		Suka = {"NasiPutih", "AyamGoreng", "Sambal", "SateUsus"}, BatalAntre = 0.3,
 	},
 	IbuBelanja = {
 		Nama = "Ibu belanja", Asal = {"Gang", "Jalan"},
 		Bobot = {{6, 11, 5}, {15, 18, 3}},
 		Cuaca = {Hujan = 0.3, Panas = 0.7}, Sabar = 1, Laju = 4.6, Jumlah = {3, 4},
-		Suka = {"SayurLodeh", "Kangkung", "TempeOrek", "Perkedel", "IkanGoreng"}, BatalAntre = 0.15,
+		Suka = {"SopSayur", "Kangkung", "TempeGoreng", "Perkedel", "IkanKembung"}, BatalAntre = 0.15,
 	},
 	AnakKos = {
 		Nama = "Anak kos", Asal = {"Kos"},
 		Bobot = {{0, 5, 3}, {7, 10, 2}, {12, 15, 2}, {18, 24, 5}},
 		Cuaca = {Hujan = 1.3}, Sabar = 1.15, Laju = 4.8, Jumlah = {2, 3},
-		Suka = {"NasiPutih", "TelurBalado", "Kerupuk", "Sambal", "Kopi"}, BatalAntre = 0.05,
+		Suka = {"NasiPutih", "TelurDadar", "BakwanJagung", "Sambal", "TerongBalado"}, BatalAntre = 0.05,
 	},
 }
 Tipe.URUTAN = {"Kantoran", "Mahasiswa", "Ojol", "IbuBelanja", "AnakKos"}
