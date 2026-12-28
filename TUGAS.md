@@ -33,3 +33,14 @@ P1: panel stok grid (desktop 3 kolom, mobile 2), tab Semua/Menipis/Terkunci, kar
 P2: panel Juragan tab Upgrade/Rebirth/Bonus Harian/Gamepass sesuai spesifikasi, toast, uang melayang, tween <=0,25dtk.
 Aturan: jangan TextScaled di mana-mana, target sentuh min 48x48, margin aman, hormati GuiInset, tes 1280x720 dan jendela kecil. Harga/transaksi tetap divalidasi server, GUI hanya tampilan. Ikon emoji sementara boleh, tandai TODO ikon custom.
 Tes tiap tahap: screenshot HUD, FPS Lock, FPS Kursor, panel stok, panel Juragan. Laporkan di bawah file ini.
+
+## Tugas skala realistis 1:1 dan kamera sejajar pelanggan (pemilik, 28 Des 14:24 WIB)
+Kamera melayani harus sejajar mata pelanggan, jangan terlalu tinggi seperti melihat dari atas. Semua benda dan NPC dibuat sejajar skala dunia nyata 1:1.
+Patokan skala Roblox: 1 stud = 0,28 meter. Karakter/NPC dewasa tinggi sekitar 5,5-6 stud (155-170 cm), mata sekitar 5,2 stud dari lantai.
+- Tinggi mata kamera melayani = tinggi mata NPC pelanggan, sejajar, bukan di atas kepala. Pemain merasa berdiri di belakang etalase berhadapan dengan pelanggan.
+- Etalase warteg: tinggi meja sekitar 1,1 m (4 stud), kaca etalase sampai sekitar 1,6 m (5,7 stud), baki lauk di ketinggian pinggang-dada, bukan di lantai atau setinggi kepala.
+- Meja makan 0,75 m, kursi duduk 0,45 m, pintu 2,1 m, plafon warteg 3 m, gerobak bakso, motor matic, kulkas minuman, kasir, papan nama, kamar kos: semua ukuran dunia nyata dikonversi 1 stud = 0,28 m.
+- NPC 30 rig: tinggi seragam realistis, jangan ada yang raksasa/kerdil. Pelanggan berdiri di lantai yang sama, mata sejajar kamera.
+- Lauk dan baki: ukuran porsi nyata, baki sekitar 30x20 cm, piring 25 cm, gelas es teh 15 cm. Hitbox mengikuti ukuran baru ini, presisi klik dites ulang.
+- Jarak kamera ke etalase seperti orang berdiri melayani: etalase mengisi pandangan, pelanggan terlihat dari pinggang ke atas di seberang kaca.
+Tes: screenshot mode Lock dan Kursor, garis mata kamera sejajar mata NPC, lauk terbaca, 15 lauk terjangkau crosshair, klik presisi tetap nol selisih. Laporkan ukuran akhir etalase/NPC/kamera dalam stud dan meter.
