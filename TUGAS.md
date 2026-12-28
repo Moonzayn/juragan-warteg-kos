@@ -228,9 +228,10 @@ Terlihat/tercatat:
 
 Tangkapan layar: `docs/uji-tahap1/`.
 
-### Bug lama yang ditemukan dan diperbaiki (sudah ada di `bbbf1ff`)
-- `MelayaniGui` tanpa `ZIndexBehavior`: latar panel menutupi Bon Pesanan, saldo, serta tombol Sajikan dan Keluar.
-- `CuacaClient` memakai `gui` yang tidak pernah dibuat: pill Hari/jam dan efek cuaca tidak pernah jalan.
+### Bug GUI yang terlihat saat uji
+Di `bbbf1ff`, `MelayaniGui` tanpa `ZIndexBehavior` (Bon, saldo, tombol Sajikan/Keluar tertutup) dan `CuacaClient` memakai `gui` yang belum dibuat. Keduanya sudah diperbaiki di commit `e112afc`, jadi commit ini tidak mengubah kode GUI.
+
+**Uji Studio di atas dijalankan dengan skrip `bbbf1ff` + tahap 1, sebelum digabung dengan `e112afc` dan `801fe4d`. Gabungannya baru diuji lewat simulasi.** Masalah tampilan di bawah mungkin sudah berubah oleh kedua commit itu.
 
 ### Masalah yang masih ada
 - Di ukuran jendela uji, baris ketiga Bon Pesanan terpotong oleh bar progres.
