@@ -25,22 +25,35 @@ hud.BackgroundTransparency = 1
 hud.Parent = gui
 local showToast = Tema.Toast(gui, 24)
 
-local money = Tema.Kartu(hud,"UangPasif",UDim2.fromOffset(192,56),UDim2.fromOffset(16,16),false)
-local cashText = Tema.Label(money,"Uang","Rp0",UDim2.new(1,-20,0,29),UDim2.fromOffset(10,2),24,true)
+-- HUD normal gaya mockup: pill uang kiri atas, logo tengah, tombol menu
+-- di bawah pill Hari/jam kanan atas (CuacaClient).
+local logo = Tema.Logo(hud)
+logo.AnchorPoint = Vector2.new(.5, 0)
+logo.Position = UDim2.new(.5, 0, 0, 2)
+local logoScale = Instance.new("UIScale")
+logoScale.Parent = logo
+local money = Tema.Pill(hud,"UangPasif",UDim2.fromOffset(246,54),UDim2.fromOffset(16,16))
+local coinText = Tema.Label(money,"Koin","🪙",UDim2.fromOffset(44,44),UDim2.fromOffset(8,5),30,true)
+local cashText = Tema.Label(money,"Uang","Rp0",UDim2.new(1,-62,1,0),UDim2.fromOffset(54,0),28,true)
+cashText.FontFace = Tema.Font.EkstraTebal
+cashText.TextColor3 = C.TeksTerang
 cashText.TextXAlignment = Enum.TextXAlignment.Left
-local passiveText = Tema.Label(money,"Pasif","Rp0/dtk pasif",UDim2.new(1,-20,0,20),UDim2.fromOffset(10,32),15)
-passiveText.TextXAlignment = Enum.TextXAlignment.Left
-local levelCard = Tema.Kartu(hud,"LevelXP",UDim2.fromOffset(192,52),UDim2.fromOffset(16,80),false)
+local passiveText = Tema.Label(hud,"Pasif","Rp0/dtk pasif",UDim2.fromOffset(170,24),UDim2.fromOffset(16,76),14,true)
+passiveText.BackgroundColor3 = C.HintLatar
+passiveText.BackgroundTransparency = .3
+passiveText.TextColor3 = C.TeksTerang
+Tema.Sudut(passiveText, Tema.Radius.Pil)
+local levelCard = Tema.Kartu(hud,"LevelXP",UDim2.fromOffset(220,52),UDim2.fromOffset(16,106),false)
 local hudLevel = Tema.Label(levelCard,"Level","Level 1",UDim2.new(1,-20,0,22),UDim2.fromOffset(10,3),16,true)
 hudLevel.TextXAlignment = Enum.TextXAlignment.Left
 local _, hudXP = Tema.Bar(levelCard,"XP",UDim2.new(1,-20,0,10),UDim2.fromOffset(10,28))
-local reputation = Tema.Kartu(hud,"ReputasiRebirth",UDim2.fromOffset(200,44),UDim2.new(),false)
+local reputation = Tema.Kartu(hud,"ReputasiRebirth",UDim2.fromOffset(220,40),UDim2.fromOffset(16,164),false)
 local reputationText = Tema.Label(reputation,"Nilai","",UDim2.fromScale(1,1),UDim2.new(),15,true)
-local menuButton = Tema.BuatTombol(hud,"MenuJuragan","Juragan (J)",UDim2.fromOffset(110,44),UDim2.new(),"Sekunder")
-local dailyShortcut = Tema.BuatTombol(hud,"Harian","Harian",UDim2.fromOffset(78,44),UDim2.new(),"Hantu")
-local settingsShortcut = Tema.BuatTombol(hud,"Setting","Setting",UDim2.fromOffset(82,44),UDim2.new(),"Hantu")
+local menuButton = Tema.BuatTombol(hud,"MenuJuragan","Juragan (J)",UDim2.fromOffset(118,46),UDim2.new(),"Sekunder")
+local dailyShortcut = Tema.BuatTombol(hud,"Harian","Harian",UDim2.fromOffset(84,46),UDim2.new(),"Hantu")
+local settingsShortcut = Tema.BuatTombol(hud,"Setting","Setting",UDim2.fromOffset(88,46),UDim2.new(),"Hantu")
 
-local settings = Tema.Kartu(gui,"SettingJuragan",UDim2.fromOffset(260,116),UDim2.new(1,-16,0,76),true)
+local settings = Tema.Kartu(gui,"SettingJuragan",UDim2.fromOffset(260,116),UDim2.new(1,-16,0,122),true)
 settings.AnchorPoint = Vector2.new(1,0)
 settings.Visible = false
 Tema.Label(settings,"Judul","Pengaturan",UDim2.new(1,-66,0,48),UDim2.fromOffset(12,0),20,true)
@@ -68,13 +81,14 @@ panelScale.Parent = panel
 local header = Instance.new("Frame")
 header.Name = "Kepala"
 header.Size = UDim2.new(1,0,0,66)
-header.BackgroundColor3 = C.DaunGelap
+header.BackgroundColor3 = C.PilHijau
 header.BorderSizePixel = 0
 header.Parent = panel
 Tema.Sudut(header,Tema.Radius.Panel)
 Tema.Gradien(header, Color3.fromRGB(150, 165, 155))
 local title = Tema.Label(header,"Judul","Usaha Juragan",UDim2.new(1,-76,0,32),UDim2.fromOffset(16,5),25,true)
-title.TextColor3, title.TextXAlignment = C.Kertas, Enum.TextXAlignment.Left
+title.FontFace = Tema.Font.Logo
+title.TextColor3, title.TextXAlignment = C.TulisanLogo, Enum.TextXAlignment.Left
 local panelMoney = Tema.Label(header,"Saldo","",UDim2.new(1,-76,0,24),UDim2.fromOffset(16,38),16,true)
 panelMoney.TextColor3, panelMoney.TextXAlignment = C.Kertas, Enum.TextXAlignment.Left
 local close = Tema.BuatTombol(header,"Tutup","×",UDim2.fromOffset(48,48),UDim2.new(1,-56,0,8),"Hantu")
@@ -217,13 +231,13 @@ local lastCash
 local profit
 local function showCashGain(amount)
 	if profit then profit:Destroy() end
-	local label = Tema.Label(hud,"UangMasuk","+"..Tema.Rupiah(amount),UDim2.fromOffset(168,26),UDim2.fromOffset(18,138),20,true)
+	local label = Tema.Label(hud,"UangMasuk","+"..Tema.Rupiah(amount),UDim2.fromOffset(168,26),UDim2.fromOffset(18,212),20,true)
 	label.TextColor3 = C.DaunGelap
 	label.BackgroundColor3 = C.Kertas
 	label.BackgroundTransparency = .15
 	Tema.Sudut(label,Tema.Radius.Pil)
 	profit = label
-	Tema.Animasikan(label,.18,{Position=UDim2.fromOffset(18,124)})
+	Tema.Animasikan(label,.18,{Position=UDim2.fromOffset(18,198)})
 	task.delay(.62,function()
 		if profit ~= label then return end
 		Tema.Animasikan(label,.18,{TextTransparency=1,BackgroundTransparency=1}).Completed:Once(function()
@@ -331,13 +345,19 @@ player:GetAttributeChangedSignal("SedangMelayani"):Connect(function() setMenu(fa
 
 local function resize()
 	local size = hud.AbsoluteSize
-	local edge = size.X<650 and 16 or 24
-	local narrow = size.X<650
-	reputation.AnchorPoint = narrow and Vector2.zero or Vector2.new(.5,0)
-	reputation.Position = narrow and UDim2.fromOffset(16,140) or UDim2.new(.5,0,0,edge)
-	menuButton.Position = UDim2.new(1,-110-edge,0,edge)
-	dailyShortcut.Position = narrow and UDim2.new(1,-78-edge,0,edge+52) or UDim2.new(1,-196-edge,0,edge)
-	settingsShortcut.Position = narrow and UDim2.new(1,-82-edge,0,edge+104) or UDim2.new(1,-286-edge,0,edge)
+	local edge = size.X<650 and 12 or 16
+	local desktop = size.X>=1000 and size.Y>=600
+	logo.Visible = desktop
+	logoScale.Scale = math.floor(size.X*.279)/357
+	money.Size = UDim2.fromOffset(desktop and 246 or 206, desktop and 54 or 48)
+	money.Position = UDim2.fromOffset(edge, desktop and 16 or 60)
+	passiveText.Position = UDim2.fromOffset(edge, desktop and 76 or 114)
+	levelCard.Position = UDim2.fromOffset(edge, desktop and 106 or 144)
+	reputation.Position = UDim2.fromOffset(edge, desktop and 164 or 202)
+	-- Tombol menu di bawah pill Hari/jam kanan atas.
+	menuButton.Position = UDim2.new(1,-118-edge,0,64)
+	dailyShortcut.Position = UDim2.new(1,-118-84-8-edge,0,64)
+	settingsShortcut.Position = UDim2.new(1,-118-84-88-16-edge,0,64)
 	panel.Size = UDim2.fromOffset(math.max(0,math.min(900,size.X-2*edge)),math.max(0,math.min(580,size.Y-2*edge)))
 	local panelWidth = panel.Size.X.Offset
 	local cols = panelWidth<500 and 4 or 7
@@ -352,7 +372,7 @@ task.defer(resize)
 local function refresh(data)
 	state = data
 	local cash = Tema.Rupiah(data.Uang)
-	cashText.Text, panelMoney.Text = "🪙 " .. cash, cash
+	cashText.Text, panelMoney.Text = cash, "🪙 " .. cash
 	passiveText.Text = Tema.Rupiah(data.PassivePerSecond).."/dtk pasif"
 	hudLevel.Text = string.format("Level %d  ·  %d/%d XP",data.Level,data.XP,data.XPNeeded)
 	reputationText.Text = string.format("Reputasi %d  ·  Rebirth %d",data.Reputasi,data.Rebirth)
