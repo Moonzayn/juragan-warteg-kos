@@ -47,8 +47,11 @@ local function siapkanLauk(folder, name)
 		-- Use the tray surface so tall dishes do not cover the gap to the next tray.
 		high = Vector3.new(high.X, math.min(high.Y, low.Y + trayHeight), high.Z)
 	end
-	hitbox.Size = high - low
-	hitbox.CFrame = frame * CFrame.new((low + high) * 0.5)
+	-- Aset 3D: ukuran dan posisi hitbox sudah dari Hitbox.csv, jangan dihitung ulang.
+	if not hitbox:GetAttribute("UkuranTetap") then
+		hitbox.Size = high - low
+		hitbox.CFrame = frame * CFrame.new((low + high) * 0.5)
+	end
 	hitbox.Transparency = 1
 	hitbox.Anchored = true
 	hitbox.CanCollide = false

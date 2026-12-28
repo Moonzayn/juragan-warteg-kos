@@ -50,21 +50,22 @@ local CONFIG = {
 	},
 
 	MENU = {
-		NasiPutih = {Nama = "Nasi Putih", Harga = 6, StokAwal = 30, HargaBeliStok = 25, Level = 1, Ikon = "🍚"},
-		TelurBalado = {Nama = "Telur Balado", Harga = 9, StokAwal = 20, HargaBeliStok = 35, Level = 1, Ikon = "🥚"},
-		TempeOrek = {Nama = "Tempe Orek", Harga = 7, StokAwal = 24, HargaBeliStok = 28, Level = 1, Ikon = "TEMPE"},
-		TahuGoreng = {Nama = "Tahu Goreng", Harga = 7, StokAwal = 24, HargaBeliStok = 28, Level = 1, Ikon = "TAHU"},
-		Kangkung = {Nama = "Kangkung", Harga = 8, StokAwal = 20, HargaBeliStok = 32, Level = 2, Ikon = "🥬"},
-		Sambal = {Nama = "Sambal", Harga = 4, StokAwal = 30, HargaBeliStok = 18, Level = 2, Ikon = "🌶"},
-		Kerupuk = {Nama = "Kerupuk", Harga = 4, StokAwal = 35, HargaBeliStok = 18, Level = 2, Ikon = "KRPK"},
-		AyamGoreng = {Nama = "Ayam Goreng", Harga = 14, StokAwal = 18, HargaBeliStok = 48, Level = 3, Ikon = "🍗"},
+		-- Susunan 15 baki aset 3D v1.0 (depan 7, belakang 8).
+		Kangkung = {Nama = "Tumis Kangkung", Harga = 8, StokAwal = 20, HargaBeliStok = 32, Level = 2, Ikon = "🥬"},
 		Perkedel = {Nama = "Perkedel", Harga = 8, StokAwal = 20, HargaBeliStok = 30, Level = 3, Ikon = "PERK"},
-		SayurLodeh = {Nama = "Sayur Lodeh", Harga = 9, StokAwal = 18, HargaBeliStok = 36, Level = 4, Ikon = "LODEH"},
-		IkanGoreng = {Nama = "Ikan Goreng", Harga = 15, StokAwal = 16, HargaBeliStok = 52, Level = 5, Ikon = "🐟"},
+		TempeGoreng = {Nama = "Tempe Goreng", Harga = 7, StokAwal = 24, HargaBeliStok = 28, Level = 1, Ikon = "TEMPE"},
+		AyamGoreng = {Nama = "Ayam Goreng", Harga = 14, StokAwal = 18, HargaBeliStok = 48, Level = 3, Ikon = "🍗"},
 		Rendang = {Nama = "Rendang", Harga = 18, StokAwal = 14, HargaBeliStok = 60, Level = 6, Ikon = "REND"},
-		EsTeh = {Nama = "Es Teh", Harga = 6, StokAwal = 25, HargaBeliStok = 25, Level = 2, Ikon = "🧋"},
-		Kopi = {Nama = "Kopi", Harga = 7, StokAwal = 20, HargaBeliStok = 30, Level = 3, Ikon = "☕"},
-		EsJeruk = {Nama = "Es Jeruk", Harga = 8, StokAwal = 20, HargaBeliStok = 34, Level = 4, Ikon = "🍊"},
+		TelurBalado = {Nama = "Telur Balado", Harga = 9, StokAwal = 20, HargaBeliStok = 35, Level = 1, Ikon = "🥚"},
+		NasiPutih = {Nama = "Nasi Putih", Harga = 6, StokAwal = 30, HargaBeliStok = 25, Level = 1, Ikon = "🍚"},
+		SopSayur = {Nama = "Sop Sayur", Harga = 9, StokAwal = 18, HargaBeliStok = 36, Level = 4, Ikon = "SOP"},
+		TahuGoreng = {Nama = "Tahu Goreng", Harga = 7, StokAwal = 24, HargaBeliStok = 28, Level = 1, Ikon = "TAHU"},
+		IkanKembung = {Nama = "Ikan Kembung", Harga = 15, StokAwal = 16, HargaBeliStok = 52, Level = 5, Ikon = "🐟"},
+		Sambal = {Nama = "Sambal Terasi", Harga = 4, StokAwal = 30, HargaBeliStok = 18, Level = 2, Ikon = "🌶"},
+		TelurDadar = {Nama = "Telur Dadar", Harga = 8, StokAwal = 22, HargaBeliStok = 30, Level = 2, Ikon = "DADAR"},
+		SateUsus = {Nama = "Sate Usus", Harga = 7, StokAwal = 22, HargaBeliStok = 28, Level = 3, Ikon = "SATE"},
+		TerongBalado = {Nama = "Terong Balado", Harga = 8, StokAwal = 20, HargaBeliStok = 32, Level = 4, Ikon = "🍆"},
+		BakwanJagung = {Nama = "Bakwan Jagung", Harga = 5, StokAwal = 30, HargaBeliStok = 20, Level = 2, Ikon = "🌽"},
 	},
 }
 
@@ -262,7 +263,7 @@ local function updateStockVisual(name)
 		local hitbox = object.Hitbox
 		hitbox:SetAttribute("StockHabis", amount <= 0)
 		for _, descendant in ipairs(object:GetDescendants()) do
-			if descendant:IsA("BasePart") and descendant ~= hitbox then
+			if descendant:IsA("BasePart") and descendant ~= hitbox and descendant.Name ~= "Baki" then
 				if savedOriginals[descendant] == nil then
 					savedOriginals[descendant] = descendant.Transparency
 				end
@@ -547,16 +548,23 @@ local function leaveNPC(customer, eatFirst)
 			if not tempat.DiSisiKeluar(kursi.Position) then
 				lewat = gabung(menepi, {tempat.GerbangKeluar}, tempat.Memutar(tempat.GerbangKeluar, kursi.Position))
 			end
-			local ok = Gerak.Jalan(model, gabung(lewat, Gerak.Rute("Meja" .. meja, lewat[#lewat], kursi.Position)),
-				customer.Laju, math.atan2(-arah.X, -arah.Z), {Tunda = 1.5, Tetap = 1})
+			-- Titik makan boleh punya atribut Dekati: datang dari luar bangku, lalu duduk.
+			local dekati = kursi:GetAttribute("Dekati")
+			local tuju = typeof(dekati) == "Vector3" and dekati or kursi.Position
+			local rute = gabung(lewat, Gerak.Rute("Meja" .. meja, lewat[#lewat], tuju))
+			if tuju ~= kursi.Position then table.insert(rute, kursi.Position) end
+			local ok = Gerak.Jalan(model, rute, customer.Laju, math.atan2(-arah.X, -arah.Z), {Tunda = 1.5, Tetap = 1})
 			if ok then
+				model:SetAttribute("Duduk", tuju ~= kursi.Position)
 				setAnimation(model, "Makan")
 				task.wait(math.random(10, 16))
+				model:SetAttribute("Duduk", false)
 				mejaDipakai[meja] = nil
 				model:SetAttribute("Pulang", true) -- client memudarkan di ujung rute
-				local putar = tempat.Memutar(kursi.Position, pulang)
-				Gerak.Jalan(model, gabung(putar, Gerak.Rute("Meja" .. meja .. "Pulang" .. customer.Asal,
-					putar[#putar] or kursi.Position, pulang)), customer.Laju, nil, {Tunda = 6})
+				local putar = tempat.Memutar(tuju, pulang)
+				local keluar = gabung(tuju ~= kursi.Position and {tuju} or {}, putar)
+				Gerak.Jalan(model, gabung(keluar, Gerak.Rute("Meja" .. meja .. "Pulang" .. customer.Asal,
+					keluar[#keluar] or kursi.Position, pulang)), customer.Laju, nil, {Tunda = 6})
 			end
 		else
 			model:SetAttribute("Pulang", true)
@@ -683,23 +691,6 @@ local function spawnCustomer()
 		end
 		table.insert(order, table.remove(pool, pick))
 		if sisaStok > 0 then sisaStok -= 1 end
-	end
-	-- Cuaca panas: pesanan hampir selalu menyertakan minuman berstok.
-	if cuacaSaatIni() == "Panas" and count >= 2 then
-		local minuman = {"EsTeh", "Kopi", "EsJeruk"}
-		local adaMinuman = false
-		for _, name in ipairs(order) do
-			if table.find(minuman, name) then adaMinuman = true break end
-		end
-		if not adaMinuman then
-			for _, name in ipairs(minuman) do
-				if itemObjects[name] and (stocks[name] or 0) > 0 and data.Level >= CONFIG.MENU[name].Level
-					and not table.find(order, name) then
-					order[#order] = name
-					break
-				end
-			end
-		end
 	end
 	local customer = {
 		Id = HttpService:GenerateGUID(false),

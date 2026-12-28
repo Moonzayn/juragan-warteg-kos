@@ -40,6 +40,12 @@ for _, model in CollectionService:GetTagged(TAG) do
 	task.spawn(addRig, model)
 end
 
+-- Rig tanpa lutut: duduk = badan diangkat ke dudukan bangku dan kedua kaki
+-- diayun lurus ke depan dari pinggul (tinggi 1,3 stud di ruang rig).
+local ANGKAT_DUDUK = CFrame.new(0, 0.62, 0)
+local PINGGUL = CFrame.new(0, 1.3, 0)
+local KAKI_DUDUK = PINGGUL * CFrame.Angles(math.rad(85), 0, 0) * PINGGUL:Inverse()
+
 local function sample(frames, time)
 	for index = 2, #frames do
 		local nextFrame = frames[index]
@@ -79,6 +85,10 @@ RunService.PreRender:Connect(function()
 		for _, bone in rig.Bones do
 			-- FBX skin deltas are stored in rig space. Convert each to its imported bone space.
 			local delta = first[bone.Name]:Lerp(second[bone.Name], alpha)
+			if model:GetAttribute("Duduk") then
+				if bone.Name == "LegL" or bone.Name == "LegR" then delta = KAKI_DUDUK end
+				delta = ANGKAT_DUDUK * delta
+			end
 			local target = delta * bone.Rest
 			rig.Targets[bone.Name] = target
 			local parent = rig.Targets[bone.ParentName] or meshFrame
