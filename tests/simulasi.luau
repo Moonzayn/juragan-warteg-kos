@@ -1,0 +1,333 @@
+-- Roblox API tiruan secukupnya + skenario. Dijalankan lewat tests/jalankan.py.
+local waktu, antrean, nomor
+local function jadwal(kapan, benang, ...)
+	nomor += 1
+	table.insert(antrean, {kapan, nomor, benang, table.pack(...)})
+end
+local function lanjut(benang, ...)
+	local ok, err = coroutine.resume(benang, ...)
+	if not ok then error("Error di thread skrip: " .. tostring(err) .. "\n" .. debug.traceback(benang)) end
+end
+local task = {
+	wait = function(t) local awal = waktu; jadwal(waktu + math.max(t or 0, 1 / 60), coroutine.running()); coroutine.yield(); return waktu - awal end,
+	spawn = function(f, ...) local b = coroutine.create(f); lanjut(b, ...); return b end,
+	delay = function(t, f, ...) jadwal(waktu + t, coroutine.create(f), ...) end,
+	defer = function(f, ...) jadwal(waktu, coroutine.create(f), ...) end,
+}
+
+local V = {}
+local function v3(x, y, z) return setmetatable({X = x or 0, Y = y or 0, Z = z or 0}, V) end
+V.__add = function(a, b) return v3(a.X + b.X, a.Y + b.Y, a.Z + b.Z) end
+V.__sub = function(a, b) return v3(a.X - b.X, a.Y - b.Y, a.Z - b.Z) end
+V.__unm = function(a) return v3(-a.X, -a.Y, -a.Z) end
+V.__mul = function(a, b)
+	if type(a) == "number" then a, b = b, a end
+	if type(b) == "number" then return v3(a.X * b, a.Y * b, a.Z * b) end
+	return v3(a.X * b.X, a.Y * b.Y, a.Z * b.Z)
+end
+V.__div = function(a, b) return a * (1 / b) end
+V.__index = function(a, k)
+	if k == "Magnitude" then return math.sqrt(a.X ^ 2 + a.Y ^ 2 + a.Z ^ 2) end
+	if k == "Unit" then return a / a.Magnitude end
+	return V[k]
+end
+function V.Dot(a, b) return a.X * b.X + a.Y * b.Y + a.Z * b.Z end
+function V.Cross(a, b) return v3(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X) end
+function V.Lerp(a, b, t) return a + (b - a) * t end
+function V.Min(a, b) return v3(math.min(a.X, b.X), math.min(a.Y, b.Y), math.min(a.Z, b.Z)) end
+function V.Max(a, b) return v3(math.max(a.X, b.X), math.max(a.Y, b.Y), math.max(a.Z, b.Z)) end
+local Vector3 = {new = v3, zero = v3(), yAxis = v3(0, 1, 0)}
+
+-- CFrame: posisi + tiga sumbu.
+local C = {}
+local function cf(p, r, u, b) return setmetatable({Position = p, R = r or v3(1, 0, 0), U = u or v3(0, 1, 0), B = b or v3(0, 0, 1)}, C) end
+C.__index = function(c, k)
+	if k == "LookVector" then return -c.B elseif k == "RightVector" then return c.R end
+	return C[k]
+end
+local function putar(c, v) return c.R * v.X + c.U * v.Y + c.B * v.Z end
+C.__mul = function(a, b)
+	if getmetatable(b) == V then return a.Position + putar(a, b) end
+	return cf(a.Position + putar(a, b.Position), putar(a, b.R), putar(a, b.U), putar(a, b.B))
+end
+C.__add = function(a, v) return cf(a.Position + v, a.R, a.U, a.B) end
+function C.VectorToObjectSpace(c, v) return v3(v:Dot(c.R), v:Dot(c.U), v:Dot(c.B)) end
+function C.PointToObjectSpace(c, p) return c:VectorToObjectSpace(p - c.Position) end
+function C.ToObjectSpace(c, o) return cf(c:PointToObjectSpace(o.Position), c:VectorToObjectSpace(o.R), c:VectorToObjectSpace(o.U), c:VectorToObjectSpace(o.B)) end
+local CFrame = {
+	new = function(x, y, z) return cf(type(x) == "number" and v3(x, y, z) or x or v3()) end,
+	Angles = function(_, y) return cf(v3(), v3(math.cos(y), 0, -math.sin(y)), v3(0, 1, 0), v3(math.sin(y), 0, math.cos(y))) end,
+	lookAt = function(p, ke) local b = (p - ke).Unit; local r = v3(0, 1, 0):Cross(b).Unit; return cf(p, r, b:Cross(r), b) end,
+}
+
+local function sinyal()
+	local daftar = {}
+	return {
+		Connect = function(_, f) table.insert(daftar, f); return {Disconnect = function() local i = table.find(daftar, f); if i then table.remove(daftar, i) end end} end,
+		Fire = function(_, ...) for _, f in ipairs(table.clone(daftar)) do task.spawn(f, ...) end end,
+	}
+end
+
+local I = {}
+local BAGIAN = {Part = true, MeshPart = true, BasePart = true}
+local SINYAL = {OnServerEvent = true, Triggered = true, PlayerAdded = true, PlayerRemoving = true, Heartbeat = true, PromptGamePassPurchaseFinished = true}
+local function baru(kelas, nama, induk)
+	local o = setmetatable({_p = {Name = nama or kelas, ClassName = kelas}, _anak = {}, _a = {}, _s = {}}, I)
+	if BAGIAN[kelas] then o.CFrame = CFrame.new(); o.Size = v3(1, 1, 1); o.Transparency = 0 end
+	if induk then o.Parent = induk end
+	return o
+end
+I.__index = function(o, k)
+	if I[k] then return I[k] end
+	if o._p[k] ~= nil then return o._p[k] end
+	if SINYAL[k] then o._s[k] = o._s[k] or sinyal(); return o._s[k] end
+	if k == "Position" and o._p.CFrame then return o._p.CFrame.Position end
+	for _, a in ipairs(o._anak) do if a.Name == k then return a end end
+	return nil
+end
+I.__newindex = function(o, k, v)
+	if k == "Parent" then
+		local lama = o._p.Parent
+		if lama then table.remove(lama._anak, table.find(lama._anak, o)) end
+		if v then table.insert(v._anak, o) end
+	elseif k == "Position" then o._p.CFrame = cf(v, o._p.CFrame.R, o._p.CFrame.U, o._p.CFrame.B) return end
+	o._p[k] = v
+end
+function I.IsA(o, k) return o._p.ClassName == k or (k == "BasePart" and BAGIAN[o._p.ClassName] == true) end
+function I.GetChildren(o) return table.clone(o._anak) end
+function I.GetDescendants(o) local h = {}; for _, a in ipairs(o._anak) do table.insert(h, a); for _, c in ipairs(a:GetDescendants()) do table.insert(h, c) end end; return h end
+function I.FindFirstChild(o, n, dalam) for _, a in ipairs(dalam and o:GetDescendants() or o._anak) do if a.Name == n then return a end end end
+I.WaitForChild = function(o, n) return o:FindFirstChild(n) end
+function I.FindFirstChildWhichIsA(o, k, dalam) for _, a in ipairs(dalam and o:GetDescendants() or o._anak) do if a:IsA(k) then return a end end end
+function I.FindFirstChildOfClass(o, k) return o:FindFirstChildWhichIsA(k) end
+function I.SetAttribute(o, k, v) o._a[k] = v end
+function I.GetAttribute(o, k) return o._a[k] end
+function I.GetPivot(o) if o._p.CFrame then return o._p.CFrame end; local b = o.PrimaryPart or o:FindFirstChildWhichIsA("BasePart", true); return b and b.CFrame or CFrame.new() end
+function I.PivotTo(o, c) for _, b in ipairs(o:GetDescendants()) do if b:IsA("BasePart") then b.CFrame = c end end end
+function I.GetBoundingBox(o) local b = o:FindFirstChildWhichIsA("BasePart", true); return b.CFrame, b.Size end
+function I.Clone(o)
+	local n = baru(o.ClassName, o.Name)
+	for k, v in pairs(o._p) do if k ~= "Parent" and k ~= "PrimaryPart" then n._p[k] = v end end
+	for k, v in pairs(o._a) do n._a[k] = v end
+	for _, a in ipairs(o._anak) do a:Clone().Parent = n end
+	return n
+end
+function I.Destroy(o) o.Parent = nil end
+
+local function dunia(opsi)
+	waktu, antrean, nomor = 0, {}, 0
+	local layanan = {}
+	local function L(n) layanan[n] = layanan[n] or baru(n, n); return layanan[n] end
+	local ws, rs, sss, ss = L("Workspace"), L("ReplicatedStorage"), L("ServerScriptService"), L("ServerStorage")
+	rawset(ws, "GetServerTimeNow", function() return 1.8e9 + waktu end)
+	rawset(ws, "Raycast", function(_, awal) return opsi.Halangan and opsi.Halangan(awal) or nil end)
+	rawset(L("RunService"), "IsStudio", function() return true end)
+	rawset(L("HttpService"), "GenerateGUID", function() nomor += 1; return "id" .. nomor end)
+	rawset(L("CollectionService"), "AddTag", function() end)
+	rawset(L("PathfindingService"), "CreatePath", function()
+		return {ComputeAsync = function(s, a, b) task.wait(0.05); s.a, s.b = a, b end, Status = opsi.RuteGagal and {Name = "NoPath"} or "ok",
+			GetWaypoints = function(s) local h = {}; for i = 0, 4 do table.insert(h, {Position = s.a:Lerp(s.b, i / 4)}) end; return h end}
+	end)
+	local pemain = baru("Player", "Tes"); pemain._p.UserId = 1
+	local karakter = baru("Model", "Tes"); baru("Part", "HumanoidRootPart", karakter); baru("Humanoid", "Humanoid", karakter)._p.Health = 100
+	pemain._p.Character = karakter; pemain.Parent = L("Players")
+	rawset(L("Players"), "GetPlayers", function() return {pemain} end)
+	L("Lighting")._p.ClockTime = opsi.Jam or 12
+	local cuaca = baru("Folder", "CuacaState", rs); cuaca:SetAttribute("Cuaca", opsi.Cuaca or "Cerah")
+
+	for _, n in ipairs({"EtalaseWarteg", "MejaKursi", "Kasir", "PiringSaji"}) do baru("Part", n, baru("Model", n, ws)) end
+	local baki = baru("Folder", "BakiLauk", ws)
+	for _, n in ipairs({"NasiPutih","TelurBalado","TempeOrek","TahuGoreng","Kangkung","Sambal","Kerupuk","AyamGoreng","Perkedel","SayurLodeh","IkanGoreng","Rendang","EsTeh","Kopi","EsJeruk"}) do baru("Part", n, baki) end
+	local npc = baru("Folder", "NPCVariants", ss)
+	for i = 1, 30 do local m = baru("Model", string.format("NPC%02d", i), npc); m:SetAttribute("RigNPC", true); baru("MeshPart", "Skin", m) end
+	local titik = baru("Folder", "WartegPoints", ws)
+	local function taruh(n, p, ke) local b = baru("Part", n, titik); b.CFrame = CFrame.lookAt(p, ke) end
+	local sejajar, jarak = opsi.Sejajar, opsi.Jarak or 4
+	for i = 1, 5 do
+		local p = sejajar and v3((i - 1) * jarak, 0, 4) or v3(0, 0, 4 + (i - 1) * jarak)
+		taruh("Queue" .. i, p, p - v3(0, 0, 5))
+		taruh("Eat" .. i, v3(16, 0, 6 + i * 4), v3(20, 0, 6 + i * 4))
+	end
+	taruh("Spawn", v3(8, 0, 45), v3()); taruh("Exit", v3(-25, 0, 45), v3(0, 0, 90)); taruh("ZoneMelayani", v3(), v3(0, 0, 1))
+	if opsi.Map then
+		local motor = baru("Model", "MotorMatic", ws); baru("Part", "Body", motor).CFrame = CFrame.new(-20, 0, 30)
+		local kos = baru("Model", "KosModul1", ws); local b = baru("Part", "Body", kos); b.CFrame = CFrame.new(45, 0, 25); b.Size = v3(16, 10, 16)
+	end
+
+	local remotes = {}
+	local pesan = {}
+	local lingkungan
+	local simpan = {}
+	local tiruanInstance = {new = function(k, induk)
+		local o = baru(k, k, induk)
+		if k == "RemoteEvent" then rawset(o, "FireClient", function(_, _, aksi, data) pesan[aksi] = data; if aksi == "Notify" and opsi.Catat then print(data.Text) end end) end
+		return o
+	end}
+	local enum = setmetatable({}, {__index = function(_, k) return setmetatable({Success = "ok"}, {__index = function(_, j) return k .. j end}) end})
+	local jam = setmetatable({clock = function() return waktu end, time = function() return 1800000000 + math.floor(waktu) end}, {__index = os})
+	for nama in pairs(SUMBER) do
+		local lokasi = (nama == "SkalaWarteg" or nama == "JalurNPC") and rs or sss
+		baru("ModuleScript", nama, lokasi)
+	end
+	local function muat(nama)
+		local f = assert(loadstring(SUMBER[nama], nama))
+		setfenv(f, lingkungan)
+		return f
+	end
+	lingkungan = setmetatable({
+		task = task, Vector3 = Vector3, CFrame = CFrame, Instance = tiruanInstance, Enum = enum, os = jam, workspace = ws,
+		game = {PlaceId = 0, GetService = function(_, n) return L(n) end, BindToClose = function() end},
+		warn = function(...) if not opsi.RuteGagal then print("WARN", ...) end end,
+		print = function() end,
+		require = function(m) if simpan[m.Name] == nil then simpan[m.Name] = muat(m.Name)() end; return simpan[m.Name] end,
+	}, {__index = getfenv(0)})
+	muat("MelayaniServer")()
+	local R = rs.MelayaniRemotes
+	return {
+		Jalur = simpan.JalurNPC, Data = simpan.DataService, Pemain = pemain, Pesan = pesan, Ws = ws, Tipe = simpan.TipePelanggan, Cuaca = cuaca, Lighting = L("Lighting"),
+		Kirim = function(n, ...) R[n].OnServerEvent:Fire(pemain, ...) end,
+		Pelanggan = function() local h = {}; for _, m in ipairs(ws._anak) do if m.Name:sub(1, 10) == "Pelanggan_" then table.insert(h, m) end end; return h end,
+		Maju = function(dt)
+			local batas = waktu + dt
+			while true do
+				local terbaik
+				for i, e in ipairs(antrean) do
+					if e[1] <= batas and (not terbaik or e[1] < antrean[terbaik][1] or (e[1] == antrean[terbaik][1] and e[2] < antrean[terbaik][2])) then terbaik = i end
+				end
+				if not terbaik then break end
+				local e = table.remove(antrean, terbaik)
+				waktu = math.max(waktu, e[1]); lanjut(e[3], table.unpack(e[4], 1, e[4].n))
+			end
+			waktu = batas; L("RunService").Heartbeat:Fire(dt)
+		end,
+	}
+end
+
+local gagal = 0
+local function cek(syarat, teks) if not syarat then gagal += 1 end; print((syarat and "  LULUS  " or "  GAGAL  ") .. teks) end
+
+local function skenario(nama, opsi)
+	print("\n== " .. nama)
+	math.randomseed(opsi.Benih or 7)
+	local d = dunia(opsi)
+	local posisiLama, tipe = {}, {}
+	local stat = {Datang = 0, Dilayani = 0, Maks = 0, Lompat = 0, DekatAntre = math.huge, DekatLain = math.huge, BonPertama = nil, Teks = {}}
+	local tungguBon, bonLama = 0, nil
+	d.Maju(2) -- lewati cooldown awal
+	d.Kirim("RequestStart")
+	if opsi.Level then d.Data.Get(d.Pemain).Level = opsi.Level end
+	local function langkah()
+		d.Maju(0.1)
+		local daftar, kini = d.Pelanggan(), {}
+		stat.Maks = math.max(stat.Maks, #daftar)
+		for _, m in ipairs(daftar) do
+			local j = d.Jalur.Baca(m:GetAttribute("JalurNPC"))
+			local p, yaw = d.Jalur.Contoh(j, 1.8e9 + waktu)
+			kini[m] = {p, yaw}
+			local l = posisiLama[m]
+			if not l then stat.Datang += 1; local t = m:GetAttribute("TipePelanggan"); tipe[t] = (tipe[t] or 0) + 1
+			else
+				if (p - l[1]).Magnitude > 6.2 * 0.1 + 0.02 then stat.Lompat += 1 end
+				local putar = math.abs((yaw - l[2] + math.pi) % (2 * math.pi) - math.pi)
+				stat.Putar = math.max(stat.Putar or 0, math.deg(putar))
+			end
+			local u = m:GetAttribute("Ucapan"); if u then stat.Teks[u] = true end
+		end
+		for i = 1, #daftar do for k = i + 1, #daftar do
+			local a, b = kini[daftar[i]][1], kini[daftar[k]][1]
+			local jarak = (a - b).Magnitude
+			local diAntrean = opsi.Sejajar and (a.Z < 6 and b.Z < 6) or (math.abs(a.X) < 3.2 and math.abs(b.X) < 3.2 and a.Z < 24 and b.Z < 24)
+			if diAntrean then stat.DekatAntre = math.min(stat.DekatAntre, jarak) else stat.DekatLain = math.min(stat.DekatLain, jarak) end
+		end end
+		posisiLama = kini
+		local bon = d.Pesan.Order
+		if bon and not stat.BonPertama then stat.BonPertama = waktu end
+		if bon and bon.Id ~= bonLama then bonLama, tungguBon = bon.Id, 0 end
+		tungguBon += 0.1
+		if bon and opsi.Layani and tungguBon > opsi.Layani and waktu < opsi.Lama then
+			for _, n in ipairs(bon.Items) do
+				if not bon.Taken[n] then d.Kirim("BuyStock", n); d.Kirim("PickItem", n, bon.Id); return end
+			end
+			d.Kirim("ServeOrder", bon.Id); stat.Dilayani += 1; bonLama = nil
+			d.Pesan.Order = nil
+		end
+	end
+	local mulaiLagi = 0
+	while waktu < opsi.Lama do
+		langkah()
+		-- Sesi berakhir sendiri setelah idle 180 dtk; client asli memulai lagi.
+		if waktu - mulaiLagi > 5 and not d.Pemain:GetAttribute("SedangMelayani") then mulaiLagi = waktu; d.Kirim("RequestStart") end
+	end
+	local belum = #d.Pelanggan()
+	d.Kirim("RequestExit")
+	for _ = 1, 900 do langkah() end
+	local ragam = {}; for t, n in pairs(tipe) do table.insert(ragam, t .. "=" .. n) end; table.sort(ragam)
+	print(string.format("  datang %d, dilayani %d, tampil maks %d, bon pertama %.1f dtk, jarak min antrean %.2f / luar %.2f, putar maks/0,1dtk %.0f°", stat.Datang, stat.Dilayani, stat.Maks, stat.BonPertama or -1, stat.DekatAntre, stat.DekatLain, stat.Putar or 0))
+	print("  tipe: " .. table.concat(ragam, ", ") .. "; masih ada saat tutup: " .. belum)
+	cek(stat.Datang > 5, "pelanggan terus datang")
+	cek(stat.Lompat == 0, "tidak ada lompatan posisi (" .. stat.Lompat .. ")")
+	cek(stat.DekatAntre >= 1.8, "tidak menembus di area antrean (min 1,8 stud)")
+	cek((stat.Putar or 0) <= 70, "tidak berputar mendadak")
+	cek(#d.Pelanggan() == 0, "semua NPC bersih 90 dtk setelah tutup (sisa " .. #d.Pelanggan() .. ")")
+	if opsi.Layani then cek(stat.Dilayani > 5, "alur sajikan tetap jalan") end
+	local n = 0; for _ in pairs(stat.Teks) do n += 1 end
+	cek(n > 0, "alasan pergi tampil (" .. n .. " kalimat berbeda)")
+	return stat, tipe
+end
+
+skenario("Siang ramai, dilayani 4 dtk, motor+kos ada", {Lama = 1200, Layani = 4, Map = true, Level = 6, Jam = 12})
+skenario("Siang ramai, dilayani lambat 20 dtk", {Lama = 1200, Layani = 20, Map = true, Level = 6, Jam = 12, Benih = 3})
+skenario("Tidak pernah dilayani (sabar habis)", {Lama = 900, Map = true, Jam = 18})
+for benih = 11, 16 do skenario("Ramai acak, benih " .. benih, {Lama = 900, Layani = benih - 8, Map = true, Level = 6, Jam = 18, Benih = benih}) end
+skenario("Slot rapat 2,2 stud", {Lama = 900, Layani = 6, Map = true, Jarak = 2.2})
+skenario("Antrean sejajar etalase", {Lama = 900, Layani = 6, Map = true, Sejajar = true, Jarak = 3})
+skenario("Tanpa motor/kos, rute pathfinding gagal", {Lama = 900, Layani = 6, RuteGagal = true})
+local cerah = skenario("Cerah siang", {Lama = 1800, Layani = 2, Map = true, Jam = 12, Benih = 5})
+local hujan = skenario("Hujan siang", {Lama = 1800, Layani = 2, Map = true, Jam = 12, Cuaca = "Hujan", Benih = 5})
+local dini = skenario("Dini hari", {Lama = 1800, Layani = 2, Map = true, Jam = 2, Benih = 5})
+print("\n== Jam dan cuaca")
+cek(hujan.Datang < cerah.Datang, string.format("hujan lebih sepi (%d < %d)", hujan.Datang, cerah.Datang))
+cek(dini.Datang < cerah.Datang * 0.6, string.format("dini hari jauh lebih sepi (%d < %d)", dini.Datang, cerah.Datang))
+
+print("\n== Buka-tutup acak")
+do
+	local d = dunia({Map = true, Jam = 12})
+	for _ = 1, 60 do
+		d.Kirim("RequestStart"); for _ = 1, math.random(20, 500) do d.Maju(0.1) end
+		d.Kirim("RequestExit"); for _ = 1, math.random(10, 200) do d.Maju(0.1) end
+	end
+	for _ = 1, 900 do d.Maju(0.1) end
+	cek(#d.Pelanggan() == 0, "tidak ada NPC tersisa setelah 60 kali buka-tutup")
+	d.Kirim("RequestStart"); for _ = 1, 400 do d.Maju(0.1) end
+	cek(d.Pesan.Order ~= nil, "setelah itu pelanggan masih bisa datang dan memesan")
+end
+print("\n== NPC dihapus paksa di tengah jalan")
+do
+	local d = dunia({Map = true, Jam = 12})
+	d.Maju(2); d.Kirim("RequestStart")
+	local dihapus, bonTerakhir, ganti = 0, nil, 0
+	for i = 1, 6000 do
+		d.Maju(0.1)
+		if not d.Pemain:GetAttribute("SedangMelayani") then d.Kirim("RequestStart") end
+		local daftar = d.Pelanggan()
+		if i % 80 == 0 and #daftar > 0 then daftar[math.random(1, #daftar)]:Destroy(); dihapus += 1 end
+		local bon = d.Pesan.Order
+		if bon and bon.Id ~= bonTerakhir then bonTerakhir = bon.Id; ganti += 1 end
+	end
+	cek(ganti > 5, string.format("antrean pulih sendiri (%d NPC dihapus, %d pelanggan tetap sampai depan)", dihapus, ganti))
+end
+
+print("\n== Beban server")
+do
+	local d = dunia({Map = true, Jam = 12})
+	d.Maju(2); d.Kirim("RequestStart")
+	local asli, puncak, total = os.clock, 0, 0
+	for _ = 1, 3000 do
+		if not d.Pemain:GetAttribute("SedangMelayani") then d.Kirim("RequestStart") end
+		local t = asli(); d.Maju(0.1); t = asli() - t
+		puncak = math.max(puncak, t); total += t
+	end
+	print(string.format("  300 dtk game: total %.0f ms, puncak satu langkah %.1f ms (termasuk biaya API tiruan)", total * 1000, puncak * 1000))
+end
+print(gagal == 0 and "\nSEMUA LULUS" or "\n" .. gagal .. " GAGAL")
+if gagal > 0 then error("ada tes gagal") end

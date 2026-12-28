@@ -7,6 +7,10 @@ Game tycoon Roblox: warteg + kos Indonesia, mekanik FPS melayani pelanggan.
 - `src/server/` — Script server (MelayaniServer, JuraganServer)
 - `src/client/` — LocalScript (MelayaniClient, JuraganClient)
 - `src/client/AnimasiNPC/` — pemutar klip NPC dan data klip Jalan, AntreIdle, dan Makan dari FBX
+- `src/shared/JalurNPC.lua` — rumus jalan NPC, dipakai server dan client
+- `src/server/TipePelanggan.lua`, `TempatPelanggan.lua`, `GerakPelanggan.lua` — tipe pelanggan, titik asal/lajur antre, dan rute
+- `src/client/PelangganClient.client.lua` — gerak halus NPC dan ucapan di atas kepala
+- `tests/` — simulasi alur pelanggan tanpa Studio: `python3 tests/jalankan.py /path/ke/luau`
 - `README.txt` — penempatan file di Studio
 
 ## Sinkronisasi Studio

@@ -1,6 +1,7 @@
 local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
 local clips = require(script:WaitForChild("KlipFBX"))
+local Jalur = require(game:GetService("ReplicatedStorage"):WaitForChild("JalurNPC"))
 
 local TAG = "PelangganWartegBerRig"
 local rigs = {}
@@ -67,7 +68,9 @@ RunService.PreRender:Connect(function()
 			end
 		end
 
-		local speed = clipName == "Jalan" and 1.24 or 1
+		-- Klip langkah mengikuti laju jalan supaya kaki tidak meluncur.
+		local laju = model:GetAttribute("LajuJalan")
+		local speed = clipName == "Jalan" and (laju and laju / Jalur.LAJU_ALAMI_KLIP or 1.24) or 1
 		local time = (math.max(0, now - startedAt) * speed) % clip[#clip].Time
 		local first, second, alpha = sample(clip, time)
 		local blend = math.clamp((now - rig.Transition) / 0.16, 0, 1)

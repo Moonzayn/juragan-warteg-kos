@@ -187,3 +187,39 @@ Sesi Linux ini tidak memiliki akses ke instance Studio lokal. Alamat yang diberi
 - Klien menampilkan “Memuat data…” dan menunda mulai otomatis sampai DataLoaded. Jika tiga percobaan gagal, gunakan “Coba muat ulang” atau E di zona kasir. Server membatasi percobaan ulang selama 10 detik, mencegah dua proses baca bersamaan dan tetap memblokir penyimpanan selama gagal.
 - Uji Luau dengan layanan tiruan lulus. Tiga kegagalan menghasilkan nol penulisan. Percobaan ulang memulihkan Rp17.625 level 3. Studio simulasi PlaceId 0 tetap memakai Rp500 tanpa simpan. Tombol dan mulai otomatis diuji di zona tiruan. Kompilasi dan 153 kombinasi tata letak lulus.
 - Belum diuji lewat Rojo atau Studio. Endpoint lokal 58741 tidak terjangkau dari cloud. Saat tes lokal, cocokkan Output [DataService] dengan PlaceId, periksa DataLoaded dan DataLoadFailed, lalu pastikan HUD uang dan jam muncul serta kasir masuk FPS. Belum ada screenshot ulang.
+
+## Pelanggan hidup, tahap 1: datang dengan masuk akal (28 Des 2026)
+
+Status: kode selesai dan lulus simulasi. **Belum dites di Roblox Studio**, karena plugin MCP Studio belum tersambung selama sesi ini. Tahap 2-4 belum dimulai, menunggu tahap 1 lulus di Studio.
+
+### Perubahan
+- **Asal dan tujuan.** Lima tipe pelanggan: pekerja kantoran, mahasiswa, ojek online, ibu belanja, anak kos (`src/server/TipePelanggan.lua`). Mereka datang dari jalan, gang, motor parkir, atau kos, lalu pulang ke arah yang sama. Titik diambil dari `WartegPoints/AsalJalan`, `AsalGang`, `AsalParkir`, `AsalKos` bila ada. Bila tidak ada: jalan = `Spawn`, gang = `Exit`, parkir/kos = model di map yang namanya berawalan Motor/Kos. Asal yang tidak ketemu dilewati, dan bila tidak ada satu pun, pelanggan datang dari jalan.
+- **Jam dan cuaca.** Tipe dan kepadatan mengikuti jam game. Jam 22-06 kini lebih sepi. Aturan lama hujan (+30% sabar, jeda 1,5x) dan panas (minuman) tetap dipakai.
+- **Antrean.** Pelanggan masuk lewat lajur samping, menempati slot setelah kosong, dan maju satu per satu. Yang pergi lewat lajur sisi lain. Tiap perjalanan dicek terhadap jalur NPC lain, lalu ditunda atau digeser bila akan menembus.
+- **Batal.** Alasan tampil di atas kepala: sabar habis, antrean panjang, atau warung berhenti melayani. Batal karena antrean panjang tidak mengurangi reputasi.
+- **Kaki meluncur.** Laju lama 10 stud/detik, sedangkan klip Jalan hanya cocok untuk sekitar 3,2 stud/detik pada kecepatan putar lama. Sekarang lajunya 4,4-5,9 stud/detik dan kecepatan klip mengikuti laju.
+- **Beban.** Server menulis satu atribut per perjalanan; client menggambar posisi tiap frame. Tidak ada lagi CFrame yang dikirim per frame.
+- **Pemulihan.** NPC yang hilang atau macet dibersihkan otomatis (di jalan 120 detik, menuju depan 30 detik).
+
+### Perubahan perilaku yang perlu diketahui
+- Bon Pesanan dan hitungan sabar mulai saat pelanggan sampai di etalase, bukan saat muncul. Pelanggan pertama butuh waktu jalan: 11-16 detik di simulasi, tergantung jarak di map.
+- Kesabaran dasar 85 detik kini dikali 0,85-1,15 menurut tipe. Rumus bayaran, tip, potongan, XP, stok, dan reputasi tidak diubah.
+- Bug lama diperbaiki: pesanan selalu diambil dari beberapa lauk berstok pertama menurut abjad. Sekarang dari semua lauk berstok, dengan kecenderungan menu kesukaan tipe. Rata-rata nilai pesanan bisa berubah.
+
+### Hasil simulasi
+`python3 tests/jalankan.py /path/ke/luau` menjalankan skrip server asli di atas Roblox API tiruan: 15 skenario ditambah buka-tutup acak, hapus paksa, dan ukur beban. Semua lulus.
+- Jarak terdekat di area antrean 1,82 stud, tanpa lompatan posisi atau putaran mendadak.
+- 60 kali buka-tutup tidak menyisakan NPC. 53 NPC dihapus paksa, antrean tetap jalan.
+- Siang selama 30 menit nyata: cerah 323 pelanggan, hujan 227, dini hari 99.
+- Paling banyak 10 NPC tampil bersamaan.
+- Di luar area antrean, NPC masih bisa bersenggolan: 0,41 stud saat antrean sejajar etalase dengan meja tepat di jalur keluar, 1,28 stud pada slot rapat, minimal 1,65 stud di skenario lain.
+
+### Belum terverifikasi, perlu dites di Studio
+1. **Mulai ulang `rojo serve`** karena `default.project.json` bertambah modul `JalurNPC`. Tanpa itu NPC tidak bergerak atau beranimasi.
+2. Output `[MelayaniServer] Asal pelanggan tersedia: ...` memuat Gang, Jalan, Kos, Parkir. Bila Kos/Parkir tidak ada, tambah part `AsalKos`/`AsalParkir`.
+3. Rute mengitari meja dan dinding asli. Peringatan `[GerakPelanggan] Rute ... tidak ditemukan` berarti NPC jalan lurus dan bisa menembus furnitur.
+4. Lajur masuk/keluar tidak menembus benda. Atribut `SisiMasuk` = 1 atau -1 di `WartegPoints` memaksa sisi masuk.
+5. Langkah kaki, halusnya gerakan, pudar saat datang/pulang, dan posisi ucapan di atas kepala.
+6. Ucapan tidak menutupi Bon Pesanan dan label baki; klik 15 lauk tetap tepat.
+7. Penampilan 30 rig belum dicocokkan dengan tipe, jadi ibu belanja bisa memakai rig mana pun. Ojek online berjalan dari motor parkir, belum datang mengendarai motor.
+8. Screenshot dan rekaman belum ada.

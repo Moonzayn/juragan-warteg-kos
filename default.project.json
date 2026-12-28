@@ -9,6 +9,9 @@
       },
       "SkalaWarteg": {
         "$path": "src/shared/SkalaWarteg.lua"
+      },
+      "JalurNPC": {
+        "$path": "src/shared/JalurNPC.lua"
       }
     },
     "ServerScriptService": {

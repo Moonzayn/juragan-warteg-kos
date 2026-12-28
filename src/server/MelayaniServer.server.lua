@@ -18,7 +18,14 @@ local CONFIG = {
 	PATIENCE_SECONDS = 85,
 	SPAWN_INTERVAL_NORMAL = {8, 13},
 	SPAWN_INTERVAL_BUSY = {4, 7},
+	SPAWN_INTERVAL_SEPI = {14, 22},
 	BUSY_HOURS = {{11, 14}, {17, 20}},
+	JAM_SEPI = {{0, 6}, {22, 24}},
+	LAJU_ANTRE = 5, -- sama untuk semua di lajur antre supaya tidak saling susul
+	JEDA_MAJU = 0.15, -- jeda reaksi sebelum maju selangkah
+	TUNGGU_SLOT_DETIK = 5, -- paling lama menunggu slot depan kosong
+	BATAS_JALAN_DETIK = 120, -- lewat ini pelanggan di jalan dianggap macet
+	BATAS_MAJU_DETIK = 30, -- pelanggan depan paling lama segini mencapai etalase
 	PICK_COOLDOWN = 0.22,
 	SERVE_COOLDOWN = 0.8,
 	BUY_COOLDOWN = 0.3,
@@ -66,7 +73,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 local DataStoreService = game:GetService("DataStoreService")
 local Lighting = game:GetService("Lighting")
-local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 local HttpService = game:GetService("HttpService")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -74,6 +80,10 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local DataService = require(ServerScriptService:WaitForChild("DataService", 10))
 local siapkanLauk = require(ServerScriptService:WaitForChild("SiapkanBaki", 10))
 local Skala = require(ReplicatedStorage:WaitForChild("SkalaWarteg", 10))
+local Gerak = require(ServerScriptService:WaitForChild("GerakPelanggan", 10))
+local Tempat = require(ServerScriptService:WaitForChild("TempatPelanggan", 10))
+local Tipe = require(ServerScriptService:WaitForChild("TipePelanggan", 10))
+local CollectionService = game:GetService("CollectionService")
 -- Stok global warteg (satu warteg bersama), persisten antar restart.
 local localPlaytest = RunService:IsStudio() and game.PlaceId == 0
 local stockStore = not localPlaytest and DataStoreService:GetDataStore("JuraganWartegStokV2") or nil
@@ -206,6 +216,14 @@ for index = 1, CONFIG.MAX_QUEUE do
 		or createPoint(points, "Eat" .. index, getPivotPosition(mejaKursi) + right * ((index - 3) * 3), etalasePos)
 end
 
+local tempat = Tempat.Baca(points, queuePoints, spawnPoint, exitPoint)
+do
+	local daftar = {}
+	for nama in pairs(tempat.Asal) do table.insert(daftar, nama) end
+	table.sort(daftar)
+	print("[MelayaniServer] Asal pelanggan tersedia: " .. table.concat(daftar, ", "))
+end
+
 local promptParent = getFirstPart(kasir) or getFirstPart(etalase) or Instance.new("Part")
 local startPrompt = promptParent:FindFirstChild("MulaiMelayaniPrompt") or Instance.new("ProximityPrompt")
 startPrompt.Name = "MulaiMelayaniPrompt"
@@ -221,6 +239,8 @@ local stocks = {}
 local itemObjects = {}
 local activeServer = nil
 local queue = {}
+local perjalanan = {} -- pelanggan yang masih berjalan menuju antrean
+local mejaDipakai = {} -- [index eatPoints] = pelanggan
 local cooldowns = {}
 local savedOriginals = {}
 
@@ -368,61 +388,14 @@ local function setAnimation(model, animationName)
 	end
 end
 
+Gerak.Animasi = setAnimation
+Gerak.Terlarang = tempat.Memotong
+
 local function ensurePrimary(model)
 	if model.PrimaryPart then return model.PrimaryPart end
 	local preferred = model:FindFirstChild("Root", true) or model:FindFirstChild("HumanoidRootPart", true) or getFirstPart(model)
 	if preferred and preferred:IsA("BasePart") then model.PrimaryPart = preferred end
 	return model.PrimaryPart
-end
-
-local movementTweens = {}
-local function moveNPC(model, targetPart, speed)
-	if not model.Parent or not targetPart then return false end
-	local humanoid = model:FindFirstChildOfClass("Humanoid")
-	if humanoid and humanoid.RootPart then
-		humanoid.WalkSpeed = speed or 10
-		humanoid:MoveTo(targetPart.Position)
-		local finished = false
-		local connection
-		connection = humanoid.MoveToFinished:Connect(function()
-			finished = true
-			connection:Disconnect()
-		end)
-		local deadline = os.clock() + 15
-		while model.Parent and not finished and os.clock() < deadline do task.wait(0.1) end
-		return model.Parent ~= nil
-	end
-
-	local primary = ensurePrimary(model)
-	if not primary then return false end
-	for _, descendant in ipairs(model:GetDescendants()) do
-		if descendant:IsA("BasePart") then
-			descendant.Anchored = true
-			descendant.CanCollide = false
-		end
-	end
-	local previous = movementTweens[model]
-	if previous then previous:Cancel() end
-	local start = model:GetPivot()
-	local destination = targetPart.CFrame
-	local offset = destination.Position - start.Position
-	local travel = Vector3.new(offset.X, 0, offset.Z)
-	local facing = travel.Magnitude > 0.05 and CFrame.lookAt(Vector3.zero, travel).Rotation or destination.Rotation
-	local value = Instance.new("NumberValue")
-	local connection = value.Changed:Connect(function(alpha)
-		if not model.Parent then return end
-		local rotation = facing:Lerp(destination.Rotation, math.clamp((alpha - 0.72) / 0.28, 0, 1))
-		if alpha < 0.16 then rotation = start.Rotation:Lerp(facing, alpha / 0.16) end
-		model:PivotTo(CFrame.new(start.Position:Lerp(destination.Position, alpha)) * rotation)
-	end)
-	local tween = TweenService:Create(value, TweenInfo.new(math.max(0.2, offset.Magnitude / (speed or 10)), Enum.EasingStyle.Linear), {Value = 1})
-	movementTweens[model] = tween
-	tween:Play()
-	local result = tween.Completed:Wait()
-	if movementTweens[model] == tween then movementTweens[model] = nil end
-	connection:Disconnect()
-	value:Destroy()
-	return result == Enum.PlaybackState.Completed and model.Parent ~= nil
 end
 
 local function orderComplete(customer)
@@ -447,7 +420,8 @@ end
 local function sendFrontState()
 	if not activeServer then return end
 	local customer = queue[1]
-	if not customer then
+	-- Bon baru muncul setelah pelanggan benar-benar sampai di depan etalase.
+	if not customer or not customer.FrontSince then
 		Event:FireClient(activeServer, "Order", nil)
 		return
 	end
@@ -464,23 +438,60 @@ local function sendFrontState()
 	})
 end
 
+-- Kalimat singkat di atas kepala, digambar PelangganClient.
+local function ucap(customer, teks)
+	if customer.Model.Parent then
+		customer.Model:SetAttribute("Ucapan", teks)
+		customer.Model:SetAttribute("UcapanSejak", workspace:GetServerTimeNow())
+	end
+end
+
+local function ucapAlasan(customer, sebab)
+	local pilihan = Tipe.ALASAN_PERGI[sebab]
+	ucap(customer, pilihan[math.random(1, #pilihan)])
+end
+
+local function mulaiDilayani(customer)
+	if customer.FrontSince then return end
+	-- Kesabaran & tip dihitung sejak pelanggan sampai di depan etalase.
+	-- Hujan: pelanggan lebih sabar (+30%).
+	local sabar = CONFIG.PATIENCE_SECONDS * Tipe.DAFTAR[customer.Tipe].Sabar
+	customer.Patience = math.floor(cuacaSaatIni() == "Hujan" and sabar * 1.3 or sabar)
+	customer.FrontSince = os.clock()
+	customer.FrontSinceServerTime = workspace:GetServerTimeNow()
+	sendFrontState()
+end
+
+-- Tiap pelanggan maju ke slotnya sendiri, yang depan bergerak lebih dulu.
 local function shiftQueue()
 	for index, customer in ipairs(queue) do
-		customer.QueueIndex = index
-		if index == 1 and not customer.FrontSince then
-			-- Kesabaran & tip dihitung sejak pelanggan di depan antrean.
-			-- Hujan: pelanggan lebih sabar (+30%).
-			customer.Patience = cuacaSaatIni() == "Hujan"
-				and math.floor(CONFIG.PATIENCE_SECONDS * 1.3) or CONFIG.PATIENCE_SECONDS
-			customer.FrontSince = os.clock()
-			customer.FrontSinceServerTime = workspace:GetServerTimeNow()
+		if customer.Slot ~= index then
+			local pindah = customer.Slot ~= nil
+			customer.Slot = index
+			task.spawn(function()
+				local model = customer.Model
+				if pindah then task.wait(CONFIG.JEDA_MAJU) end
+				if customer.Done or customer.Slot ~= index then return end
+				-- Masih di lajur masuk: susuri dulu sampai sejajar slotnya.
+				local lajur = tempat.LajurKeSlot((Gerak.Posisi(model)), index)
+				if lajur then
+					if not Gerak.Jalan(model, {lajur}, CONFIG.LAJU_ANTRE, nil,
+						not pindah and {Tunda = 1, Tetap = math.huge} or nil) then return end
+					setAnimation(model, "AntreIdle")
+				end
+				-- Tunggu orang di depan benar-benar meninggalkan slotnya.
+				local batas = os.clock() + CONFIG.TUNGGU_SLOT_DETIK
+				while os.clock() < batas and Gerak.AdaOrang(tempat.Slot[index], tempat.JarakSlot, model) do
+					task.wait(0.1)
+				end
+				if customer.Done or customer.Slot ~= index then return end
+				if Gerak.Jalan(model, {tempat.Slot[index]}, CONFIG.LAJU_ANTRE, tempat.YawAntre)
+					and not customer.Done and customer.Slot == index then
+					setAnimation(model, "AntreIdle")
+					if index == 1 then mulaiDilayani(customer) end
+				end
+			end)
 		end
-		task.spawn(function()
-			setAnimation(customer.Model, "Jalan")
-			if moveNPC(customer.Model, queuePoints[index], 10) then
-				setAnimation(customer.Model, "AntreIdle")
-			end
-		end)
 	end
 	sendFrontState()
 end
@@ -491,25 +502,138 @@ local function removeCustomer(customer)
 	shiftQueue()
 end
 
-local function leaveNPC(customer, destination, eatFirst)
+local function gabung(...)
+	local hasil = {}
+	for _, daftar in ipairs({...}) do
+		for _, titik in ipairs(daftar) do table.insert(hasil, titik) end
+	end
+	return hasil
+end
+
+local function hapusPelanggan(customer)
+	for index, pemakai in pairs(mejaDipakai) do
+		if pemakai == customer then mejaDipakai[index] = nil end
+	end
+	Gerak.Lupakan(customer.Model)
+	if customer.Model.Parent then customer.Model:Destroy() end
+end
+
+-- Pergi dari antrean: menepi ke lajur keluar, makan dulu bila ada tempat,
+-- lalu pulang ke arah asalnya. Model selalu dihapus di akhir.
+local function leaveNPC(customer, eatFirst)
 	customer.Done = true
 	task.spawn(function()
-		if not customer.Model.Parent then return end
-		setAnimation(customer.Model, "Jalan")
+		local model = customer.Model
+		if not model.Parent then return end
+		local pulang = tempat.Pulang[customer.Asal]
+		local menepi = tempat.KeluarAntrean((Gerak.Posisi(model)))
+
+		local meja
 		if eatFirst then
-			moveNPC(customer.Model, destination, 10)
-			if not customer.Model.Parent then return end
-			setAnimation(customer.Model, "Makan")
-			task.wait(math.random(10, 16))
-			setAnimation(customer.Model, "Jalan")
+			local kosong = {}
+			for index = 1, #eatPoints do
+				local pemakai = mejaDipakai[index]
+				if not pemakai or not pemakai.Model.Parent then table.insert(kosong, index) end
+			end
+			if #kosong > 0 then
+				meja = kosong[math.random(1, #kosong)]
+				mejaDipakai[meja] = customer
+			end
 		end
-		moveNPC(customer.Model, exitPoint, 11)
-		if customer.Model.Parent then customer.Model:Destroy() end
+		if meja then
+			local kursi = eatPoints[meja]
+			local arah = kursi.CFrame.LookVector
+			local lewat = menepi
+			if not tempat.DiSisiKeluar(kursi.Position) then
+				lewat = gabung(menepi, {tempat.GerbangKeluar}, tempat.Memutar(tempat.GerbangKeluar, kursi.Position))
+			end
+			local ok = Gerak.Jalan(model, gabung(lewat, Gerak.Rute("Meja" .. meja, lewat[#lewat], kursi.Position)),
+				customer.Laju, math.atan2(-arah.X, -arah.Z), {Tunda = 1.5, Tetap = 1})
+			if ok then
+				setAnimation(model, "Makan")
+				task.wait(math.random(10, 16))
+				mejaDipakai[meja] = nil
+				model:SetAttribute("Pulang", true) -- client memudarkan di ujung rute
+				local putar = tempat.Memutar(kursi.Position, pulang)
+				Gerak.Jalan(model, gabung(putar, Gerak.Rute("Meja" .. meja .. "Pulang" .. customer.Asal,
+					putar[#putar] or kursi.Position, pulang)), customer.Laju, nil, {Tunda = 6})
+			end
+		else
+			model:SetAttribute("Pulang", true)
+			Gerak.Jalan(model, gabung(menepi, {tempat.GerbangKeluar},
+				Gerak.Rute("Pulang" .. customer.Asal, tempat.GerbangKeluar, pulang)), customer.Laju, nil, {Tunda = customer.Bubar and 6 or 1.5, Tetap = 2})
+		end
+		hapusPelanggan(customer)
 	end)
 end
 
+-- Belum masuk antrean: berbalik dan pulang lewat rute keluar.
+local function balikPulang(customer, sebab)
+	customer.Done = true
+	perjalanan[customer] = nil
+	ucapAlasan(customer, sebab)
+	task.spawn(function()
+		customer.Model:SetAttribute("Pulang", true)
+		local posisi = Gerak.Posisi(customer.Model)
+		local titik = {}
+		if customer.DiGerbang then
+			titik = Gerak.Rute("Balik" .. customer.Asal, tempat.Gerbang, tempat.Pulang[customer.Asal])
+		else
+			-- Susuri balik bagian rute datang yang sudah dilewati.
+			local asal = tempat.Asal[customer.Asal]
+			local jarak = (posisi - asal).Magnitude
+			for index = #customer.RuteDatang, 1, -1 do
+				local t = customer.RuteDatang[index]
+				if (t - asal).Magnitude < jarak then table.insert(titik, t) end
+			end
+			table.insert(titik, tempat.Pulang[customer.Asal])
+		end
+		Gerak.Jalan(customer.Model, titik, customer.Laju, nil, {Tunda = 1})
+		hapusPelanggan(customer)
+	end)
+end
+
+local function jumlahPerjalanan()
+	local jumlah = 0
+	for _ in pairs(perjalanan) do jumlah += 1 end
+	return jumlah
+end
+
+local function berangkat(customer)
+	local asal = tempat.Asal[customer.Asal]
+	local rute = Gerak.Rute("Datang" .. customer.Asal, asal, tempat.Gerbang)
+	customer.RuteDatang = rute
+	if customer.Done or not activeServer then
+		perjalanan[customer] = nil
+		hapusPelanggan(customer)
+		return
+	end
+	local model = customer.Model
+	local arah = rute[1] - asal
+	Gerak.Siapkan(model, asal, math.atan2(-arah.X, -arah.Z))
+	setAnimation(model, "AntreIdle")
+	model.Parent = workspace
+	task.defer(function() CollectionService:AddTag(model, "PelangganWarteg") end) -- setelah jalur ditulis
+	local tiba = Gerak.Jalan(model, rute, customer.Laju, nil, {Tunda = 8, Singgah = true})
+	if customer.Done then return end
+	perjalanan[customer] = nil
+	if not tiba or not activeServer then
+		hapusPelanggan(customer)
+		return
+	end
+	customer.DiGerbang = true
+	-- Yang buru-buru batal kalau antrean sudah panjang. Tanpa penalti reputasi.
+	if #queue >= 3 and math.random() < Tipe.DAFTAR[customer.Tipe].BatalAntre then
+		balikPulang(customer, "Panjang")
+		return
+	end
+	table.insert(queue, customer)
+	shiftQueue()
+end
+
 local function spawnCustomer()
-	if not activeServer or #queue >= CONFIG.MAX_QUEUE then return end
+	-- Yang masih di jalan ikut dihitung, jadi slot antrean selalu cukup.
+	if not activeServer or #queue + jumlahPerjalanan() >= CONFIG.MAX_QUEUE then return end
 	local data = DataService.Get(activeServer)
 	if not data then return end
 	local available = {}
@@ -521,11 +645,17 @@ local function spawnCustomer()
 	if not template then return end
 	local model = template:Clone()
 	model.Name = "Pelanggan_" .. HttpService:GenerateGUID(false)
-	model.Parent = workspace
 	ensurePrimary(model)
-	model:PivotTo(spawnPoint.CFrame)
+	local tipe = Tipe.Pilih(Lighting.ClockTime, cuacaSaatIni(), math.random())
+	local info = Tipe.DAFTAR[tipe]
+	local pilihanAsal = {}
+	for _, nama in ipairs(info.Asal) do
+		if tempat.Asal[nama] then table.insert(pilihanAsal, nama) end
+	end
+	local asal = pilihanAsal[math.random(1, math.max(1, #pilihanAsal))] or "Jalan"
+	model:SetAttribute("TipePelanggan", tipe)
 
-	local count = math.min(math.random(2, 4), #available)
+	local count = math.min(math.random(info.Jumlah[1], info.Jumlah[2]), #available)
 	local order = {}
 	-- Utamakan item berstok supaya pesanan selalu bisa diselesaikan.
 	local stocked, empty = {}, {}
@@ -533,14 +663,26 @@ local function spawnCustomer()
 		table.insert((stocks[name] or 0) > 0 and stocked or empty, name)
 	end
 	local pool = {}
+	-- Menu kesukaan tipe ini didahulukan pada 60% pilihan.
+	local suka = {}
+	for _, name in ipairs(stocked) do
+		if table.find(info.Suka, name) then table.insert(suka, name) end
+	end
 	for _, name in ipairs(stocked) do table.insert(pool, name) end
 	for _, name in ipairs(empty) do table.insert(pool, name) end
-	local pickFrom = math.min(#stocked, count)
+	-- Pilih acak dari seluruh lauk berstok; yang kosong hanya bila terpaksa.
+	local sisaStok = #stocked
 	for _ = 1, count do
-		local limit = pickFrom > 0 and pickFrom or #pool
-		local pick = math.random(1, limit)
+		local pick
+		if #suka > 0 and math.random() < 0.6 then
+			pick = table.find(pool, table.remove(suka, math.random(1, #suka)))
+		else
+			pick = math.random(1, sisaStok > 0 and sisaStok or #pool)
+			local indexSuka = table.find(suka, pool[pick])
+			if indexSuka then table.remove(suka, indexSuka) end
+		end
 		table.insert(order, table.remove(pool, pick))
-		if pickFrom > 0 then pickFrom -= 1 end
+		if sisaStok > 0 then sisaStok -= 1 end
 	end
 	-- Cuaca panas: pesanan hampir selalu menyertakan minuman berstok.
 	if cuacaSaatIni() == "Panas" and count >= 2 then
@@ -570,19 +712,12 @@ local function spawnCustomer()
 		FrontSince = nil,
 		FrontSinceServerTime = nil,
 		Done = false,
-		QueueIndex = #queue + 1,
+		Tipe = tipe,
+		Asal = asal,
+		Laju = info.Laju * (0.95 + math.random() * 0.1),
 	}
-	table.insert(queue, customer)
-	setAnimation(model, "Jalan")
-	if #queue == 1 then
-		shiftQueue()
-	else
-		task.spawn(function()
-			if moveNPC(model, queuePoints[customer.QueueIndex], 10) then
-				setAnimation(model, "AntreIdle")
-			end
-		end)
-	end
+	perjalanan[customer] = os.clock()
+	task.spawn(berangkat, customer)
 end
 
 local function beginService(player)
@@ -629,9 +764,20 @@ local function endService(player)
 	player:SetAttribute("SedangMelayani", false)
 	Event:FireClient(player, "Service", {Active = false})
 	for _, customer in ipairs(queue) do
-		leaveNPC(customer, exitPoint, false)
+		ucapAlasan(customer, "Tutup")
+		customer.Bubar = true
+		customer.Laju = CONFIG.LAJU_ANTRE -- bubar beriringan, tidak saling susul
+		leaveNPC(customer, false)
 	end
 	table.clear(queue)
+	for customer in pairs(table.clone(perjalanan)) do
+		if customer.Model.Parent then
+			balikPulang(customer, "Tutup")
+		else
+			customer.Done = true -- belum tampil; dibersihkan di berangkat()
+			perjalanan[customer] = nil
+		end
+	end
 end
 
 -- Pelayan aktif tidak boleh terkunci: mati, jauh, idle, atau keluar = sesi berakhir.
@@ -668,7 +814,7 @@ PickItem.OnServerEvent:Connect(function(player, itemName, customerId)
 	local customer = queue[1]
 	local data = DataService.Get(player)
 	if not info or not customer or not data or data.Level < info.Level then return end
-	if customer.Id ~= customerId then return end -- pelanggan sudah berganti
+	if customer.Id ~= customerId or not customer.FrontSince then return end -- berganti / belum sampai
 	local object = itemObjects[itemName]
 	local part = object and object:FindFirstChild("Hitbox")
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
@@ -711,7 +857,7 @@ ServeOrder.OnServerEvent:Connect(function(player, customerId)
 	if not isInsideZone(player) then return end
 	local customer = queue[1]
 	local data = DataService.Get(player)
-	if not customer or not data or customer.Id ~= customerId or plateCount(customer) < 1 then return end
+	if not customer or not data or customer.Id ~= customerId or not customer.FrontSince or plateCount(customer) < 1 then return end
 	commitCooldown(player, "Serve")
 	lastActionAt[player] = os.clock()
 
@@ -757,8 +903,8 @@ ServeOrder.OnServerEvent:Connect(function(player, customerId)
 	else
 		notify(player, string.format("Dibayar Rp%d • Tip Rp%d • +%d XP", bersih, tip, xpGain), "Success")
 	end
+	leaveNPC(customer, true)
 	removeCustomer(customer)
-	leaveNPC(customer, eatPoints[math.random(1, #eatPoints)], true)
 end)
 
 BuyStock.OnServerEvent:Connect(function(player, itemName)
@@ -817,14 +963,32 @@ RunService.Heartbeat:Connect(function()
 	local now = os.clock()
 	if now - lastPatienceCheck < 0.25 then return end
 	lastPatienceCheck = now
+	-- Pemulihan: yang hilang di jalan atau macet tidak boleh memblokir antrean.
+	for customer, sejak in pairs(perjalanan) do
+		if now - sejak > CONFIG.BATAS_JALAN_DETIK then
+			customer.Done = true
+			perjalanan[customer] = nil
+			hapusPelanggan(customer)
+		end
+	end
 	local customer = queue[1]
+	if customer and not customer.FrontSince then
+		if not customer.Model.Parent then
+			customer.Done = true
+			removeCustomer(customer)
+			return
+		end
+		customer.JadiDepan = customer.JadiDepan or now
+		if now - customer.JadiDepan > CONFIG.BATAS_MAJU_DETIK then mulaiDilayani(customer) end
+	end
 	if customer and customer.FrontSince and now - customer.FrontSince >= (customer.Patience or CONFIG.PATIENCE_SECONDS) then
 		table.remove(queue, 1)
 		if activeServer then
 			DataService.AddReputation(activeServer, -2)
 			notify(activeServer, "Pelanggan kehabisan kesabaran. Reputasi -2", "Error")
 		end
-		leaveNPC(customer, exitPoint, false)
+		ucapAlasan(customer, "Habis")
+		leaveNPC(customer, false)
 		shiftQueue()
 	end
 end)
@@ -841,12 +1005,15 @@ end)
 
 task.spawn(function()
 	while true do
-		local busy = false
 		local hour = Lighting.ClockTime
-		for _, range in ipairs(CONFIG.BUSY_HOURS) do
-			if hour >= range[1] and hour < range[2] then busy = true break end
+		local function dalamJam(daftar)
+			for _, range in ipairs(daftar) do
+				if hour >= range[1] and hour < range[2] then return true end
+			end
+			return false
 		end
-		local interval = busy and CONFIG.SPAWN_INTERVAL_BUSY or CONFIG.SPAWN_INTERVAL_NORMAL
+		local interval = dalamJam(CONFIG.BUSY_HOURS) and CONFIG.SPAWN_INTERVAL_BUSY
+			or (dalamJam(CONFIG.JAM_SEPI) and CONFIG.SPAWN_INTERVAL_SEPI or CONFIG.SPAWN_INTERVAL_NORMAL)
 		local jeda = math.random(interval[1], interval[2])
 		if cuacaSaatIni() == "Hujan" then jeda = math.floor(jeda * 1.5) end
 		task.wait(jeda)
