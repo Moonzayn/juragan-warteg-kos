@@ -22,7 +22,6 @@ local CONFIG = {
 	PICK_COOLDOWN = 0.22,
 	SERVE_COOLDOWN = 0.8,
 	BUY_COOLDOWN = 0.3,
-	MAX_SERVICE_DISTANCE = 18,
 	MAX_ITEM_DISTANCE = 30,
 	IDLE_TIMEOUT = 180,
 	RESTOCK_AMOUNT = 10,
@@ -65,6 +64,7 @@ local HttpService = game:GetService("HttpService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local DataService = require(ServerScriptService:WaitForChild("DataService", 10))
+local siapkanLauk = require(ServerScriptService:WaitForChild("SiapkanBaki", 10))
 -- Stok global warteg (satu warteg bersama), persisten antar restart.
 local localPlaytest = RunService:IsStudio() and game.PlaceId == 0
 local stockStore = not localPlaytest and DataStoreService:GetDataStore("JuraganWartegStokV2") or nil
@@ -181,7 +181,6 @@ startPrompt.Parent = promptParent
 
 local stocks = {}
 local itemObjects = {}
-local stockLabels = {}
 local activeServer = nil
 local queue = {}
 local cooldowns = {}
@@ -198,47 +197,17 @@ local function allMenuNamesForLevel(level)
 	return result
 end
 
-local function createStockLabel(name, object)
-	local adornee = getFirstPart(object)
-	if not adornee then return end
-	local gui = adornee:FindFirstChild("StockGui") or Instance.new("BillboardGui")
-	gui.Name = "StockGui"
-	gui.Size = UDim2.fromOffset(120, 42)
-	gui.StudsOffset = Vector3.new(0, 0.9, 0)
-	gui.AlwaysOnTop = false
-	gui.Enabled = false
-	gui.MaxDistance = 45
-	gui.Adornee = adornee
-	gui.Parent = adornee
-	local label = gui:FindFirstChild("Label") or Instance.new("TextLabel")
-	label.Name = "Label"
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
-	label.BackgroundTransparency = 0.15
-	label.TextColor3 = Color3.new(1, 1, 1)
-	label.Font = Enum.Font.GothamBold
-	label.TextScaled = true
-	label.Parent = gui
-	stockLabels[name] = label
-end
-
 local function updateStockVisual(name)
 	local object = itemObjects[name]
 	local amount = stocks[name] or 0
-	if stockLabels[name] then
-		stockLabels[name].Text = string.format("%s  •  %d", name, amount)
-		stockLabels[name].BackgroundColor3 = amount > 0 and Color3.fromRGB(30, 105, 45) or Color3.fromRGB(130, 35, 35)
-	end
 	if object then
-		local parts = object:GetDescendants()
-		if object:IsA("BasePart") then table.insert(parts, object) end
-		for _, descendant in ipairs(parts) do
-			if descendant:IsA("BasePart") then
+		local hitbox = object.Hitbox
+		hitbox:SetAttribute("StockHabis", amount <= 0)
+		for _, descendant in ipairs(object:GetDescendants()) do
+			if descendant:IsA("BasePart") and descendant ~= hitbox then
 				if savedOriginals[descendant] == nil then
 					savedOriginals[descendant] = descendant.Transparency
-			end
-				descendant:SetAttribute("ServingItem", name)
-				descendant:SetAttribute("StockHabis", amount <= 0)
+				end
 				descendant.Transparency = amount > 0 and savedOriginals[descendant] or math.max(savedOriginals[descendant], 0.72)
 			end
 		end
@@ -246,13 +215,12 @@ local function updateStockVisual(name)
 end
 
 for name, info in pairs(CONFIG.MENU) do
-	local object = bakiFolder:FindFirstChild(name)
+	local object = siapkanLauk(bakiFolder, name)
 	if not object then
 		warn("[MelayaniServer] BakiLauk tidak memiliki objek bernama " .. name .. ", item dinonaktifkan.")
 	else
 		itemObjects[name] = object
 		stocks[name] = info.StokAwal
-		createStockLabel(name, object)
 		updateStockVisual(name)
 	end
 end
@@ -324,10 +292,13 @@ local function commitCooldown(player, action)
 end
 local lastActionAt = {}
 
-local function isNearStation(player)
+local function isInsideZone(player)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
-	return root and (root.Position - zonePoint.Position).Magnitude <= CONFIG.MAX_SERVICE_DISTANCE
+	if not root then return false end
+	local offset = zonePoint.CFrame:PointToObjectSpace(root.Position)
+	local half = zonePoint.Size * 0.5
+	return math.abs(offset.X) <= half.X and math.abs(offset.Y) <= half.Y and math.abs(offset.Z) <= half.Z
 end
 
 local function setAnimation(model, animationName)
@@ -416,65 +387,6 @@ local function moveNPC(model, targetPart, speed)
 	return result == Enum.PlaybackState.Completed and model.Parent ~= nil
 end
 
-local function getHead(model)
-	local head = model:FindFirstChild("Head", true)
-	if head and head:IsA("BasePart") then return head end
-	return ensurePrimary(model)
-end
-
-local function updateBubble(customer, protest)
-	if not customer.Model.Parent then return end
-	local head = getHead(customer.Model)
-	if not head then return end
-	local gui = head:FindFirstChild("PesananBubble") or Instance.new("BillboardGui")
-	gui.Name = "PesananBubble"
-	gui.Size = UDim2.fromOffset(260, 40 + #customer.Order * 30)
-	gui.StudsOffset = Vector3.new(0, 3.3, 0)
-	gui.AlwaysOnTop = true
-	gui.MaxDistance = 65
-	gui.Adornee = head
-	gui.Parent = head
-	local frame = gui:FindFirstChild("Frame") or Instance.new("Frame")
-	frame.Name = "Frame"
-	frame.Size = UDim2.fromScale(1, 1)
-	frame.BackgroundColor3 = Color3.fromRGB(255, 248, 225)
-	frame.BackgroundTransparency = 0.05
-	frame.BorderSizePixel = 0
-	frame.Parent = gui
-	local corner = frame:FindFirstChildOfClass("UICorner") or Instance.new("UICorner", frame)
-	corner.CornerRadius = UDim.new(0, 14)
-	for _, child in ipairs(frame:GetChildren()) do
-		if child:IsA("TextLabel") then child:Destroy() end
-	end
-	for index, itemName in ipairs(customer.Order) do
-		local label = Instance.new("TextLabel")
-		label.Size = UDim2.new(1, -16, 0, 27)
-		label.Position = UDim2.fromOffset(8, 7 + (index - 1) * 29)
-		label.BackgroundTransparency = 1
-		label.TextXAlignment = Enum.TextXAlignment.Left
-		label.Font = Enum.Font.GothamBold
-		label.TextSize = 16
-		label.TextColor3 = customer.Taken[itemName] and Color3.fromRGB(31, 145, 57) or Color3.fromRGB(45, 38, 30)
-		label.Text = string.format("%s  %s  %s", customer.Taken[itemName] and "✓" or "○", CONFIG.MENU[itemName].Ikon, itemName)
-		label.Parent = frame
-	end
-	if protest then
-		local label = Instance.new("TextLabel")
-		label.Size = UDim2.new(1, -16, 0, 28)
-		label.Position = UDim2.fromOffset(8, 7 + #customer.Order * 29)
-		label.BackgroundTransparency = 1
-		label.TextColor3 = Color3.fromRGB(190, 35, 35)
-		label.Font = Enum.Font.GothamBold
-		label.TextSize = 15
-		label.Text = protest
-		label.Parent = frame
-		gui.Size = gui.Size + UDim2.fromOffset(0, 28)
-		task.delay(2, function()
-			if customer.Model.Parent and not customer.Done then updateBubble(customer) end
-		end)
-	end
-end
-
 local function orderComplete(customer)
 	for _, itemName in ipairs(customer.Order) do
 		if not customer.Taken[itemName] then return false end
@@ -528,8 +440,6 @@ local function leaveNPC(customer, destination, eatFirst)
 	customer.Done = true
 	task.spawn(function()
 		if not customer.Model.Parent then return end
-		local bubble = getHead(customer.Model) and getHead(customer.Model):FindFirstChild("PesananBubble")
-		if bubble then bubble:Destroy() end
 		setAnimation(customer.Model, "Jalan")
 		if eatFirst then
 			moveNPC(customer.Model, destination, 10)
@@ -589,7 +499,6 @@ local function spawnCustomer()
 		QueueIndex = #queue + 1,
 	}
 	table.insert(queue, customer)
-	updateBubble(customer)
 	setAnimation(model, "Jalan")
 	if #queue == 1 then
 		shiftQueue()
@@ -617,11 +526,12 @@ local function beginService(player)
 		notify(player, "Tempat melayani sedang dipakai pemain lain.", "Error")
 		return
 	end
-	if not isNearStation(player) then
+	if not isInsideZone(player) then
 		notify(player, "Dekati area belakang etalase terlebih dahulu.", "Error")
 		return
 	end
 	activeServer = player
+	startPrompt.Enabled = false
 	lastActionAt[player] = os.clock()
 	player:SetAttribute("SedangMelayani", true)
 	Event:FireClient(player, "Service", {Active = true, Camera = cameraPoint.CFrame})
@@ -633,6 +543,7 @@ end
 local function endService(player)
 	if activeServer ~= player then return end
 	activeServer = nil
+	startPrompt.Enabled = true
 	player:SetAttribute("SedangMelayani", false)
 	Event:FireClient(player, "Service", {Active = false})
 	for _, customer in ipairs(queue) do
@@ -644,14 +555,14 @@ end
 -- Pelayan aktif tidak boleh terkunci: mati, jauh, idle, atau keluar = sesi berakhir.
 task.spawn(function()
 	while true do
-		task.wait(1)
+		task.wait(0.25)
 		local player = activeServer
 		if player then
 			local character = player.Character
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 			local idle = os.clock() - (lastActionAt[player] or 0) > CONFIG.IDLE_TIMEOUT
 			if player.Parent ~= Players or not humanoid or humanoid.Health <= 0
-				or not isNearStation(player) or idle then
+				or not isInsideZone(player) or idle then
 				endService(player)
 			end
 		end
@@ -670,14 +581,14 @@ RequestExit.OnServerEvent:Connect(endService)
 PickItem.OnServerEvent:Connect(function(player, itemName, customerId)
 	if player ~= activeServer or type(itemName) ~= "string" or type(customerId) ~= "string" then return end
 	if not cooldownReady(player, "Pick", CONFIG.PICK_COOLDOWN) then return end
-	if not isNearStation(player) then return end
+	if not isInsideZone(player) then return end
 	local info = CONFIG.MENU[itemName]
 	local customer = queue[1]
 	local data = DataService.Get(player)
 	if not info or not customer or not data or data.Level < info.Level then return end
 	if customer.Id ~= customerId then return end -- pelanggan sudah berganti
 	local object = itemObjects[itemName]
-	local part = object and getFirstPart(object)
+	local part = object and object:FindFirstChild("Hitbox")
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	if not part or not root or (root.Position - part.Position).Magnitude > CONFIG.MAX_ITEM_DISTANCE then return end
 	commitCooldown(player, "Pick")
@@ -692,7 +603,6 @@ PickItem.OnServerEvent:Connect(function(player, itemName, customerId)
 		customer.Wrong += 1
 		local protests = {"Bukan itu pesananku!", "Aduh, lauknya salah!", "Yang benar dong, Juragan!"}
 		local protest = protests[math.random(1, #protests)]
-		updateBubble(customer, protest)
 		Event:FireClient(player, "Wrong", {Text = protest})
 		sendFrontState()
 		return
@@ -702,7 +612,6 @@ PickItem.OnServerEvent:Connect(function(player, itemName, customerId)
 	updateStockVisual(itemName)
 	broadcastStock(itemName)
 	queueStockSave()
-	updateBubble(customer)
 	Event:FireClient(player, "Correct", {Name = itemName})
 	sendFrontState()
 end)
@@ -710,7 +619,7 @@ end)
 ServeOrder.OnServerEvent:Connect(function(player, customerId)
 	if player ~= activeServer or type(customerId) ~= "string" then return end
 	if not cooldownReady(player, "Serve", CONFIG.SERVE_COOLDOWN) then return end
-	if not isNearStation(player) then return end
+	if not isInsideZone(player) then return end
 	local customer = queue[1]
 	local data = DataService.Get(player)
 	if not customer or not data or customer.Id ~= customerId or not orderComplete(customer) then return end
@@ -744,7 +653,7 @@ end)
 BuyStock.OnServerEvent:Connect(function(player, itemName)
 	if player ~= activeServer or type(itemName) ~= "string" then return end
 	if not cooldownReady(player, "Buy", CONFIG.BUY_COOLDOWN) then return end
-	if not isNearStation(player) then return end
+	if not isInsideZone(player) then return end
 	local info = CONFIG.MENU[itemName]
 	local data = DataService.Get(player)
 	if not info or not data or data.Level < info.Level or not itemObjects[itemName] then return end
@@ -786,7 +695,8 @@ GetInitialState.OnServerInvoke = function(player)
 	return {
 		Stock = publicStock(), Menu = menu, RestockAmount = CONFIG.RESTOCK_AMOUNT,
 		Level = data and data.Level or 1, Active = activeServer == player,
-		Camera = cameraPoint.CFrame, ZonePosition = zonePoint.Position, ZoneSize = zonePoint.Size,
+		Camera = cameraPoint.CFrame, CameraFov = cameraPoint:GetAttribute("FieldOfView") or 66,
+		ZoneFrame = zonePoint.CFrame, ZoneSize = zonePoint.Size,
 	}
 end
 

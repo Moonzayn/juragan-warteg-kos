@@ -17,6 +17,14 @@ Game tycoon Roblox: warteg + kos Indonesia, mekanik FPS melayani pelanggan.
 
 `default.project.json` menyinkronkan skrip. Gunakan place lokal yang berisi aset map, titik melayani, dan 30 rig di `ServerStorage/NPCVariants` untuk playtest. Data klip tersimpan di repo, sedangkan mesh, tulang, dan penempatan rig tersimpan di place.
 
+## Kontrol melayani
+
+- LOCK aktif saat mulai melayani. Gerakkan mouse untuk menoleh, klik lauk di bawah crosshair, dan tekan **F** saat pesanan siap.
+- **Tab** berganti antara LOCK dan KURSOR. Di KURSOR, pandangan tetap menghadap baki dan tombol **SAJIKAN** bisa diklik.
+- **B** membuka panel stok dengan kursor bebas. Menutup panel mengembalikan mode sebelumnya. **Q** mengakhiri sesi.
+
+Setiap model lauk di `Workspace/BakiLauk` punya satu `Hitbox` untuk bidikan. Skrip `SiapkanBaki` menyiapkan hitbox dari visual lauk. Jarak antarlauk dan posisi kamera etalase disimpan di place lokal.
+
 ## Aturan
 - Satu DataService, satu leaderstats, satu DataStore `JuraganWartegV2`. Jangan buat leaderstats/DataStore kedua.
 - Pelanggan hanya NPC Melayani. Tidak ada serve manual.
