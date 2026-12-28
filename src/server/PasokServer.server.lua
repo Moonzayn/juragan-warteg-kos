@@ -145,7 +145,7 @@ local function titikKurir()
 	if p then return p.CFrame end
 	local zona = titik and titik:FindFirstChild("ZoneMelayani")
 	-- Pintu servis belakang, jauh dari etalase dan meja kasir.
-	return zona and CFrame.new(zona.Position.X - 4.2, 0, zona.Position.Z - 3.6) * CFrame.Angles(0, math.pi, 0) or CFrame.new(0, 0, 0)
+	return zona and CFrame.new(zona.Position.X - 9.2, 0, zona.Position.Z - 2.5) * CFrame.Angles(0, -math.pi / 2, 0) or CFrame.new(0, 0, 0)
 end
 
 local terima -- diisi di bawah
@@ -171,6 +171,9 @@ local function buatKurir(player)
 	prompt.ObjectText, prompt.ActionText = "Kurir Pasok W", "Terima Barang"
 	prompt.HoldDuration, prompt.MaxActivationDistance = 1, 6
 	prompt.RequiresLineOfSight = false
+	-- Bukan E: "Mulai Melayani" (E) terjangkau dari sini dan akan merebut tombolnya.
+	prompt.KeyboardKeyCode = Enum.KeyCode.R
+	prompt.GamepadKeyCode = Enum.KeyCode.ButtonY
 	prompt.Parent = paket
 	prompt.Triggered:Connect(function(siapa) if siapa == player then terima(player) end end)
 	model.Parent = workspace

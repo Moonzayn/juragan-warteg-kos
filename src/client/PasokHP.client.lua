@@ -373,7 +373,7 @@ local function halamanPesanan()
 				teks(titik, -30, 18, 78, 20, nama, 14, TINTA, Enum.TextXAlignment.Center)
 				if i < 3 then kotak(k, 62 + (i - 1) * 165, 90, 139, 6, i < tahap and HIJAU or ABU, 3) end
 			end
-			labelHitung[o.Id] = teks(k, 10, 128, 250, 30, o.Status == "Sampai" and "Ambil di pintu servis belakang (tahan E)"
+			labelHitung[o.Id] = teks(k, 10, 128, 250, 30, o.Status == "Sampai" and "Ambil di pintu servis belakang (tahan R)"
 				or waktuTiba(o.Sisa), o.Status == "Sampai" and 14 or 18, TINTA, nil, true)
 			if o.BisaBatal then
 				tombol(k, 280, 122, 146, 40, "Batalkan", MERAH, PUTIH, 16, function()
