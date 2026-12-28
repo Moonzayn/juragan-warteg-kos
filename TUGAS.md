@@ -108,3 +108,11 @@ Pemilik menekan Tab, B, dan Q secara fisik di jendela Studio Play setelah karakt
 - Tab/B/Q setelah input fisik: tidak ada perubahan yang terlihat pada snapshot gabungan; tes per tombol masih perlu diulang satu per satu.
 - Klik presisi 15 lauk, tepi/celah dalam LOCK dan Kursor, SAJIKAN di Lock/Kursor, serta viewport kedua: belum dilakukan; tandai sebagai tes manual pemilik/Zet setelah binding diverifikasi.
 - Tidak ada perubahan kode binding input karena penyebab belum terbukti. Output runtime game tanpa error script; peringatan plugin Studio dicatat pada laporan sebelumnya.
+
+## Tugas isolasi input Tab/B/Q (Zet review 28 Des 16:46 WIB)
+Binding di kode terlihat benar: Tab di InputBegan sebelum cek processed, B dan Q lewat ContextActionService. Snapshot sesudah Tab+B+Q berurutan tidak membuktikan apa-apa: Q keluar zona, lalu auto-start bisa masuk lagi ke LOCK, hasil akhir tetap LOCK walau semua tombol bekerja.
+Tes terisolasi, satu tombol satu snapshot, pemilik menekan fisik:
+1. Baseline LOCK. Tekan Tab saja. Snapshot: harus KURSOR, kursor terlihat. Tekan Tab lagi: balik LOCK.
+2. Tekan B saja. Snapshot: panel stok terbuka, kursor bebas. B lagi: tertutup, mode kembali sebelumnya.
+3. Tekan Q saja. Snapshot: keluar zona, kamera standar. Jangan masuk zona lagi sebelum snapshot diambil.
+Kalau ada yang gagal terisolasi, tambahkan print debug sementara di handler tombol itu (KeyCode, active, shopOpen, preferLock), baca Output, perbaiki penyebabnya, hapus print, tes ulang. Laporkan per tombol, commit, push.
