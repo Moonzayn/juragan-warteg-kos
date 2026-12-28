@@ -210,7 +210,7 @@ divider.Parent = orderFrame
 local orderText = Tema.Label(orderFrame, "DaftarPesanan", "", UDim2.new(1,-28,1,-88), UDim2.fromOffset(14, 46), 15, true)
 orderText.TextXAlignment = Enum.TextXAlignment.Left
 orderText.TextYAlignment = Enum.TextYAlignment.Top
-local _, patienceFill = Tema.Bar(orderFrame, "Kesabaran", UDim2.new(1,-76,0,10), UDim2.new(0,14,1,-20))
+local patienceBar, patienceFill = Tema.Bar(orderFrame, "Kesabaran", UDim2.new(1,-76,0,10), UDim2.new(0,14,1,-20))
 local patienceTime = Tema.Label(orderFrame, "Detik", "", UDim2.fromOffset(48,20), UDim2.new(1,-61,1,-25), 13, true)
 
 local aimGui = Instance.new("ScreenGui")
@@ -257,12 +257,23 @@ local function updateLayout()
 	local layout = Tema.Ukuran(size)
 	local edge = layout.Tepi
 	local narrow = size.X < 380
-	orderFrame.Position = UDim2.new(1,-edge,0,edge)
-	local maksTinggiBon = math.max(90, math.floor(size.Y*.38) - edge)
-	orderFrame.Size = UDim2.fromOffset(math.min(layout.LebarBon, size.X*.44), math.min(tinggiBonDiinginkan, maksTinggiBon))
+	local compactLandscape = size.X > size.Y and size.Y < 365
+	orderFrame.Position = UDim2.new(1,-edge,0,compactLandscape and edge-24 or edge)
+	local maksTinggiBon = math.max(compactLandscape and 68 or 90, math.floor(size.Y*.38) - edge)
+	local tinggiBon = compactLandscape and tinggiBonDiinginkan-35 or tinggiBonDiinginkan
+	orderFrame.Size = UDim2.fromOffset(math.min(layout.LebarBon, size.X*.44), math.min(tinggiBon, maksTinggiBon))
+	orderTitle.Position = UDim2.fromOffset(14, compactLandscape and 2 or 5)
+	orderTitle.Size = UDim2.new(1,-28,0,compactLandscape and 22 or 32)
+	orderTitle.TextSize = compactLandscape and 14 or 17
+	divider.Position = UDim2.fromOffset(14, compactLandscape and 25 or 38)
+	orderText.Position = UDim2.fromOffset(14, compactLandscape and 30 or 46)
+	orderText.Size = UDim2.new(1,-28,1,compactLandscape and -49 or -88)
+	orderText.TextSize = compactLandscape and 13 or 15
+	patienceBar.Position = UDim2.new(0,14,1,compactLandscape and -14 or -20)
+	patienceTime.Position = UDim2.new(1,-61,1,compactLandscape and -19 or -25)
 	moneyFrame.Position = UDim2.fromOffset(edge,edge)
-	modeLabel.Position = UDim2.fromOffset(edge,edge+48)
-	modeLabel.Size = UDim2.fromOffset(164,48)
+	modeLabel.Position = UDim2.fromOffset(edge,edge+(compactLandscape and 42 or 48))
+	modeLabel.Size = UDim2.fromOffset(compactLandscape and 122 or 164,compactLandscape and 31 or 48)
 	exitButton.Size = UDim2.fromOffset(narrow and 68 or (layout.Kompak and 82 or 112),48)
 	exitButton.Position = UDim2.new(0,edge,1,-edge)
 	local serveWidth = narrow and 116 or (layout.Kompak and 132 or 192)
@@ -454,8 +465,7 @@ local function updateOrder(data)
 		end
 		orderText.Text = table.concat(lines, "\n")
 		tinggiBonDiinginkan = 90 + #lines*21
-		local maksTinggiBon = math.max(90, math.floor(layoutRoot.AbsoluteSize.Y*.38) - Tema.Ukuran(layoutRoot.AbsoluteSize).Tepi)
-		orderFrame.Size = UDim2.fromOffset(orderFrame.Size.X.Offset, math.min(tinggiBonDiinginkan, maksTinggiBon))
+		updateLayout()
 	else
 		orderText.Text = ""
 	end
@@ -502,8 +512,9 @@ local function fitServingFov()
 	local base = initial.CameraFov or Skala.KAMERA_FOV
 	if viewport.X <= 0 or viewport.Y <= 0 then return end
 	local aspect = viewport.X / viewport.Y
-	-- A portrait viewport needs a wider vertical angle to retain the same tray width.
-	local tangent = math.tan(math.rad(base * .5)) * math.max(1, 1.24 / aspect)
+	-- The outer trays still need room on a portrait screen.
+	local fitAspect = aspect < 1 and 1.62 or 1.24
+	local tangent = math.tan(math.rad(base * .5)) * math.max(1, fitAspect / aspect)
 	camera.FieldOfView = math.min(120, math.deg(2 * math.atan(tangent)))
 end
 camera:GetPropertyChangedSignal("ViewportSize"):Connect(fitServingFov)

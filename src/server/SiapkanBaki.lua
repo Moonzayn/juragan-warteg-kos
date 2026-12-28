@@ -42,6 +42,11 @@ local function siapkanLauk(folder, name)
 		hitbox.Name = "Hitbox"
 	end
 	assert(hitbox:IsA("BasePart"), name .. ": Hitbox harus berupa BasePart")
+	local trayHeight = hitbox:GetAttribute("TraySelectionHeight")
+	if typeof(trayHeight) == "number" and trayHeight > 0 then
+		-- Use the tray surface so tall dishes do not cover the gap to the next tray.
+		high = Vector3.new(high.X, math.min(high.Y, low.Y + trayHeight), high.Z)
+	end
 	hitbox.Size = high - low
 	hitbox.CFrame = frame * CFrame.new((low + high) * 0.5)
 	hitbox.Transparency = 1
