@@ -10,10 +10,12 @@ local theme = ReplicatedStorage:WaitForChild("TemaWarteg", 15)
 if not remote or not theme then warn("[JuraganClient] Remote atau TemaWarteg belum tersedia"); return end
 local Tema = require(theme)
 local C = Tema.Warna
+local HUD = require(script.Parent:WaitForChild("TataLetakHUD"))
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "JuraganWartegGUI"
 gui.ResetOnSpawn = false
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 gui.DisplayOrder = Tema.Lapisan.HUD - 1
 gui.Parent = playerGui
@@ -346,18 +348,31 @@ player:GetAttributeChangedSignal("SedangMelayani"):Connect(function() setMenu(fa
 local function resize()
 	local size = hud.AbsoluteSize
 	local edge = size.X<650 and 12 or 16
-	local desktop = size.X>=1000 and size.Y>=600
+	local layout = Tema.Ukuran(size)
+	local desktop = layout.Desktop
+	local atas = HUD.atas(size.X, size.Y, layout.SkalaTeks, desktop, true)
 	logo.Visible = desktop
 	logoScale.Scale = math.floor(size.X*.279)/357
-	money.Size = UDim2.fromOffset(desktop and 246 or 206, desktop and 54 or 48)
-	money.Position = UDim2.fromOffset(edge, desktop and 16 or 60)
-	passiveText.Position = UDim2.fromOffset(edge, desktop and 76 or 114)
-	levelCard.Position = UDim2.fromOffset(edge, desktop and 106 or 144)
-	reputation.Position = UDim2.fromOffset(edge, desktop and 164 or 202)
-	-- Tombol menu di bawah pill Hari/jam kanan atas.
-	menuButton.Position = UDim2.new(1,-118-edge,0,64)
-	dailyShortcut.Position = UDim2.new(1,-118-84-8-edge,0,64)
-	settingsShortcut.Position = UDim2.new(1,-118-84-88-16-edge,0,64)
+	local y = desktop and 16 or 8
+	money.Size = UDim2.fromOffset(desktop and 246 or atas.uang, desktop and 54 or 48)
+	money.Position = UDim2.fromOffset(edge, y)
+	coinText.Position = UDim2.fromOffset(6, desktop and 5 or 2)
+	cashText.TextSize = desktop and 28 or (atas.sempit and 17 or 22)
+	local menuY = math.max(64, atas.yMenu)
+	local infoY = atas.sempit and menuY + 58 or (desktop and 76 or 62)
+	passiveText.Position = UDim2.fromOffset(edge, infoY)
+	levelCard.Position = UDim2.fromOffset(edge, infoY + 30)
+	reputation.Position = UDim2.fromOffset(edge, infoY + 88)
+	local lebar = math.min(306, size.X - 2*edge)
+	local kanan = size.X - edge
+	for i, tombol in ipairs({menuButton, dailyShortcut, settingsShortcut}) do
+		local lebarTombol = math.floor((lebar - 16)*({118,84,88})[i]/290)
+		tombol.Size = UDim2.fromOffset(lebarTombol, desktop and 46 or 48)
+		tombol.Position = UDim2.fromOffset(kanan - lebarTombol, menuY)
+		kanan -= lebarTombol + 8
+	end
+	menuButton.Text = desktop and "Juragan (J)" or "Juragan"
+	settings.Position = UDim2.new(1,-edge,0,menuY+58)
 	panel.Size = UDim2.fromOffset(math.max(0,math.min(900,size.X-2*edge)),math.max(0,math.min(580,size.Y-2*edge)))
 	local panelWidth = panel.Size.X.Offset
 	local cols = panelWidth<500 and 4 or 7

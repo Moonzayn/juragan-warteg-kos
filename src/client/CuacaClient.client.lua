@@ -15,11 +15,20 @@ local RunService = game:GetService("RunService")
 local player = Players.LocalPlayer
 local Tema = require(ReplicatedStorage:WaitForChild("TemaWarteg"))
 local C = Tema.Warna
+local HUD = require(script.Parent:WaitForChild("TataLetakHUD"))
 local state = ReplicatedStorage:WaitForChild("CuacaState", 15)
 if not state then warn("[CuacaClient] CuacaState tidak ditemukan"); return end
 
 -- Pill Hari + pill jam gaya mockup di kanan atas, terlihat di HUD normal
 -- dan mode melayani. Mobile: digabung jadi satu pill ringkas.
+local gui = Instance.new("ScreenGui")
+gui.Name = "CuacaGui"
+gui.ResetOnSpawn = false
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+gui.DisplayOrder = Tema.Lapisan.HUD - 2
+gui.Parent = player:WaitForChild("PlayerGui")
+
 local pillHari = Tema.Pill(gui, "PillHari", UDim2.fromOffset(136, 42), UDim2.new(1, -292, 0, 8))
 local teksHari = Tema.Label(pillHari, "Hari", "☀ Hari 1", UDim2.fromScale(1, 1), UDim2.new(), 20, true)
 teksHari.FontFace = Tema.Font.EkstraTebal
@@ -50,20 +59,22 @@ end
 
 local function sesuaikanUkuran()
 	local ukuran = gui.AbsoluteSize
-	local skala = math.clamp(math.min(ukuran.X/1280, ukuran.Y/720), 0.6, 1.1)
-	ringkas = ukuran.X < 1000 or ukuran.Y < 600
+	local layout = Tema.Ukuran(ukuran)
+	local skala = layout.SkalaTeks
+	local atas = HUD.atas(ukuran.X, ukuran.Y, skala, layout.Desktop, not player:GetAttribute("SedangMelayani"))
+	ringkas = not layout.Desktop
 	pillHari.Visible = not ringkas
-	local lebarHari, lebarJam = math.floor(136*skala), math.floor(ringkas and 210 or 132*skala)
-	local tinggi = math.max(36, math.floor(42*skala))
-	pillJam.Size = UDim2.fromOffset(lebarJam, tinggi)
-	pillJam.Position = UDim2.new(1, -lebarJam-12, 0, 8)
-	pillHari.Size = UDim2.fromOffset(lebarHari, tinggi)
-	pillHari.Position = UDim2.new(1, -lebarJam-lebarHari-24, 0, 8)
+	local lebarHari = math.floor(136*skala)
+	pillJam.Size = UDim2.fromOffset(atas.jam, atas.tinggiJam)
+	pillJam.Position = UDim2.new(1, -atas.jam-atas.kananJam, 0, atas.yJam)
+	pillHari.Size = UDim2.fromOffset(lebarHari, atas.tinggiJam)
+	pillHari.Position = UDim2.new(1, -atas.jam-lebarHari-24, 0, atas.yJam)
 	teksHari.TextSize = math.max(14, math.floor(20*skala))
 	teksJam.TextSize = math.max(15, math.floor((ringkas and 17 or 23)*skala))
 	perbaruiWidget()
 end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(sesuaikanUkuran)
+player:GetAttributeChangedSignal("SedangMelayani"):Connect(sesuaikanUkuran)
 sesuaikanUkuran()
 
 -- Emitter efek mengikuti kamera.

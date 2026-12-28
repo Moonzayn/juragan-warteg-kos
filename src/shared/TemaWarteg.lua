@@ -77,7 +77,7 @@ function T.Ukuran(size)
     local skalaTeks = math.clamp(math.min(w/1280, h/720), 0.6, 1.1)
     return {
         Kompak=kompak, Tegak=tegak, Tepi=tepi, Jarak=kompak and 8 or 12,
-        SkalaTeks=skalaTeks, Desktop=w>=1000 and h>=600,
+        SkalaTeks=skalaTeks, Desktop=w>=1000 and h>=600 and not tegak,
         Mobile=(w<1000 or h<600) and not tegak,
         TeksKecil=15, Isi=kompak and 17 or 19, Judul=kompak and 22 or 26,
         Uang=kompak and 22 or 28, TinggiAksi=kompak and 50 or 54,
@@ -209,6 +209,8 @@ local gaya = {
 }
 
 local function gradienAsli(obj, atas, bawah)
+    -- UIGradient mengalikan warna permukaan. Gunakan putih untuk warna HEX absolut.
+    obj.BackgroundColor3 = C.Putih
     local g = obj:FindFirstChild("GradienAsli")
     if not g then
         g = Instance.new("UIGradient")
