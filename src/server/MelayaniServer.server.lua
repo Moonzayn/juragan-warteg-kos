@@ -562,7 +562,11 @@ local function leaveNPC(customer, eatFirst)
 				mejaDipakai[meja] = nil
 				model:SetAttribute("Pulang", true) -- client memudarkan di ujung rute
 				local putar = tempat.Memutar(tuju, pulang)
-				local keluar = gabung(tuju ~= kursi.Position and {tuju} or {}, putar)
+				local keluar = tuju ~= kursi.Position and {tuju} or {}
+				if putar[1] then -- menuju titik putar lewat pathfinding, bukan garis lurus menembus meja
+					keluar = gabung(keluar, Gerak.Rute("Meja" .. meja .. "Putar" .. customer.Asal, tuju, putar[1]),
+						{table.unpack(putar, 2)})
+				end
 				Gerak.Jalan(model, gabung(keluar, Gerak.Rute("Meja" .. meja .. "Pulang" .. customer.Asal,
 					keluar[#keluar] or kursi.Position, pulang)), customer.Laju, nil,
 					{Tunda = 6, Tetap = tuju ~= kursi.Position and 1 or nil}) -- titik Dekati jangan digeser ke arah meja
