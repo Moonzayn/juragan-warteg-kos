@@ -1224,7 +1224,18 @@ ContextActionService:BindAction("BukaTokoStok", function(_, state)
 	return Enum.ContextActionResult.Sink
 end, false, Tema.Pintasan.Stok)
 
-startButton.Activated:Connect(function() RequestStart:FireServer() end)
+local function updateStartButton()
+	local ready = player:GetAttribute("DataLoaded") == true
+	local failed = player:GetAttribute("DataLoadFailed") == true
+	startButton.Text = ready and "Mulai melayani" or (failed and "Coba muat ulang" or "Memuat data…")
+	startButton.Active = ready or failed
+end
+player:GetAttributeChangedSignal("DataLoaded"):Connect(updateStartButton)
+player:GetAttributeChangedSignal("DataLoadFailed"):Connect(updateStartButton)
+updateStartButton()
+startButton.Activated:Connect(function()
+	if startButton.Active then RequestStart:FireServer() end
+end)
 modeLabel.Activated:Connect(toggleServingMode)
 exitButton.Activated:Connect(function() suppressAutoStart = true; RequestExit:FireServer() end)
 serveButton.Activated:Connect(function()
@@ -1412,7 +1423,7 @@ RunService:BindToRenderStep("MelayaniCamera", Enum.RenderPriority.Camera.Value +
 				outsideZoneSince = outsideZoneSince or os.clock()
 				if os.clock() - outsideZoneSince >= 0.35 then suppressAutoStart = false end
 			end
-			if inside and not suppressAutoStart and os.clock() - lastZoneRequest > 3 then
+			if startButton.Visible and player:GetAttribute("DataLoaded") and not suppressAutoStart and os.clock() - lastZoneRequest > 3 then
 				lastZoneRequest = os.clock()
 				RequestStart:FireServer()
 			end

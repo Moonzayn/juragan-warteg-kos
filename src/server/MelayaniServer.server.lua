@@ -589,7 +589,16 @@ local function beginService(player)
 	if not cooldownReady(player, "Start", 1) then return end
 	commitCooldown(player, "Start")
 	if not DataService.IsLoaded(player) then
-		notify(player, "Data belum siap, coba lagi sebentar.", "Error")
+		if not isInsideZone(player) then
+			notify(player, "Dekati area belakang etalase terlebih dahulu.", "Error")
+			return
+		end
+		local waitSeconds = DataService.RetryLoad(player)
+		if waitSeconds and waitSeconds > 0 then
+			notify(player, ("Data gagal dimuat. Coba lagi dalam %d detik."):format(waitSeconds), "Error")
+		elseif not waitSeconds then
+			notify(player, "Sedang memuat data…", "Info")
+		end
 		return
 	end
 	if activeServer == player then

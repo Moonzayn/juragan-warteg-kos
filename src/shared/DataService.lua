@@ -49,7 +49,7 @@ DataService.UPGRADES = {
 
 local localPlaytest = game:GetService("RunService"):IsStudio() and game.PlaceId == 0
 local dataStore = not localPlaytest and DataStoreService:GetDataStore(DataService.CONFIG.DATASTORE_NAME) or nil
-local sessions = {} -- [player] = {Data=..., Loaded=bool, SetupStarted=bool, Passes={}}
+local sessions = {} -- [player] = {Data=..., Loaded=bool, RetryAt=number?, Passes={}}
 local changedCallbacks = {}
 
 local function roundMoney(value)
@@ -385,14 +385,11 @@ function DataService.Save(player)
 	return ok
 end
 
-local function setupPlayer(player)
-	if sessions[player] and sessions[player].SetupStarted then return end
-	sessions[player] = {Data = nil, Loaded = false, SetupStarted = true, Passes = {}}
-	player:SetAttribute("DataLoaded", false)
-	createLeaderstats(player)
-
+local function loadSession(player, s)
+	player:SetAttribute("DataLoadFailed", false)
 	local loadedData = localPlaytest and sanitize(nil) or nil
 	for attempt = 1, localPlaytest and 0 or DataService.CONFIG.LOAD_RETRIES do
+		if player.Parent ~= Players or sessions[player] ~= s then return end
 		local ok, result = pcall(function()
 			return dataStore:GetAsync("Player_" .. player.UserId)
 		end)
@@ -404,21 +401,40 @@ local function setupPlayer(player)
 		if attempt < DataService.CONFIG.LOAD_RETRIES then task.wait(2 ^ attempt) end
 	end
 
-	if player.Parent ~= Players or not sessions[player] then
-		sessions[player] = nil
-		return
-	end
+	if player.Parent ~= Players or sessions[player] ~= s then return end
 	if not loadedData then
-		-- Tetap tidak Loaded: aksi ekonomi diblokir, save dilarang.
-		warn("[DataService] Data " .. player.Name .. " gagal dimuat; ekonomi dinonaktifkan sesi ini.")
+		-- Jangan membuka ekonomi atau menyimpan saldo default selama load gagal.
+		s.RetryAt = os.clock() + 10
+		player:SetAttribute("DataLoadFailed", true)
+		warn("[DataService] Gagal memuat " .. player.Name .. " di PlaceId " .. game.PlaceId .. ". Coba lagi lewat kasir.")
 		return
 	end
-	sessions[player].Data = loadedData
-	sessions[player].Loaded = true
+	s.Data = loadedData
+	s.Loaded = true
 	player:SetAttribute("DataLoaded", true)
 	syncLeaderstats(player)
 	fireChanged(player)
 	task.spawn(loadPasses, player)
+end
+
+local function setupPlayer(player)
+	if sessions[player] or player.Parent ~= Players then return end
+	local s = {Loaded = false, Passes = {}}
+	sessions[player] = s
+	player:SetAttribute("DataLoaded", false)
+	createLeaderstats(player)
+	loadSession(player, s)
+end
+
+-- Hanya sesi gagal yang bisa diulang. Hapus izin sebelum GetAsync bisa yield.
+function DataService.RetryLoad(player)
+	local s = session(player)
+	if not s or s.Loaded or not s.RetryAt then return nil end
+	local remaining = s.RetryAt - os.clock()
+	if remaining > 0 then return math.ceil(remaining) end
+	s.RetryAt = nil
+	task.spawn(loadSession, player, s)
+	return 0
 end
 
 Players.PlayerAdded:Connect(function(player)

@@ -180,3 +180,10 @@ Sesi Linux ini tidak memiliki akses ke instance Studio lokal. Alamat yang diberi
 1. Dengan place `Juragan Warteg Kos.rbxl` terbuka, sinkronkan revisi ini melalui Rojo sesuai README (`localhost:34872` secara default). Verifikasi modul `TataLetakHUD` ikut masuk ke StarterPlayerScripts dan mulai Play baru.
 2. Ambil HUD normal, LOCK, KURSOR, panel stok, bon 2/3/4 termasuk ✗ dan sisa waktu 49%/19%, label depan/belakang, hover, HABIS, bar bawah, landscape dan portrait. Rekam dua fase denyut SAJIKAN. Catat resolusi, inset, dan Output tiap kegagalan.
 3. Cocokkan klik aktual 15 lauk dengan highlight, label dan ID yang diterima server, termasuk tepi dan celah antardua baris. Pastikan sisi atas Hitbox bertanda TraySelectionHeight benar-benar menghadap ke atas. Ulangi setelah rotasi dan setelah menutup panel stok.
+
+### 28 Desember 2026 — Kasir saat data belum siap
+
+- Bukti pemilik menunjukkan pesan merah sebelum masuk FPS. Kode sebelumnya mengirim permintaan tiap 3 detik saat masih memuat. Setelah tiga kegagalan baca, sesi tidak punya jalur pemulihan. Alasan pembacaan gagal pada sesi pemilik serta hilangnya HUD uang/jam belum terkonfirmasi.
+- Klien menampilkan “Memuat data…” dan menunda mulai otomatis sampai DataLoaded. Jika tiga percobaan gagal, gunakan “Coba muat ulang” atau E di zona kasir. Server membatasi percobaan ulang selama 10 detik, mencegah dua proses baca bersamaan dan tetap memblokir penyimpanan selama gagal.
+- Uji Luau dengan layanan tiruan lulus. Tiga kegagalan menghasilkan nol penulisan. Percobaan ulang memulihkan Rp17.625 level 3. Studio simulasi PlaceId 0 tetap memakai Rp500 tanpa simpan. Tombol dan mulai otomatis diuji di zona tiruan. Kompilasi dan 153 kombinasi tata letak lulus.
+- Belum diuji lewat Rojo atau Studio. Endpoint lokal 58741 tidak terjangkau dari cloud. Saat tes lokal, cocokkan Output [DataService] dengan PlaceId, periksa DataLoaded dan DataLoadFailed, lalu pastikan HUD uang dan jam muncul serta kasir masuk FPS. Belum ada screenshot ulang.
