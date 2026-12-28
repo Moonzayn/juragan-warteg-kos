@@ -246,3 +246,12 @@ Di `bbbf1ff`, `MelayaniGui` tanpa `ZIndexBehavior` (Bon, saldo, tombol Sajikan/K
 5. Tembus meja/dinding dan gerak kaki belum diperiksa dari dekat; tidak ada rekaman video; pelanggan makan belum tertangkap di layar.
 6. Semua NPC terhapus sesudah tutup warung (baru terbukti di simulasi).
 7. Beban server di Studio dengan banyak pelanggan.
+
+### Uji ulang tahap 1 sesudah digabung (28 Des 2026, 22.45-22.52 WIB)
+Skrip di Studio sama dengan `ebe40b7`, dipasang lewat MCP (bukan Rojo). Pesanan disajikan skrip uji lewat RemoteEvent.
+
+- **DataStore gagal dimuat di place ini** ("Data gagal dimuat", tombol "Coba muat ulang" muncul). Penyebabnya belum dicek; kemungkinan akses API dari Studio belum aktif. Alur sesudahnya diuji dengan data lokal sementara, lalu dikembalikan.
+- Enam Bon muncul. Sajian benar dibayar dengan tip, sajian kurang satu lauk dipotong Rp3, satu pelanggan yang dibiarkan pergi (reputasi -2).
+- Bon 4 baris tampil utuh di jendela uji.
+- Paling banyak 7 pelanggan sekaligus, jarak terdekat 1,52 stud, tanpa lompatan posisi, sisa 0 NPC sesudah tutup.
+- Jam game 07-14, hari pertama. Hujan, malam, dan klik mouse manual belum diuji.
