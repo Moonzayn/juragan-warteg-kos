@@ -240,6 +240,7 @@ startPrompt.Parent = promptParent
 local stocks = {}
 local itemObjects = {}
 local activeServer = nil
+local pemilik = nil -- pelayan terakhir: meja kotor tetap tanggungannya setelah berhenti melayani
 local queue = {}
 local perjalanan = {} -- pelanggan yang masih berjalan menuju antrean
 local meja -- MejaWarteg: satu state per meja (dibuat setelah activeServer ada)
@@ -614,7 +615,7 @@ meja = require(ServerScriptService:WaitForChild("MejaWarteg", 10)).baru({
 	Titik = eatPoints, MejaKursi = mejaKursi, Induk = workspace,
 	Aset = game:GetService("ServerStorage"):FindFirstChild("AsetWarteg3D2"),
 	Karyawan = function()
-		local d = activeServer and DataService.Get(activeServer)
+		local d = pemilik and pemilik.Parent and DataService.Get(pemilik)
 		return d and d.Upgrades.Karyawan or 0
 	end,
 })
@@ -882,7 +883,7 @@ local function beginService(player)
 		notify(player, "Dekati area belakang etalase terlebih dahulu.", "Error")
 		return
 	end
-	activeServer = player
+	activeServer, pemilik = player, player
 	startPrompt.Enabled = false
 	lastActionAt[player] = os.clock()
 	player:SetAttribute("SedangMelayani", true)
@@ -970,14 +971,14 @@ kejadianPelanggan.Parent = ServerScriptService
 
 -- Menunggu kursi bersih terlalu lama; pergi = tidak jadi duduk (reputasi -2).
 function catatMejaKotor(customer, pergi)
-	if not activeServer then return end
+	if not (pemilik and pemilik.Parent) then return end
 	if pergi then
-		DataService.AddReputation(activeServer, -2)
-		notify(activeServer, "Pelanggan pergi: tidak ada meja bersih. Reputasi -2", "Error")
+		DataService.AddReputation(pemilik, -2)
+		notify(pemilik, "Pelanggan pergi: tidak ada meja bersih. Reputasi -2", "Error")
 	end
 	local menuNama = {}
 	for _, name in ipairs(customer.Order) do table.insert(menuNama, CONFIG.MENU[name].Nama) end
-	kejadianPelanggan:Fire(activeServer, {
+	kejadianPelanggan:Fire(pemilik, {
 		Nama = customer.Nama, Menu = menuNama, Salah = 0, Kurang = 0, Habis = false,
 		Pergi = false, Rasio = 0, LambatKasir = false, MejaKotor = true,
 	})

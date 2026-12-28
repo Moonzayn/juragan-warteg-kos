@@ -433,5 +433,45 @@ do
 	cek(m:Bersihkan(m.kursi[a].meja.nomor) == false, "meja yang sedang dipakai tidak dibersihkan")
 end
 
+do
+	print("\n== Meja kotor setelah berhenti melayani")
+	math.randomseed(7)
+	local d = dunia({Lama = 0})
+	d.Maju(2)
+	d.Kirim("RequestStart")
+	local function kotor()
+		local n, sajian = 0, d.Ws:FindFirstChild("SajianMeja")
+		for _, t in ipairs(sajian and sajian:GetChildren() or {}) do
+			local p = t:FindFirstChild("ProximityPrompt")
+			if p and p.Enabled then n += 1 end
+		end
+		return n
+	end
+	local function sajikan()
+		for _ = 1, 600 do
+			d.Maju(0.1)
+			local bon = d.Pesan.Order
+			if bon then
+				for _, n in ipairs(bon.Items) do
+					if not bon.Taken[n] then d.Stok(n); d.Kirim("PickItem", n, bon.Id); d.Maju(0.5); bon = d.Pesan.Order end
+				end
+				d.Kirim("ServeOrder", bon.Id); d.Pesan.Order = nil
+				return true
+			end
+		end
+	end
+	for _ = 1, 5 do sajikan(); for _ = 1, 100 do d.Maju(0.1) end end
+	for _ = 1, 300 do d.Maju(0.1) end
+	cek(kotor() == 5, "semua meja kotor (" .. kotor() .. " dari 5)")
+	if not d.Pemain:GetAttribute("SedangMelayani") then d.Kirim("RequestStart") end
+	sajikan()
+	d.Maju(1)
+	d.Kirim("RequestExit")
+	local data = d.Data.Get(d.Pemain)
+	local sebelum = data.Reputasi
+	for _ = 1, 600 do d.Maju(0.1) end
+	cek(data.Reputasi == sebelum - 2, "penunggu pergi: reputasi turun 2 walau tidak sedang melayani (" .. sebelum .. " -> " .. data.Reputasi .. ")")
+end
+
 print(gagal == 0 and "\nSEMUA LULUS" or "\n" .. gagal .. " GAGAL")
 if gagal > 0 then error("ada tes gagal") end
