@@ -115,7 +115,12 @@ startButton.AnchorPoint = Vector2.new(.5, 1)
 startButton.Visible = false
 
 -- Logo tenda tengah atas (hanya desktop, saat melayani).
-local logo = Tema.Logo(layoutRoot)
+-- Logo kecil di atas yang memudar saat melayani, supaya etalase dan pelanggan terlihat.
+local logo = Instance.new("CanvasGroup")
+logo.Name, logo.BackgroundTransparency, logo.Active = "WadahLogo", 1, false
+logo.Size = UDim2.fromOffset(357, 69)
+logo.Parent = layoutRoot
+Tema.Logo(logo)
 logo.AnchorPoint = Vector2.new(.5, 0)
 logo.Position = UDim2.new(.5, 0, 0, 2)
 logo.Visible = false
@@ -542,8 +547,8 @@ local function updateLayout()
 	batasBaki, ukuranBon = nil, nil
 	local function px(nilai, minimum) return math.max(minimum or 0, math.floor(nilai*s)) end
 
-	-- Logo tengah atas lebar 27,9% (desktop saja).
-	local lebarLogo = math.floor(size.X * .279)
+	-- Logo kecil tengah atas (desktop saja).
+	local lebarLogo = math.min(170, math.floor(size.X * .12))
 	logoScale.Scale = lebarLogo / 357
 	logo.Position = UDim2.new(.5, 0, 0, 2)
 
@@ -969,7 +974,7 @@ local function plateCount()
 end
 
 updateServingCursor = function()
-	local nextLocked = active and preferLock and not shopOpen
+	local nextLocked = active and preferLock and not shopOpen and not tirai.Visible
 	if locked and not nextLocked then cursorView = servingView end
 	if locked ~= nextLocked then
 		cursorPoint = nil
@@ -1067,6 +1072,67 @@ local function fitServingFov()
 end
 camera:GetPropertyChangedSignal("ViewportSize"):Connect(fitServingFov)
 
+local function pudarkanLogo()
+	logo.GroupTransparency = 0
+	task.delay(2.5, function()
+		if active then game:GetService("TweenService"):Create(logo, TweenInfo.new(1), {GroupTransparency = .6}):Play() end
+	end)
+end
+
+-- ===== Konfirmasi keluar kasir =====
+local tirai = Instance.new("TextButton")
+tirai.Name, tirai.Text, tirai.AutoButtonColor, tirai.Visible = "TanyaKeluar", "", false, false
+tirai.Size, tirai.BackgroundColor3, tirai.BackgroundTransparency = UDim2.fromScale(1, 1), Color3.new(0, 0, 0), .45
+tirai.ZIndex = 40
+tirai.Parent = layoutRoot
+do
+	local kartu = Instance.new("Frame")
+	kartu.AnchorPoint, kartu.Position = Vector2.new(.5, .5), UDim2.fromScale(.5, .45)
+	kartu.Size, kartu.BackgroundColor3, kartu.ZIndex = UDim2.fromOffset(340, 170), C.Kertas, 41
+	kartu.Parent = tirai
+	Tema.Sudut(kartu, 16)
+	Tema.Bingkai(kartu, C.DaunGelap, 3)
+	local function tulis(y, h, isi, ukuran)
+		local l = Instance.new("TextLabel")
+		l.BackgroundTransparency, l.Position, l.Size = 1, UDim2.fromOffset(16, y), UDim2.fromOffset(308, h)
+		l.FontFace, l.TextSize, l.TextColor3, l.TextWrapped = Tema.Font.Tebal, ukuran, C.Tinta, true
+		l.Text, l.ZIndex = isi, 42
+		l.Parent = kartu
+	end
+	tulis(10, 30, "Yakin ingin keluar?", 21)
+	tulis(42, 48, "Antrean tetap berjalan. Kesabaran pelanggan terus berkurang dan mereka bisa pergi.", 15)
+	local function pilih(x, isi, warna, warnaTeks, aksi)
+		local t = Instance.new("TextButton")
+		t.Position, t.Size = UDim2.fromOffset(x, 104), UDim2.fromOffset(150, 50)
+		t.BackgroundColor3, t.TextColor3, t.Text = warna, warnaTeks, isi
+		t.FontFace, t.TextSize, t.ZIndex = Tema.Font.EkstraTebal, 17, 42
+		t.Parent = kartu
+		Tema.Sudut(t, 12)
+		t.Activated:Connect(aksi)
+	end
+	pilih(14, "Ya, keluar", C.Sambal, C.Putih, function()
+		tirai.Visible = false
+		suppressAutoStart = true
+		RequestExit:FireServer()
+	end)
+	pilih(176, "Tetap melayani", C.DaunGelap, C.Putih, function()
+		tirai.Visible = false
+		updateServingCursor()
+	end)
+end
+
+local function mintaKeluar()
+	if tirai.Visible then
+		tirai.Visible = false
+	elseif (Lighting:GetAttribute("AntreWarteg") or 0) > 0 then
+		tirai.Visible = true
+	else
+		suppressAutoStart = true
+		RequestExit:FireServer()
+	end
+	updateServingCursor()
+end
+
 local function setActive(value, suppliedCamera)
 	if active == value then
 		if suppliedCamera and suppliedCamera ~= cameraOrigin then
@@ -1096,7 +1162,9 @@ local function setActive(value, suppliedCamera)
 		-- Mobile/sentuh bawaan mode Kursor ketuk langsung; desktop Lock.
 		preferLock = UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
 		updateServingCursor()
+		pudarkanLogo()
 	else
+		tirai.Visible = false
 		draggingTouch = false
 		lastTouchPosition = nil
 		updateOrder(nil)
@@ -1254,8 +1322,7 @@ ContextActionService:BindAction("KeluarMelayani", function(_, state, input)
 		if shopOpen and input.KeyCode == Enum.KeyCode.Escape then
 			setShopOpen(false)
 		else
-			suppressAutoStart = true
-			RequestExit:FireServer()
+			mintaKeluar()
 		end
 	end
 	return Enum.ContextActionResult.Sink
@@ -1267,11 +1334,13 @@ local function updateStartButton()
 	local ready = player:GetAttribute("DataLoaded") == true
 	local failed = player:GetAttribute("DataLoadFailed") == true
 	local tutup = Lighting:GetAttribute("WartegBuka") == false
-	startButton.Text = ready and (tutup and ("Tutup · buka " .. tostring(Lighting:GetAttribute("JamWarteg"))) or "Mulai melayani")
+	local belum = Lighting:GetAttribute("FaseWarung") == "Standby" and "Tekan BUKA WARUNG dulu" or "Warung sudah tutup"
+	startButton.Text = ready and (tutup and belum or "Mulai melayani")
 		or (failed and "Coba muat ulang" or "Memuat data…")
 	startButton.Active = (ready and not tutup) or failed
 end
 Lighting:GetAttributeChangedSignal("WartegBuka"):Connect(updateStartButton)
+Lighting:GetAttributeChangedSignal("FaseWarung"):Connect(updateStartButton)
 player:GetAttributeChangedSignal("DataLoaded"):Connect(updateStartButton)
 player:GetAttributeChangedSignal("DataLoadFailed"):Connect(updateStartButton)
 updateStartButton()
@@ -1279,7 +1348,7 @@ startButton.Activated:Connect(function()
 	if startButton.Active then RequestStart:FireServer() end
 end)
 modeLabel.Activated:Connect(toggleServingMode)
-exitButton.Activated:Connect(function() suppressAutoStart = true; RequestExit:FireServer() end)
+exitButton.Activated:Connect(mintaKeluar)
 serveButton.Activated:Connect(function()
 	if not locked and not shopOpen and currentOrder and plateCount() >= 1 then ServeOrder:FireServer(currentOrder.Id) end
 end)

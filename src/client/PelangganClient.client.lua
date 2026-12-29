@@ -27,6 +27,7 @@ local function buatUcapan(model, data)
 	gui.Adornee = model
 	gui.Size = UDim2.fromOffset(220, 54)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, model:GetExtentsSize().Y / 2 + 0.5, 0)
+	gui.SizeOffset = Vector2.new(0, 0.7) -- di atas bar kesabaran
 	gui.MaxDistance = 60
 	gui.LightInfluence = 0
 	gui.Active = false -- tidak pernah menangkap klik lauk
@@ -52,6 +53,44 @@ local function buatUcapan(model, data)
 			gui:Destroy()
 		end
 	end)
+end
+
+-- Bar ANTRE (menunggu giliran) / DILAYANI (di depan etalase): hijau, kuning, merah.
+local function aturBar(model, data, sekarang)
+	local fase = model:GetAttribute("BarFase")
+	local mulai, lama = model:GetAttribute("BarMulai"), model:GetAttribute("BarLama")
+	if not fase or not mulai or not lama or lama <= 0 then
+		if data.Bar then data.Bar.Gui:Destroy(); data.Bar = nil end
+		return
+	end
+	if not data.Bar then
+		local gui = Instance.new("BillboardGui")
+		gui.Name, gui.Adornee, gui.Active = "BarKesabaran", model, false
+		gui.Size = UDim2.fromOffset(86, 24)
+		gui.StudsOffsetWorldSpace = Vector3.new(0, model:GetExtentsSize().Y / 2 + 0.5, 0)
+		gui.MaxDistance, gui.LightInfluence = 60, 0
+		local nama = Instance.new("TextLabel")
+		nama.BackgroundTransparency, nama.Size = 1, UDim2.new(1, 0, 0, 13)
+		nama.FontFace, nama.TextSize, nama.TextColor3 = Tema.Font.Tebal, 12, C.Putih
+		nama.TextStrokeTransparency = 0.2
+		nama.Parent = gui
+		local latar = Instance.new("Frame")
+		latar.Position, latar.Size = UDim2.fromOffset(0, 14), UDim2.new(1, 0, 0, 9)
+		latar.BackgroundColor3, latar.BorderSizePixel = C.Tinta, 0
+		latar.Parent = gui
+		Tema.Sudut(latar, 4)
+		local isi = Instance.new("Frame")
+		isi.Size, isi.BorderSizePixel = UDim2.fromScale(1, 1), 0
+		isi.Parent = latar
+		Tema.Sudut(isi, 4)
+		gui.Parent = model
+		data.Bar = {Gui = gui, Nama = nama, Isi = isi}
+	end
+	local sisa = math.clamp(1 - (sekarang - mulai) / lama, 0, 1)
+	data.Bar.Nama.Text = fase
+	data.Bar.Isi.Size = UDim2.fromScale(sisa, 1)
+	data.Bar.Isi.BackgroundColor3 = sisa > 0.5 and Color3.fromHex("47BB29")
+		or (sisa > 0.25 and Color3.fromHex("FFC93C") or Color3.fromHex("D83A2C"))
 end
 
 local function pudarkan(data, nilai)
@@ -89,6 +128,7 @@ local function hapus(model)
 	daftar[model] = nil
 	for _, koneksi in ipairs(data.Koneksi) do koneksi:Disconnect() end
 	if data.Ucapan then data.Ucapan:Destroy() end
+	if data.Bar then data.Bar.Gui:Destroy() end
 end
 
 CollectionService:GetInstanceAddedSignal(TAG):Connect(tambah)
@@ -111,5 +151,6 @@ RunService.PreRender:Connect(function()
 			if selesai then data.Jalur = nil end
 		end
 		pudarkan(data, pudar)
+		aturBar(model, data, sekarang)
 	end
 end)
