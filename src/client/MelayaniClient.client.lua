@@ -1032,12 +1032,20 @@ local function updateOrder(data)
 end
 
 -- Toko lama diganti aplikasi Pasok W (PasokHP.client.lua): tidak ada beli instan.
-local function setShopOpen(open)
-	shopOpen = false
+-- Selama HP terbuka kursor dilepas dan baki tidak bisa dipilih.
+local function sinkronPasokHP()
+	shopOpen = player:GetAttribute("PasokHPBuka") == true
 	shopFrame.Visible, shopShade.Visible = false, false
+	if shopOpen then draggingTouch, lastTouchPosition = false, nil end
+	if active then updateServingCursor() end
+end
+player:GetAttributeChangedSignal("PasokHPBuka"):Connect(sinkronPasokHP)
+sinkronPasokHP()
+
+local function setShopOpen(open)
 	local buka = ReplicatedStorage:FindFirstChild("BukaHPPasok")
-	if open and buka then buka:Fire() end
-	updateServingCursor()
+	if buka then buka:Fire(open == true) end
+	sinkronPasokHP()
 end
 
 local function hideLocalAvatar(character)

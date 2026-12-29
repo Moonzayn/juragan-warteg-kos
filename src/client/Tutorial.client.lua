@@ -91,8 +91,14 @@ local function tombolGui(namaGui, potongan)
 end
 local function hpTerbuka()
 	local layar = playerGui:FindFirstChild("PasokGui")
-	local panel = layar and layar:FindFirstChild("PanelHP")
+	local panel = layar and layar:FindFirstChild("PanelHP", true)
 	return panel ~= nil and panel.Visible
+end
+-- Tombol pembuka HP (teksnya berubah: Stok, Stok · n, Paket · n).
+local function tombolHP()
+	local layar = playerGui:FindFirstChild("PasokGui")
+	local t = layar and layar:FindFirstChild("BukaHP", true)
+	return t and t.Visible and t or nil
 end
 local function jam()
 	local t = Lighting.ClockTime
@@ -102,11 +108,11 @@ end
 local LANGKAH = {
 	{Judul = "Pesan stok pagi",
 		Isi = function()
-			if hpTerbuka() then return "Buka tab Stok, pilih satu bahan, masukkan keranjang, lalu bayar." end
+			if hpTerbuka() then return "Di tab Stok tekan + Pesan pada satu bahan, buka keranjang, lalu bayar." end
 			return "Buka HP (" .. tekan("B") .. " atau tombol Stok), pilih satu bahan, lalu bayar. Kurir akan mengantarnya."
 		end,
 		Selesai = function() return pesananBaru end,
-		Tombol = function() return not hpTerbuka() and tombolGui("PasokGui", "📱 Stok") or nil end},
+		Tombol = function() return not hpTerbuka() and tombolHP() or nil end},
 	{Judul = "Buka warung",
 		Isi = function()
 			if Lighting.ClockTime < 9 then return "Warung buka jam 09.00, sekarang " .. jam() .. ". Sambil menunggu, lihat-lihat dulu warungmu." end

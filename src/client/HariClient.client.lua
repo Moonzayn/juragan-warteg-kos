@@ -212,7 +212,7 @@ local function perbarui()
 	standby.Position = UDim2.new(1, sentuh and -130 or -12, 0, atasKartu)
 	-- Progres di sisi kiri: tidak menutupi pelanggan maupun baki lauk.
 	local layarHP = player.PlayerGui:FindFirstChild("PasokGui")
-	local panelHP = layarHP and layarHP:FindFirstChild("PanelHP")
+	local panelHP = layarHP and layarHP:FindFirstChild("PanelHP", true)
 	progres.Visible = (fase == "Buka" or fase == "Tutup") and t ~= nil and not panelBuka
 		and not (panelHP and panelHP.Visible) -- jangan tergambar di atas HP
 	skalaProgres.Scale = math.min(1, ukuran.X / 900 + .25)

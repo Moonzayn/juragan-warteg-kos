@@ -114,11 +114,6 @@ local ServeOrder = remote("ServeOrder", "RemoteEvent")
 local BuyStock = remote("BuyStock", "RemoteEvent") -- tidak dipakai lagi; server tidak mendengarkan
 local Event = remote("Event", "RemoteEvent")
 local GetInitialState = remote("GetInitialState", "RemoteFunction")
-remote("BukuLangganan", "RemoteFunction").OnServerInvoke = function(player)
-	local data = DataService.Get(player)
-	return data and Langganan.Buku(data, CONFIG.MENU, data.Level, os.time()) or {}
-end
-
 -- Panduan hari pertama: "selesai" menandai, "ulang" membuka lagi, selain itu membaca.
 remote("Tutorial", "RemoteFunction").OnServerInvoke = function(player, aksi)
 	local data = DataService.Get(player)
