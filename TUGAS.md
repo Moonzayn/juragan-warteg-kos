@@ -470,6 +470,14 @@ Permintaan pemilik:
   Menu Enak (Rp600) dan Dapur Cepat (Rp900) berlaku, pertumbuhan harga 1,75x per level.
   KamarKos, Parkiran, Dekorasi, Cabang "Segera hadir" dan tidak berefek. Level lama tetap tersimpan.
 
-Tes luring lulus semua. **Belum diverifikasi di Roblox Studio** (belum dipasang di place):
-gerak dan rute warga di map asli, gelembung teks panjang, tombol "Tutup" di layar, pergantian jam,
-dan panel upgrade.
+Tes luring lulus semua.
+
+**Teruji di Roblox Studio** (29 Des, dipasang dari commit 14689b9, hash 9 skrip cocok, HTTP dimatikan lagi):
+warga lewat dan mengobrol saat warung tidak melayani; sapaan "Lapar nih, buka dong"; label pasif hilang;
+panel upgrade (Menu Enak, Dapur Cepat, "Segera hadir"); melayani mulai; lewat 22.00 sesi berhenti dan
+tombol jadi "Tutup · buka 06.00–22.00"; pagi berikutnya tombol "Mulai melayani" kembali.
+
+**Belum diverifikasi**: notifikasi "Sejam lagi", kalimat salah saji/meja kotor/pujian yang baru,
+warga menembus benda di seluruh rute, lebih dari satu pemain.
+
+Catatan kecil: kartu Kamar Kos yang "Segera hadir" masih bertuliskan sewa pasif.
