@@ -521,3 +521,27 @@ Commit: `3daf808` (server), `2ba59bc` (client), `c311588` dan `4764970` (perbaik
 
 ### Catatan data tes
 Play test menurunkan reputasi akun pemilik (45 menjadi 16) dan menyimpan ulasan bintang 1.
+
+## Laporan 29 Des 2026: tes lanjutan di Mac dan obrolan per situasi
+
+Perubahan:
+- Bar kesabaran tanpa tulisan ANTRE/DILAYANI.
+- Perbaikan: HUD tertinggal setelah perubahan beruntun; tata letak HP (tombol Stok, kartu standby,
+  progres, ringkasan, bon); pill Hari tertimpa tombol LOCK di layar 1080.
+- Obrolan menurut situasi: antre sabar dan antre kelamaan dipisah; kalimat memesan disusun dari bon;
+  saat makan hanya mengomentari makanan sendiri; orang lewat hanya menyapa dan mengobrol
+  tanya-jawab bergantian. Kalimat pemilik yang tidak pas situasinya tidak lagi dipakai
+  (tetap ada di KataWarga.lua).
+
+Diuji di Studio (Mac):
+- Malam, hujan, semua target tercapai, logo memudar, klik mouse asli, emulator iPhone 17 Pro.
+- 2 pemain (klien uji): uang terpisah; BUKA WARUNG dari pemain 1 membuka warung untuk keduanya.
+- Obrolan baru terdengar di playtest; kalimat pesanan cocok dengan bon.
+
+Belum diverifikasi / masih terbuka:
+- Melayani bergantian oleh 2 pemain belum diuji.
+- Performa dan sentuhan di HP asli belum diuji.
+- Tes luring: 1 cek gagal, "tidak menembus di area antrean" (min 0,50 stud). Kode sebelum
+  perubahan obrolan juga gagal dengan benih acak lain (min 1,0 stud), jadi ini kelemahan gerak antrean.
+- Gelembung/bar pelanggan bisa terpotong di tepi atas layar pendek.
+- Reputasi turun bila pelanggan yang sudah dilayani tidak mendapat meja bersih (aturan lama).
