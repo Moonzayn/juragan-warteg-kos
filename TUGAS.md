@@ -545,3 +545,53 @@ Belum diverifikasi / masih terbuka:
   perubahan obrolan juga gagal dengan benih acak lain (min 1,0 stud), jadi ini kelemahan gerak antrean.
 - Gelembung/bar pelanggan bisa terpotong di tepi atas layar pendek.
 - Reputasi turun bila pelanggan yang sudah dilayani tidak mendapat meja bersih (aturan lama).
+
+## Laporan 29 Des 2026: animasi, langganan, meja penuh
+
+Gerobak, warung, meja, kos, dan environment tidak diubah. Model karyawan berjalan tidak dikerjakan.
+
+### Animasi makan dan lap meja (tampilan di client saja)
+- Pelanggan duduk: menyendok, mengangkat ke mulut, mengunyah; tiap suapan ketiga minum selama gelas
+  belum habis. Tempo melambat saat piring tinggal sedikit. Sendok dan gelas di tangan hanya ada di
+  layar pemain; tahap piring, gelas server, posisi duduk, dan bon tidak diubah.
+- Pemain: selama tombol "Bersihkan Meja" ditahan, badan membungkuk ke meja, lengan mengelap, ada kain lap.
+
+### Pelanggan langganan (`src/server/Langganan.lua`)
+- 6 orang: Bu Sari, Pak Joko, Dimas, Rina, Pak Harto, Mbak Lilis. Wajah NPC khusus, menu favorit
+  tetap (dipesan sekitar 80% kunjungan bila stoknya ada), label nama di atas kepala, sapaan memakai
+  kalimat Langganan dari KataWarga.lua.
+- Tip +10% per kunjungan sebelumnya, paling banyak +100% (tip hanya ada bila pesanan sempurna).
+- Dilayani tidak sempurna atau pergi karena antre/sabar habis: tidak datang 30 menit nyata.
+- Data per pemain: `Langganan` di DataService. Sekalian diperbaiki: `Hari` (target harian) ternyata
+  belum pernah ikut tersimpan.
+- Nama acak Rina, Sari, Harto, Dimas, Lilis diganti supaya tidak tertukar dengan langganan.
+
+### Meja penuh dan bungkus
+- Sebagian pelanggan sekarang bungkus (Ojol 65%, Kantoran 30%, Ibu belanja/Anak kos 35%,
+  Mahasiswa 15%); bon dan layar kasir menandainya.
+- Makan di tempat: kursi bersih dipesan saat sampai di depan. Tidak ada kursi: tidak jadi beli, pergi.
+- Ringkasan punya baris "Pergi Karena Meja Penuh", dan angkanya masuk hitungan target "pergi".
+- Reputasi -2 dan ulasan hanya bila ada meja kotor. Bila semua kursi sedang dipakai makan, tidak ada
+  hukuman reputasi.
+
+### Diuji di Studio
+- Gerak sendok/lengan saat makan, gelas berpindah ke tangan saat minum, lap meja (meja jadi bersih).
+- Enam langganan datang dengan menu favorit; kunjungan naik sampai ke-4 dan data terbaca setelah
+  playtest diulang, termasuk status "lama tidak datang".
+- Meja penuh: pelanggan pergi dengan gelembung alasan; ringkasan menampilkan 9; bungkus tetap dilayani.
+
+### Belum diverifikasi / perlu diputuskan
+- Kenaikan tip karena jumlah kunjungan hanya diuji luring; di Studio tip juga dipengaruhi kecepatan.
+- Gerak minum dan kunyah hanya dicek lewat data tulang/gelas, belum dilihat dekat sebagai gambar
+  bergerak. Belum dicek di HP asli.
+- Tombol lap di layar sentuh, avatar R6, dan ringkasan baru di HP belum diuji.
+- **Keseimbangan:** place hanya punya 2 meja; satu piring kotor memblokir semua kursi di meja itu.
+  Tanpa membersihkan, reputasi tes turun dari 43 ke 0 dalam sehari. Angka hukuman mungkin perlu turun.
+- Tes luring: "tidak menembus di area antrean" masih gagal (sudah begitu sebelumnya); "tidak berputar
+  mendadak" gagal di tata letak uji sejajar (pelanggan bungkus kini pulang dari depan; kode lama juga
+  gagal bila pelanggan pergi tanpa makan, 78 derajat); "pesanan kurang dikomplain" kadang gagal
+  tergantung benih acak.
+
+### Catatan data tes
+Uang, XP, level, reputasi (43), pasok, dan ulasan akun sudah dikembalikan; 30 ulasan tes dibuang.
+Data langganan dan hari di akun direset. Stok warung yang terpakai saat tes tidak dikembalikan.

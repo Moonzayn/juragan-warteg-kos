@@ -53,17 +53,21 @@ RunService.PreSimulation:Connect(function()
 	local meja = prompt.Parent.Position - Vector3.new(0, 0.54, 0)
 	local arah = Vector3.new(akar.Position.X - meja.X, 0, akar.Position.Z - meja.Z)
 	arah = arah.Magnitude > 0.1 and arah.Unit or Vector3.zAxis
-	local samping = arah:Cross(Vector3.yAxis)
-	aktif.Lap.CFrame = CFrame.lookAt(meja, meja - arah)
-		+ arah * (0.7 + 0.3 * math.cos(t * 9)) + samping * (0.75 * ayun)
+	-- Badan menghadap meja selama mengelap.
+	akar.CFrame = CFrame.lookAt(akar.Position, Vector3.new(meja.X, akar.Position.Y, meja.Z))
+	-- Lap mengikuti telapak tangan, tetap di atas meja.
+	local tangan = karakter:FindFirstChild("RightHand") or karakter:FindFirstChild("Right Arm")
+	local geser = tangan and Vector3.new(tangan.Position.X - meja.X, 0, tangan.Position.Z - meja.Z) or arah
+	if geser.Magnitude > 1.8 then geser = geser.Unit * 1.8 end
+	aktif.Lap.CFrame = CFrame.lookAt(meja + geser, meja + geser - arah)
 
 	local bahu = sendi(karakter, "RightShoulder")
 	if bahu then
-		bahu.Transform = CFrame.Angles(math.rad(62), 0, math.rad(22 * ayun))
+		bahu.Transform = CFrame.Angles(math.rad(40), 0, math.rad(22 * ayun))
 		local siku = sendi(karakter, "RightElbow")
-		if siku then siku.Transform = CFrame.Angles(math.rad(18 + 14 * math.cos(t * 9)), 0, 0) end
+		if siku then siku.Transform = CFrame.Angles(math.rad(8 + 10 * math.cos(t * 9)), 0, 0) end
 		local pinggang = sendi(karakter, "Waist")
-		if pinggang then pinggang.Transform = CFrame.Angles(math.rad(-18), math.rad(8 * ayun), 0) end
+		if pinggang then pinggang.Transform = CFrame.Angles(math.rad(-35), math.rad(8 * ayun), 0) end
 	else
 		local r6 = sendi(karakter, "Right Shoulder")
 		if r6 then r6.Transform = CFrame.Angles(math.rad(20 * ayun), 0, math.rad(65)) end

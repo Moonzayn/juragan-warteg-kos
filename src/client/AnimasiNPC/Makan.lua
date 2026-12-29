@@ -61,7 +61,9 @@ function Makan.pose(ambil, waktu, sisa, adaMinum)
 		-- Turunkan tangan lalu mengunyah.
 		pose.ArmR = ambil(PUNCAK * (1 - halus((u - 0.55) / 0.2))).ArmR
 		local kunyah = u > 0.55 and (0.5 + 0.5 * math.sin(waktu * 17)) or 1
-		pose.Head = CFrame.identity:Lerp(tunduk, 0.1 + 0.35 * kunyah)
+		-- Angguk kecil yang cukup terlihat dari jarak bermain.
+		local gigit = u > 0.55 and kunyah or 0
+		pose.Head = CFrame.new(0, -0.08 * gigit, 0) * CFrame.identity:Lerp(tunduk, 0.1 + 1.4 * gigit)
 	end
 	return pose, true, false
 end
