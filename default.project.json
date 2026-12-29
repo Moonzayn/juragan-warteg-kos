@@ -18,6 +18,9 @@
       },
       "SuaraWarung": {
         "$path": "src/shared/SuaraWarung.lua"
+      },
+      "FontWarteg": {
+        "$path": "src/shared/FontWarteg.lua"
       }
     },
     "ServerScriptService": {
