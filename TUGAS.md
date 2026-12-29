@@ -598,10 +598,21 @@ Data langganan dan hari di akun direset. Stok warung yang terpakai saat tes tida
 
 ## Laporan 29 Des 2026: masak, buku langganan, suara, tutorial
 
-Status: kode ditulis dan sebagian dites luring. **Belum dipasang dan belum diuji di Studio** (plugin tidak tersambung).
+Status: sudah dipasang di Studio dan sebagian diuji (Windows, 30 Des 2026).
+
+Diuji di Studio:
+- Enam bunyi termuat; musik menempel di etalase. Belum didengar dengan telinga.
+- Dapur: panel 2 tungku tampil; masak nasi, angkat terlalu cepat ditolak, angkat saat matang menambah stok.
+- Buku langganan tampil dengan kunjungan dan progres. Hadiah hanya diuji luring.
+- Panduan: pembuka, langkah 1 sampai 3, garis kuning ke belakang etalase, kartu tidak menutupi etalase.
+
+Belum diverifikasi:
+- Panduan langkah 4, 5, dan kartu penutup.
+- Alur kurir membawa bahan mentah sampai diterima (hanya luring).
+- Tampilan HP (sentuh) dan mode menyusut di layar sentuh.
 
 - Masak di dapur: kurir membawa bahan mentah; dimasak lewat tombol G di kompor (2 tungku); gosong bila tidak diangkat 30 detik setelah matang. Keluar di tengah memasak mengembalikan bahan.
-- Buku langganan: tombol "Langganan" atau L. Hadiah otomatis di kunjungan ke-5 (100 koin, 40 XP) dan ke-10 (250 koin, 100 XP).
+- Buku langganan: tombol "Langganan" atau L. Hadiah otomatis di kunjungan ke-5 (Rp100, 40 XP) dan ke-10 (Rp250, 100 XP).
 - Suara: enam Id dari katalog audio Roblox sudah bisa dimuat di Studio; tombol bisu (M).
 - Tutorial: 5 langkah dengan panah, bisa dilewati, sekali per pemain (pemain lama juga melihatnya sekali).
 
