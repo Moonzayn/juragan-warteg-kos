@@ -34,13 +34,17 @@ T.Warna = {
     PapanLogo=color("164E29"), TulisanLogo=color("F6D159"),
 }
 local C = T.Warna
-local family = Font.fromEnum(Enum.Font.BuilderSans).Family
+-- Font per peran ada di FontWarteg: isi dan angka kecil (Isi/Tebal), judul dan
+-- tombol (EkstraTebal), logo/banner (Logo), bon tulisan tangan (Bon).
+local F = require(game:GetService("ReplicatedStorage"):WaitForChild("FontWarteg"))
 T.Font = {
-    Isi = Font.new(family, Enum.FontWeight.Medium),
-    Tebal = Font.new(family, Enum.FontWeight.Bold),
-    EkstraTebal = Font.new(family, Enum.FontWeight.ExtraBold),
-    Logo = Font.fromEnum(Enum.Font.FredokaOne),
+    Isi = F.Sedang,
+    Tebal = F.Tebal,
+    EkstraTebal = F.Judul,
+    Logo = F.Logo,
+    Bon = F.Bon,
 }
+T.BON_MINIMAL = F.BON_MINIMAL
 T.Radius = { Panel=16, Kartu=12, Tombol=18, TombolKecil=10, Pil=999, Sajikan=24, LabelBaki=10 }
 T.Jarak = { 4, 8, 12, 16, 24, 32 }
 T.Lapisan = { Bidik=10, HUD=20, Tirai=30, Dialog=40, Toast=50 }

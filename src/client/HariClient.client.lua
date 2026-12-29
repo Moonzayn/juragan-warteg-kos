@@ -127,7 +127,7 @@ local function gambarRingkasan(r, mendatar)
 	garis(kotak(ringkasan, 0, 0, W, H, IVORY, 16), HIJAU_TUA, 3)
 	local tinggiKepala = mendatar and 40 or 52
 	local atas = kotak(ringkasan, 0, 0, W, tinggiKepala, HIJAU_TUA, 16)
-	teks(atas, 0, 0, W, tinggiKepala, "RINGKASAN HARI " .. (r.Nomor or 1), mendatar and 22 or 24, IVORY, Enum.TextXAlignment.Center, true)
+	teks(atas, 0, 0, W, tinggiKepala, "RINGKASAN HARI " .. (r.Nomor or 1), mendatar and 22 or 28, IVORY, Enum.TextXAlignment.Center, true).FontFace = Tema.Font.Logo
 	local y = tinggiKepala + 6
 	local lebarBaris = mendatar and 372 or 432
 	local tinggiBaris = mendatar and 26 or 30
@@ -135,7 +135,7 @@ local function gambarRingkasan(r, mendatar)
 		local latar = kotak(ringkasan, 14, y, lebarBaris, tinggiBaris, sorot and KUNING or IVORY, 8)
 		if not sorot then kotak(ringkasan, 22, y + tinggiBaris, lebarBaris - 16, 1, IVORY_GELAP, 0) end
 		teks(latar, 10, 0, 230, tinggiBaris, label, 16, TINTA, nil, sorot)
-		teks(latar, 150, 0, lebarBaris - 160, tinggiBaris, nilai, 16, TINTA, Enum.TextXAlignment.Right, true)
+		teks(latar, 150, 0, lebarBaris - 160, tinggiBaris, nilai, 16, TINTA, Enum.TextXAlignment.Right).FontFace = Tema.Font.Tebal
 		y += tinggiBaris + 2
 	end
 	-- Kolom target: di bawah daftar (tegak) atau di sebelah kanan (mendatar).

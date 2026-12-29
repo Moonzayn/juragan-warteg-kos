@@ -400,6 +400,12 @@ local function tataBon()
 	end
 	if total and currentOrder.Bon.Minum then orderTitle.Text ..= " · +" .. currentOrder.Bon.Minum end
 	orderTitle.TextSize = padat and 15 or math.floor(30*s)
+	-- Bon bertulisan tangan (Caveat) hanya bila hurufnya cukup besar; angka total tetap tegas.
+	orderTitle.FontFace = orderTitle.TextSize >= Tema.BON_MINIMAL and Tema.Font.Bon or Tema.Font.Tebal
+	if total then
+		orderTitle.RichText = true
+		orderTitle.Text = orderTitle.Text:gsub(total, '<font family="rbxasset://fonts/families/GothamSSm.json" weight="Bold">' .. total .. '</font>', 1)
+	end
 	local gulir = b.kanvas > b.ruang
 	rowsFrame.Position = UDim2.fromOffset(6, b.kepala+4)
 	rowsFrame.Size = UDim2.new(1, -12, 0, b.ruang)
@@ -435,7 +441,10 @@ local function tataBon()
 		row.Nama.Position = UDim2.fromOffset(kotak+9,0)
 		row.Nama.Size = UDim2.new(1,-kotak-12,1,0)
 		row.Nama.Text = row:GetAttribute(padat and "Pendek" or "Panjang")
-		row.Nama.TextSize = padat and (b.kolom==3 and 11 or 13) or math.min(math.floor(22*s), b.baris-3)
+		local ukuran = padat and (b.kolom==3 and 11 or 13) or math.min(math.floor(26*s), b.baris-3)
+		local tulisTangan = not padat and ukuran >= Tema.BON_MINIMAL
+		row.Nama.FontFace = tulisTangan and Tema.Font.Bon or Tema.Font.Tebal
+		row.Nama.TextSize = tulisTangan and ukuran or math.min(ukuran, math.floor(22*s))
 	end
 end
 

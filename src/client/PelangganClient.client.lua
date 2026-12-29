@@ -25,10 +25,10 @@ local function buatUcapan(model, data)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "UcapanPelanggan"
 	gui.Adornee = model
-	gui.Size = UDim2.fromOffset(220, 54)
+	gui.Size = UDim2.fromOffset(240, 110) -- ruang kosong; gelembungnya mengikuti panjang kalimat
 	gui.StudsOffsetWorldSpace = Vector3.new(0, model:GetExtentsSize().Y / 2 + 0.5, 0)
 	-- Di atas bar kesabaran (langganan: juga di atas label namanya).
-	gui.SizeOffset = Vector2.new(0, model:GetAttribute("NamaLangganan") and 0.95 or 0.7)
+	gui.SizeOffset = Vector2.new(0, model:GetAttribute("NamaLangganan") and 0.72 or 0.6)
 	gui.MaxDistance = 60
 	gui.LightInfluence = 0
 	gui.Active = false -- tidak pernah menangkap klik lauk
@@ -36,12 +36,17 @@ local function buatUcapan(model, data)
 	label.Active = false
 	label.AnchorPoint = Vector2.new(0.5, 1)
 	label.Position = UDim2.fromScale(0.5, 1)
-	label.Size = UDim2.fromScale(1, 1)
+	label.Size = UDim2.new(1, 0, 0, 0)
+	label.AutomaticSize = Enum.AutomaticSize.Y
 	label.BackgroundColor3 = C.Kertas
 	label.TextColor3 = C.Tinta
-	label.FontFace = Tema.Font.Tebal
-	label.TextSize = 14
+	label.FontFace = Tema.Font.EkstraTebal -- bubble NPC: Fredoka
+	label.TextSize = 15
 	label.TextWrapped = true
+	local ruang = Instance.new("UIPadding")
+	ruang.PaddingLeft, ruang.PaddingRight = UDim.new(0, 10), UDim.new(0, 10)
+	ruang.PaddingTop, ruang.PaddingBottom = UDim.new(0, 6), UDim.new(0, 6)
+	ruang.Parent = label
 	label.Text = teks
 	label.Parent = gui
 	Tema.Sudut(label, 10)
