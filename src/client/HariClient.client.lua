@@ -114,19 +114,33 @@ ringkasan.ZIndex = 2
 ringkasan.AnchorPoint = Vector2.new(.5, .5)
 ringkasan.Position = UDim2.fromScale(.5, .5)
 
-local function gambarRingkasan(r)
+-- Tegak (desktop/tablet) atau mendatar (HP landscape, layar pendek).
+local function ukuranKartuRingkasan(mendatar)
+	if mendatar then return 660, 356 end
+	return 460, 676
+end
+
+local function gambarRingkasan(r, mendatar)
 	for _, o in ringkasan:GetChildren() do if o:IsA("GuiObject") then o:Destroy() end end
-	garis(kotak(ringkasan, 0, 0, 460, 676, IVORY, 16), HIJAU_TUA, 3)
-	local atas = kotak(ringkasan, 0, 0, 460, 52, HIJAU_TUA, 16)
-	teks(atas, 0, 0, 460, 52, "RINGKASAN HARI " .. (r.Nomor or 1), 24, IVORY, Enum.TextXAlignment.Center, true)
-	local y = 58
+	local W, H = ukuranKartuRingkasan(mendatar)
+	ringkasan.Size = UDim2.fromOffset(W, H)
+	garis(kotak(ringkasan, 0, 0, W, H, IVORY, 16), HIJAU_TUA, 3)
+	local tinggiKepala = mendatar and 40 or 52
+	local atas = kotak(ringkasan, 0, 0, W, tinggiKepala, HIJAU_TUA, 16)
+	teks(atas, 0, 0, W, tinggiKepala, "RINGKASAN HARI " .. (r.Nomor or 1), mendatar and 22 or 24, IVORY, Enum.TextXAlignment.Center, true)
+	local y = tinggiKepala + 6
+	local lebarBaris = mendatar and 372 or 432
+	local tinggiBaris = mendatar and 28 or 30
 	local function baris(label, nilai, sorot)
-		local latar = kotak(ringkasan, 14, y, 432, 30, sorot and KUNING or IVORY, 8)
-		if not sorot then kotak(ringkasan, 22, y + 30, 416, 1, IVORY_GELAP, 0) end
-		teks(latar, 10, 0, 220, 30, label, 16, TINTA, nil, sorot)
-		teks(latar, 200, 0, 222, 30, nilai, 16, TINTA, Enum.TextXAlignment.Right, true)
-		y += 32
+		local latar = kotak(ringkasan, 14, y, lebarBaris, tinggiBaris, sorot and KUNING or IVORY, 8)
+		if not sorot then kotak(ringkasan, 22, y + tinggiBaris, lebarBaris - 16, 1, IVORY_GELAP, 0) end
+		teks(latar, 10, 0, 180, tinggiBaris, label, 16, TINTA, nil, sorot)
+		teks(latar, 150, 0, lebarBaris - 160, tinggiBaris, nilai, 16, TINTA, Enum.TextXAlignment.Right, true)
+		y += tinggiBaris + 2
 	end
+	-- Kolom target: di bawah daftar (tegak) atau di sebelah kanan (mendatar).
+	local xTarget = mendatar and 400 or 24
+	local lebarTarget = mendatar and 244 or 412
 	if r.TidakBuka then
 		baris("Warung", "tidak dibuka hari ini")
 	else
@@ -141,23 +155,25 @@ local function gambarRingkasan(r)
 		baris("Menu Terlaris", r.Terlaris)
 		baris("Jam Tersibuk", r.Tersibuk)
 		baris("Review Hari Ini", bintang(r.Review, r.JumlahUlasan))
-		y += 6
-		teks(ringkasan, 24, y, 412, 24, "Target Harian", 17, HIJAU_TUA, nil, true)
-		y += 26
+		local yT = mendatar and tinggiKepala + 8 or y + 6
+		teks(ringkasan, xTarget, yT, lebarTarget, 24, "Target Harian", 17, HIJAU_TUA, nil, true)
+		yT += 26
 		local t, h = r.Target, r.Hasil
+		local tinggiSasaran = mendatar and 40 or 25
 		local function sasaran(tercapai, isi)
-			teks(ringkasan, 24, y, 412, 24, (tercapai and "✔ " or "✘ ") .. isi .. (tercapai and "  tercapai" or "  gagal"),
+			teks(ringkasan, xTarget, yT, lebarTarget, tinggiSasaran, (tercapai and "✔ " or "✘ ") .. isi .. (tercapai and "  tercapai" or "  gagal"),
 				15, tercapai and HIJAU or MERAH, nil, true)
-			y += 25
+			yT += tinggiSasaran
 		end
 		sasaran(h.Pelanggan, "Layani " .. t.Pelanggan .. " pelanggan (" .. r.Dilayani .. ")")
 		sasaran(h.Pendapatan, "Pendapatan " .. Tema.Rupiah(t.Pendapatan))
 		sasaran(h.Pergi, "Pergi/salah maks " .. t.Pergi .. " (" .. (r.PergiAntre + r.SalahSaji) .. ")")
 		local b = r.Bonus
-		teks(ringkasan, 24, y + 2, 412, 36, b and ("🎉 Bonus: " .. Tema.Rupiah(b.Uang) .. ", " .. b.XP .. " XP, reputasi +" .. b.Reputasi)
+		teks(ringkasan, xTarget, yT + 2, lebarTarget, mendatar and 56 or 36, b and ("🎉 Bonus: " .. Tema.Rupiah(b.Uang) .. ", " .. b.XP .. " XP, reputasi +" .. b.Reputasi)
 			or "Belum dapat bonus. Target besok sedikit diringankan.", 15, b and HIJAU or TINTA, Enum.TextXAlignment.Center, true)
 	end
-	local lanjut = tombol(ringkasan, 60, 610, 340, 54, "HARI BERIKUTNYA", KUNING, TINTA, 22)
+	local lanjut = mendatar and tombol(ringkasan, xTarget, H - 72, lebarTarget, 58, "HARI BERIKUTNYA", KUNING, TINTA, 20)
+		or tombol(ringkasan, 60, 610, 340, 54, "HARI BERIKUTNYA", KUNING, TINTA, 22)
 	lanjut.Activated:Connect(function() HariBerikutnya:FireServer() end)
 end
 
@@ -169,16 +185,19 @@ local function perbarui()
 	local t = baca("TargetHari")
 	local isiRingkasan = player:GetAttribute("RingkasanHari")
 	local tampilRingkasan = fase == "Ringkasan" and isiRingkasan ~= nil
-	if tampilRingkasan and ringkasanTerpasang ~= isiRingkasan then
+	local mendatar = ukuran.Y < 520 and ukuran.X > ukuran.Y
+	local kunci = tampilRingkasan and (isiRingkasan .. tostring(mendatar))
+	if tampilRingkasan and ringkasanTerpasang ~= kunci then
 		local r = baca("RingkasanHari")
-		if r then ringkasanTerpasang = isiRingkasan; gambarRingkasan(r) end
+		if r then ringkasanTerpasang = kunci; gambarRingkasan(r, mendatar) end
 	end
 	gelap.Visible, ringkasan.Visible = tampilRingkasan, tampilRingkasan
 	if tampilRingkasan then
 		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 		UserInputService.MouseIconEnabled = true
 	end
-	skalaRingkasan.Scale = math.min(1, (ukuran.Y - 16) / 676, (ukuran.X - 16) / 460)
+	local lebarKartu, tinggiKartu = ukuranKartuRingkasan(mendatar)
+	skalaRingkasan.Scale = math.min(1, (ukuran.Y - 8) / tinggiKartu, (ukuran.X - 16) / lebarKartu)
 
 	local melayani = player:GetAttribute("SedangMelayani") == true
 	local panelBuka = player.PlayerGui:GetAttribute("PanelJuraganTerbuka")
@@ -187,11 +206,25 @@ local function perbarui()
 	local atasKartu = ukuran.X < 900 and 112 or 120
 	skalaStandby.Scale = math.min(1, (ukuran.Y - atasKartu - 8) / 278, (ukuran.X - 24) / 340)
 	standby.AnchorPoint = Vector2.new(1, 0)
-	standby.Position = UDim2.new(1, -12, 0, atasKartu)
+	-- Di layar sentuh, sisakan pojok kanan bawah untuk tombol lompat.
+	local sentuh = UserInputService.TouchEnabled
+	standby.Position = UDim2.new(1, sentuh and -130 or -12, 0, atasKartu)
 	-- Progres di sisi kiri: tidak menutupi pelanggan maupun baki lauk.
 	progres.Visible = (fase == "Buka" or fase == "Tutup") and t ~= nil and not panelBuka
 	skalaProgres.Scale = math.min(1, ukuran.X / 900 + .25)
 	progres.Position = UDim2.new(0, 10, melayani and .38 or .52, 0)
+	-- Layar pendek saat melayani: satu baris di bawah uang, supaya baki tidak tertutup.
+	local satuBaris = melayani and ukuran.Y < 450
+	progres.Size = satuBaris and UDim2.fromOffset(330, 24) or UDim2.fromOffset(214, 76)
+	if satuBaris then
+		skalaProgres.Scale = 1
+		progres.Position = UDim2.fromOffset(10, 58)
+	end
+	for i, l in barisProgres do
+		l.Position = satuBaris and UDim2.fromOffset(({8, 104, 244})[i], 1) or UDim2.fromOffset(12, 5 + (i - 1) * 22)
+		l.Size = satuBaris and UDim2.fromOffset(i == 2 and 122 or 92, 22) or UDim2.fromOffset(198, 22)
+		l.TextSize = satuBaris and 13 or 14
+	end
 
 	if standby.Visible then
 		local bisa = Lighting.ClockTime >= 9
@@ -207,11 +240,11 @@ local function perbarui()
 		tombolBuka.Text = bisa and "BUKA WARUNG" or "BUKA WARUNG 09.00"
 	end
 	if progres.Visible then
-		barisProgres[1].Text = "Pelanggan " .. t.Dilayani .. "/" .. t.Pelanggan
+		barisProgres[1].Text = (satuBaris and "👥 " or "Pelanggan ") .. t.Dilayani .. "/" .. t.Pelanggan
 		barisProgres[1].TextColor3 = t.Dilayani >= t.Pelanggan and KUNING or IVORY
-		barisProgres[2].Text = "Pendapatan " .. Tema.Rupiah(t.Uang) .. "/" .. (Tema.Rupiah(t.Pendapatan):gsub("^Rp%s*", ""))
+		barisProgres[2].Text = (satuBaris and "💰 " or "Pendapatan ") .. Tema.Rupiah(t.Uang) .. "/" .. (Tema.Rupiah(t.Pendapatan):gsub("^Rp%s*", ""))
 		barisProgres[2].TextColor3 = t.Uang >= t.Pendapatan and KUNING or IVORY
-		barisProgres[3].Text = "Pergi " .. t.PergiAda .. "/" .. t.Pergi
+		barisProgres[3].Text = (satuBaris and "🚶 " or "Pergi ") .. t.PergiAda .. "/" .. t.Pergi
 		barisProgres[3].TextColor3 = t.PergiAda > t.Pergi and hex("FF8A75") or IVORY
 	end
 end

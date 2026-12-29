@@ -72,6 +72,16 @@ bunyi.SoundId, bunyi.Volume, bunyi.Parent = "rbxasset://sounds/electronicpingsho
 local tombolHUD = tombol(gui, 0, 0, 120, 52, "📱 Stok", KUNING, TINTA, 20)
 tombolHUD.AnchorPoint = Vector2.new(0, 1)
 tombolHUD.Position = UDim2.new(0, 12, 1, -14)
+-- Di layar sentuh pojok kiri bawah milik joystick: geser ke kanannya.
+if game:GetService("UserInputService").TouchEnabled then
+	local function letakkan()
+		local lega = gui.AbsoluteSize.X >= 700
+		tombolHUD.Size = UDim2.fromOffset(100, 48)
+		tombolHUD.Position = UDim2.new(0, 160, 1, lega and -14 or -82)
+	end
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(letakkan)
+	letakkan()
+end
 local lencana = teks(tombolHUD, 96, -10, 30, 30, "", 16, PUTIH, Enum.TextXAlignment.Center, true)
 lencana.BackgroundColor3, lencana.BackgroundTransparency, lencana.Visible = MERAH, 0, false
 sudut(lencana, 15)
