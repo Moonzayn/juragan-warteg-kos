@@ -15,6 +15,9 @@
       },
       "JalurNPC": {
         "$path": "src/shared/JalurNPC.lua"
+      },
+      "SuaraWarung": {
+        "$path": "src/shared/SuaraWarung.lua"
       }
     },
     "ServerScriptService": {
