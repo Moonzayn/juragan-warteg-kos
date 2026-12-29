@@ -53,11 +53,20 @@ end
 -- State dikirim saat data berubah, tapi passive income tiap detik
 -- tidak perlu broadcast penuh: throttle per pemain.
 local lastStateSent = {}
+local tertunda = {} -- perubahan yang datang < 1 dtk dikirim menyusul, tidak dibuang
 DataService.OnChanged(function(player)
-	local now = os.clock()
-	if now - (lastStateSent[player] or 0) < 1 then return end
-	lastStateSent[player] = now
-	sendState(player)
+	local sisa = 1 - (os.clock() - (lastStateSent[player] or 0))
+	if sisa <= 0 then
+		lastStateSent[player] = os.clock()
+		sendState(player)
+	elseif not tertunda[player] then
+		tertunda[player] = true
+		task.delay(sisa, function()
+			tertunda[player] = nil
+			lastStateSent[player] = os.clock()
+			sendState(player)
+		end)
+	end
 end)
 
 remote.OnServerEvent:Connect(function(player, action, argument)
