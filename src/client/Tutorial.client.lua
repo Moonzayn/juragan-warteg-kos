@@ -116,10 +116,12 @@ local LANGKAH = {
 		Tombol = function() return Lighting.ClockTime >= 9 and tombolGui("HariGui", "BUKA WARUNG") or nil end},
 	{Judul = "Layani pelanggan pertama",
 		Isi = function()
+			if Lighting:GetAttribute("FaseWarung") ~= "Buka" then return "Warung belum buka. Tekan BUKA WARUNG dulu (bisa mulai jam 09.00)." end
 			if player:GetAttribute("SedangMelayani") then return "Baca bon pelanggan, ambil lauk yang diminta, lalu SAJIKAN." end
 			return "Ikuti garis ke etalase, lalu " .. tekan("E") .. " untuk Mulai Melayani."
 		end,
 		Selesai = function() return dilayani end,
+		Tombol = function() return Lighting:GetAttribute("FaseWarung") ~= "Buka" and tombolGui("HariGui", "BUKA WARUNG") or nil end,
 		Tempat = function() return not player:GetAttribute("SedangMelayani") and prompt("Mulai Melayani") or nil end},
 	{Judul = "Bersihkan meja",
 		Isi = function()
