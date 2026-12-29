@@ -79,6 +79,7 @@ local function defaultData()
 		Pasok = {Pesanan = {}, Ulasan = {}, Jumlah = {0, 0, 0, 0, 0}}, -- diisi PasokServer
 		Hari = {Tingkat = 0}, -- target harian, diisi MelayaniServer
 		Langganan = {}, -- [id] = {Kunjungan, Absen}, diisi MelayaniServer
+		Tutorial = false, -- true setelah petunjuk hari pertama selesai atau dilewati
 	}
 end
 
@@ -136,6 +137,7 @@ local function sanitize(raw)
 				Berhasil = k.Berhasil == true, Review = tonumber(k.Review), JumlahUlasan = tonumber(k.JumlahUlasan)}
 		end
 	end
+	result.Tutorial = raw.Tutorial == true
 	if type(raw.Langganan) == "table" then
 		local jumlah = 0
 		for id, c in pairs(raw.Langganan) do
@@ -435,7 +437,7 @@ local function snapshot(d)
 		Uang = d.Uang, XP = d.XP, Level = d.Level, Rebirth = d.Rebirth,
 		Reputasi = d.Reputasi, Upgrades = table.clone(d.Upgrades),
 		TotalEarned = d.TotalEarned, LastDaily = d.LastDaily, HutangStok = d.HutangStok,
-		Pasok = d.Pasok, Hari = d.Hari, Langganan = d.Langganan,
+		Pasok = d.Pasok, Hari = d.Hari, Langganan = d.Langganan, Tutorial = d.Tutorial,
 	}
 end
 

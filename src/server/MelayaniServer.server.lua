@@ -119,6 +119,14 @@ remote("BukuLangganan", "RemoteFunction").OnServerInvoke = function(player)
 	return data and Langganan.Buku(data, CONFIG.MENU, data.Level, os.time()) or {}
 end
 
+-- Petunjuk hari pertama: "selesai" menandai, selain itu hanya membaca.
+remote("Tutorial", "RemoteFunction").OnServerInvoke = function(player, aksi)
+	local data = DataService.Get(player)
+	if not data or not DataService.IsLoaded(player) then return true end
+	if aksi == "selesai" then data.Tutorial = true end
+	return data.Tutorial
+end
+
 local function waitOrWarn(parent, name)
 	local object = parent:WaitForChild(name, 15)
 	if not object then warn("[MelayaniServer] Objek hilang: " .. name .. " (periksa Workspace/ServerStorage)") end
