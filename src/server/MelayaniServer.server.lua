@@ -724,6 +724,9 @@ local function leaveNPC(customer, eatFirst)
 			end
 			if ok and model.Parent and not meja:Terhalang(nomor) then
 				model:SetAttribute("Duduk", tuju ~= kursi.Position)
+				-- Client memakai keduanya untuk gerak menyendok dan minum.
+				model:SetAttribute("MakanSisa", 1)
+				model:SetAttribute("MakanMinum", customer.Minum)
 				setAnimation(model, "Makan")
 				meja:Mulai(nomor, customer.Dimakan or {}, customer.Minum)
 				local lama = math.random(10, 16)
@@ -737,6 +740,7 @@ local function leaveNPC(customer, eatFirst)
 						ngobrol(customer, pedas and "MakanSambal" or "Makan", nil, true)
 					end
 					meja:Progres(nomor, (os.clock() - awal) / lama)
+					model:SetAttribute("MakanSisa", math.clamp(1 - (os.clock() - awal) / lama, 0, 1))
 				until os.clock() - awal >= lama or not model.Parent
 				meja:Selesai(nomor)
 				ngobrol(customer, "Pamit", nil, true)
