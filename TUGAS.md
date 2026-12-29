@@ -481,3 +481,17 @@ tombol jadi "Tutup · buka 06.00–22.00"; pagi berikutnya tombol "Mulai melayan
 warga menembus benda di seluruh rute, lebih dari satu pemain.
 
 Catatan kecil: kartu Kamar Kos yang "Segera hadir" masih bertuliskan sewa pasif.
+
+## Environment (29 Des 2026)
+
+Paket jalan panjang, bangunan latar, pohon, pot, lampu, tiang, dan kabel terpasang di
+`Workspace/EnvironmentTerpasang` (aset asli di `ServerStorage/EnvironmentAset`). Yang diubah dari paket:
+
+- FBX asli 100x terlalu besar dan posisi bagiannya tertukar sumbu: `tools/perbaiki_fbx.py`.
+- Warna tidak ikut terimpor, dipasang ulang oleh `tools/pasang_environment.luau`.
+- Jalan lama tetap dipakai; jalan baru diratakan di bawahnya. Tidak ada bagian lama yang dihapus.
+- Bangunan sisi warung digeser ke belakang pulau; pohon dan pot di depan warung tidak dipasang.
+- Lampu jalan hanya menyala malam/hujan (`LampuLingkungan`). Kabut dan Lighting tidak diubah.
+
+Teruji: tampilan dari spawn dan posisi melayani, tidak ada error skrip baru.
+Belum: tampilan malam/hujan di dalam game, performa di HP.
