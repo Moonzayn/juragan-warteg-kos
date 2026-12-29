@@ -514,7 +514,7 @@ Commit: `3daf808` (server), `2ba59bc` (client), `c311588` dan `4764970` (perbaik
 - Studio (play test satu pemain): standby tanpa pelanggan dan tidak bisa melayani; tombol aktif jam 09.00 dan bisa diklik; kartu target dan progres HUD jalan; bar ANTRE/DILAYANI berubah warna; dialog keluar muncul dan tombol Y bekerja; antrean tetap berjalan; pelanggan protes dan pergi, reputasi turun; antrean tertutup setelah jam 17.00 (jam dilompatkan dengan atribut `JamPaksa`); ringkasan muncul setelah antrean habis; lanjut otomatis ke standby dengan target lebih ringan.
 
 ### Belum terverifikasi
-- Klik mouse pada dialog keluar dan tombol HARI BERIKUTNYA setelah mode melayani. Alat klik otomatis macet (penunjuk tertahan di tengah layar) walau Roblox melaporkan `MouseBehavior = Default`. Perlu dicoba dengan mouse asli.
+- Sudah diuji ulang di Studio Mac (29 Des, klik simulasi lewat MCP): BUKA WARUNG, "Ya, keluar" pada dialog keluar, dan HARI BERIKUTNYA merespons klik. HARI BERIKUTNYA dicoba tanpa masuk mode melayani lebih dulu. Mouse fisik belum dicoba.
 - Logo kecil yang memudar: jendela tes memakai tata letak ringkas, logo tidak tampil di situ.
 - Layar ringkasan di HP, hujan, multiplayer, hari dengan semua target tercapai di Studio.
 - Bar pelanggan paling belakang bisa terpotong tepi atas layar saat melayani.
