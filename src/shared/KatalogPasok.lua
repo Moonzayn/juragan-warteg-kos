@@ -2,8 +2,9 @@
 ReplicatedStorage/KatalogPasok: tabel bahan dan pemasok Pasok W.
 Client memakainya untuk pratinjau; server selalu menghitung ulang dengan fungsi yang sama.
 Harga = harga spesifikasi dibagi 1000 agar sebanding dengan ekonomi game.
-"Hasil" langsung menjadi porsi lauk di baki (keputusan pemilik: tidak ada memasak,
-tidak ada basi). "Bahan" masuk gudang (minuman dan bumbu).
+Pesanan datang sebagai BAHAN MENTAH (keputusan pemilik): satu "masakan" per lauk di
+"Hasil" (telur satu tray = dua masakan), lalu dimasak di dapur menjadi porsi.
+"Bahan" masuk gudang (minuman dan bumbu).
 ]]
 local K = {}
 K.BAHAN = {
@@ -69,7 +70,42 @@ function K.hitung(keranjang, idPemasok)
 		Total = subtotal + ongkir, Detik = pemasok.Detik}
 end
 
--- Isi satu pesanan: porsi lauk dan bahan gudang.
+-- ===== Dapur =====
+K.TUNGKU = 2
+K.MATANG_DETIK = 30 -- batas mengangkat setelah matang; lewat itu gosong
+local DETIK_MASAK = {NasiPutih = 30, Kangkung = 15, Perkedel = 25, TempeGoreng = 20, AyamGoreng = 35,
+	Rendang = 50, TelurDadar = 15, TelurBalado = 25, SopSayur = 30, TahuGoreng = 20, IkanKembung = 30,
+	Sambal = 15, SateUsus = 25, TerongBalado = 25, BakwanJagung = 20}
+-- K.RESEP[namaLauk] = {Bahan = idBahan, Porsi, Detik}; K.URUT_RESEP urut katalog.
+K.RESEP, K.URUT_RESEP = {}, {}
+for _, b in K.BAHAN do
+	local nama = {}
+	for lauk in pairs(b.Hasil or {}) do table.insert(nama, lauk) end
+	table.sort(nama)
+	for _, lauk in nama do
+		K.RESEP[lauk] = {Bahan = b.Id, Porsi = b.Hasil[lauk], Detik = DETIK_MASAK[lauk] or 20}
+		table.insert(K.URUT_RESEP, lauk)
+	end
+end
+
+-- Jumlah masakan dari satu unit bahan.
+function K.masakanPerUnit(idBahan)
+	local n = 0
+	for _ in pairs(K.PerId[idBahan] and K.PerId[idBahan].Hasil or {}) do n += 1 end
+	return n
+end
+
+-- Bahan mentah dari satu pesanan: {[idBahan] = jumlah masakan}.
+function K.mentah(keranjang)
+	local mentah = {}
+	for id, n in pairs(keranjang) do
+		local per = K.masakanPerUnit(id)
+		if per > 0 then mentah[id] = (mentah[id] or 0) + per * n end
+	end
+	return mentah
+end
+
+-- Isi satu pesanan: porsi lauk yang BISA dimasak darinya, dan bahan gudang.
 function K.isi(keranjang)
 	local lauk, bahan = {}, {}
 	for id, n in pairs(keranjang) do

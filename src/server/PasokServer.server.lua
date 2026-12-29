@@ -1,9 +1,9 @@
 --[[
 PENEMPATAN: ServerScriptService/PasokServer (Script)
 Pasok W: pesanan stok dengan kurir, dan ulasan warteg. Semua harga, saldo, waktu
-kirim, stok, dan ulasan ditentukan di sini; client hanya mengirim niat.
-Membayar membuat pesanan, BUKAN menambah stok. Stok bertambah saat pemain
-menerima paket dari kurir.
+kirim, stok, masakan, dan ulasan ditentukan di sini; client hanya mengirim niat.
+Membayar membuat pesanan, BUKAN menambah stok. Paket dari kurir berisi bahan
+mentah; stok lauk bertambah saat masakan matang diangkat dari tungku.
 ]]
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,6 +13,7 @@ local HttpService = game:GetService("HttpService")
 
 local DataService = require(ServerScriptService:WaitForChild("DataService"))
 local Ulasan = require(ServerScriptService:WaitForChild("Ulasan"))
+local Dapur = require(ServerScriptService:WaitForChild("Dapur"))
 local K = require(ReplicatedStorage:WaitForChild("KatalogPasok"))
 local stokWarteg = ServerScriptService:WaitForChild("StokWarteg", 30)
 local kejadian = ServerScriptService:WaitForChild("KejadianPelanggan", 30)
@@ -28,6 +29,7 @@ local Kabar = buat("RemoteEvent", "Kabar")
 folder.Parent = ReplicatedStorage
 
 local terakhir = {} -- [player] = {pesan=clock, terima=clock, tx={[idTx]=true}}
+local dapurSiap = {} -- [player] = true setelah sisa masakan sesi lalu dikembalikan
 local function sesi(player)
 	terakhir[player] = terakhir[player] or {tx = {}}
 	return terakhir[player]
@@ -38,6 +40,12 @@ local function pasokData(player)
 	if not d then return nil end
 	d.Pasok = d.Pasok or {Pesanan = {}, Ulasan = {}, Jumlah = {0, 0, 0, 0, 0}}
 	d.Pasok.Bahan = d.Pasok.Bahan or table.clone(K.BAHAN_AWAL)
+	Dapur.siapkan(d.Pasok)
+	-- Data sementara (belum termuat) tidak boleh dipakai untuk mengembalikan bahan.
+	if not dapurSiap[player] and DataService.IsLoaded(player) then
+		dapurSiap[player] = true
+		Dapur.kembalikan(d.Pasok)
+	end
 	return d.Pasok, d
 end
 
@@ -69,7 +77,8 @@ local function keadaan(player)
 			BisaBatal = o.Status == "Dikemas" and sekarang - o.Bayar < K.BATAL_DETIK})
 	end
 	return {Uang = d.Uang, Pesanan = pesanan, Stok = stokWarteg:Invoke("baca"), Bahan = p.Bahan,
-		Ulasan = p.Ulasan, Jumlah = p.Jumlah, Rating = terapkanRating(player, p), Aktif = aktif(p)}
+		Ulasan = p.Ulasan, Jumlah = p.Jumlah, Rating = terapkanRating(player, p), Aktif = aktif(p),
+		Mentah = p.Mentah, Tungku = p.Tungku, Sekarang = sekarang, Level = d.Level}
 end
 
 local function kirim(player, pesan, jenis)
@@ -95,7 +104,7 @@ local function pesan(player, keranjang, idPemasok, idTx)
 		local sisa = 0
 		for _, s2 in pairs(stokWarteg:Invoke("baca")) do sisa += s2.Sisa end
 		local satu = hasil.Baris[1]
-		local darurat = aktif(p) == 0 and sisa < 10 and #hasil.Baris == 1 and satu.Jumlah == 1
+		local darurat = aktif(p) == 0 and sisa < 10 and not Dapur.adaBahan(p) and #hasil.Baris == 1 and satu.Jumlah == 1
 		if not darurat then return false, "Kurang Rp" .. (hasil.Total - d.Uang) .. "." end
 		if not DataService.AddStockDebt(player, hasil.Total) then return false, "Gagal." end
 		hutang = true
@@ -213,17 +222,103 @@ function terima(player)
 		local o = p.Pesanan[i]
 		if o.Status == "Sampai" then
 			o.Status = "Diterima" -- diubah sebelum stok ditambah: tidak bisa diterima dua kali
-			local lauk, bahan = K.isi(o.Item)
-			stokWarteg:Invoke("tambah", lauk)
+			local _, bahan = K.isi(o.Item)
+			for id, n in pairs(K.mentah(o.Item)) do p.Mentah[id] = (p.Mentah[id] or 0) + n end
 			for nama, n in pairs(bahan) do p.Bahan[nama] = (p.Bahan[nama] or 0) + n end
 			local ringkas = {}
 			for id, n in pairs(o.Item) do table.insert(ringkas, K.PerId[id].Nama .. " ×" .. n) end
 			task.spawn(DataService.Save, player)
-			kirim(player, "Diterima: " .. table.concat(ringkas, ", "), "Sukses")
+			kirim(player, "Diterima: " .. table.concat(ringkas, ", ")
+				.. (next(K.mentah(o.Item)) and ". Masak di kompor." or ""), "Sukses")
 			break
 		end
 	end
 	aturKurir(player, p)
+end
+
+-- ===== Dapur: tombol di kompor warung =====
+local JARAK_DAPUR = 12
+local function posisiDapur()
+	local titik = workspace:FindFirstChild("WartegPoints")
+	local khusus = titik and titik:FindFirstChild("Dapur")
+	if khusus then return khusus.Position end
+	local kompor = workspace:FindFirstChild("JW_Kompor", true)
+	if kompor then
+		local pos = kompor:IsA("Model") and kompor:GetPivot().Position or kompor.Position
+		return pos + Vector3.new(0, 1, 0)
+	end
+	local zona = titik and titik:FindFirstChild("ZoneMelayani")
+	return zona and zona.Position + Vector3.new(-6, 1, 0) or Vector3.new(0, 4, 0)
+end
+
+local titikDapur = Instance.new("Part")
+titikDapur.Name, titikDapur.Size = "TitikDapur", Vector3.new(0.4, 0.4, 0.4)
+titikDapur.Transparency, titikDapur.Anchored = 1, true
+titikDapur.CanCollide, titikDapur.CanQuery, titikDapur.CanTouch = false, false, false
+titikDapur.CFrame = CFrame.new(posisiDapur())
+local promptDapur = Instance.new("ProximityPrompt")
+promptDapur.ObjectText, promptDapur.ActionText = "Kompor", "Masak"
+promptDapur.HoldDuration, promptDapur.MaxActivationDistance = 0, 8
+promptDapur.RequiresLineOfSight = false
+-- Bukan E/R/F: sudah dipakai melayani, kurir, dan sajikan.
+promptDapur.KeyboardKeyCode = Enum.KeyCode.G
+promptDapur.GamepadKeyCode = Enum.KeyCode.ButtonX
+promptDapur.Parent = titikDapur
+titikDapur.Parent = workspace
+promptDapur.Triggered:Connect(function(player) Kabar:FireClient(player, keadaan(player), nil, "Dapur") end)
+
+local function diDapur(player)
+	local akar = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	return akar ~= nil and (akar.Position - titikDapur.Position).Magnitude <= JARAK_DAPUR
+end
+
+local function masak(player, menu)
+	local p, d = pasokData(player)
+	if not p then return false, "Data belum termuat." end
+	if not diDapur(player) then return false, "Dekati kompor dulu." end
+	local stok = stokWarteg:Invoke("baca")
+	if type(menu) ~= "string" or not stok[menu] or d.Level < stok[menu].Level then return false, "Resep belum terbuka." end
+	local nomor, alasan = Dapur.masak(p, menu, os.time())
+	if not nomor then return false, alasan end
+	task.spawn(DataService.Save, player)
+	kirim(player, "Memasak " .. stok[menu].Nama .. " di tungku " .. nomor .. ".", "Info")
+	return true
+end
+
+local function angkat(player, nomor)
+	local p = pasokData(player)
+	if not p then return false, "Data belum termuat." end
+	if not diDapur(player) then return false, "Dekati kompor dulu." end
+	local menu, porsi = Dapur.angkat(p, nomor, os.time())
+	if not menu then return false, porsi end
+	local nama = stokWarteg:Invoke("baca")[menu].Nama
+	if porsi > 0 then
+		stokWarteg:Invoke("tambah", {[menu] = porsi})
+		kirim(player, nama .. " matang: +" .. porsi .. " porsi.", "Sukses")
+	else
+		kirim(player, nama .. " gosong, bahannya terbuang.", "Gagal")
+	end
+	task.spawn(DataService.Save, player)
+	return true
+end
+
+-- Status tungku untuk layar (atribut JSON) dan kabar saat matang atau gosong.
+local tahapTungku = {} -- [player] = {[nomor] = "Menu:tahap"}
+local function pantauDapur(player, p, sekarang)
+	local tampil = {}
+	tahapTungku[player] = tahapTungku[player] or {}
+	for nomor = 1, K.TUNGKU do
+		local isi = p.Tungku["T" .. nomor]
+		local tahap, sisa = Dapur.keadaan(isi, sekarang)
+		if isi then table.insert(tampil, {Nomor = nomor, Menu = isi.Menu, Tahap = tahap, Sisa = sisa}) end
+		local tanda = isi and (isi.Menu .. ":" .. tahap) or ""
+		if tahapTungku[player][nomor] ~= tanda then
+			tahapTungku[player][nomor] = tanda
+			if tahap == "Matang" then kirim(player, "Tungku " .. nomor .. " matang, angkat sekarang!", "Sampai")
+			elseif tahap == "Gosong" then kirim(player, "Tungku " .. nomor .. " gosong!", "Gagal") end
+		end
+	end
+	player:SetAttribute("Dapur", HttpService:JSONEncode(tampil))
 end
 
 -- Status pesanan berjalan mengikuti waktu server.
@@ -247,6 +342,7 @@ task.spawn(function()
 					end
 				end
 				aturKurir(player, p)
+				pantauDapur(player, p, sekarang)
 			end
 		end
 	end
@@ -293,6 +389,8 @@ Aksi.OnServerInvoke = function(player, aksi, a, b, c)
 	if aksi == "keadaan" then return keadaan(player) end
 	if aksi == "pesan" then return pesan(player, a, b, c) end
 	if aksi == "batal" then return batal(player, a) end
+	if aksi == "masak" then return masak(player, a) end
+	if aksi == "angkat" then return angkat(player, a) end
 	if aksi == "hp" then aturHP(player, a == true) return true end
 	return false, "Aksi tidak dikenal."
 end
@@ -300,6 +398,7 @@ end
 Players.PlayerRemoving:Connect(function(player)
 	if kurir[player] then kurir[player]:Destroy() end
 	kurir[player], terakhir[player] = nil, nil
+	dapurSiap[player], tahapTungku[player] = nil, nil
 end)
 
 -- Rating tersimpan langsung berpengaruh begitu data termuat.

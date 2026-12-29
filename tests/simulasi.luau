@@ -388,10 +388,41 @@ do
 	local prompt = model.PaketKurir.ProximityPrompt
 	prompt.Triggered:Fire(d.Pemain)
 	d.Maju(2)
-	cek(d.BacaStok().AyamGoreng.Sisa == sebelum + 12, "Terima Barang menambah tepat 12 ayam")
+	cek(d.BacaStok().AyamGoreng.Sisa == sebelum and aksi("keadaan").Mentah.Ayam == 1, "Terima Barang memberi 1 masakan ayam mentah, stok belum naik")
 	prompt.Triggered:Fire(d.Pemain)
-	cek(d.BacaStok().AyamGoreng.Sisa == sebelum + 12, "paket tidak bisa diterima dua kali")
+	cek(aksi("keadaan").Mentah.Ayam == 1, "paket tidak bisa diterima dua kali")
 	cek(d.Ws:FindFirstChild("KurirPasok") == nil, "kurir pergi setelah diterima")
+
+	-- Dapur
+	data.Level = 6
+	d.Pemain.Character.HumanoidRootPart.Position = d.Ws.TitikDapur.Position + Vector3.new(30, 0, 0)
+	cek(aksi("masak", "AyamGoreng") == false, "jauh dari kompor: ditolak")
+	d.Pemain.Character.HumanoidRootPart.Position = d.Ws.TitikDapur.Position
+	data.Level = 1
+	cek(aksi("masak", "AyamGoreng") == false, "resep di atas level ditolak")
+	data.Level = 6
+	cek(aksi("masak", "Rendang") == false, "tanpa bahan ditolak")
+	cek(aksi("masak", "AyamGoreng") == true and aksi("keadaan").Mentah.Ayam == 0, "memasak memakai satu bahan")
+	cek(aksi("masak", "AyamGoreng") == false, "bahan habis: tidak bisa masak lagi")
+	cek(aksi("angkat", 1) == false, "belum matang tidak bisa diangkat")
+	cek(aksi("angkat", 9) == false, "tungku tidak dikenal ditolak")
+	for _ = 1, 370 do d.Maju(0.1) end
+	cek(aksi("angkat", 1) == true and d.BacaStok().AyamGoreng.Sisa == sebelum + 12, "diangkat saat matang: tepat +12 ayam")
+	cek(aksi("angkat", 1) == false and d.BacaStok().AyamGoreng.Sisa == sebelum + 12, "tidak bisa diangkat dua kali")
+	local p = data.Pasok
+	p.Mentah.Ayam, p.Mentah.Tempe = 2, 1
+	cek(aksi("masak", "AyamGoreng") == true and aksi("masak", "TempeGoreng") == true, "dua tungku sekaligus")
+	cek(aksi("masak", "AyamGoreng") == false and p.Mentah.Ayam == 1, "tungku penuh: bahan tidak hilang")
+	for _ = 1, 700 do d.Maju(0.1) end
+	local tempe = d.BacaStok().TempeGoreng.Sisa
+	cek(aksi("angkat", 2) == true and d.BacaStok().TempeGoreng.Sisa == tempe and not p.Tungku.T2, "terlambat: gosong, tidak jadi stok")
+	local Dapur, K = d.Modul("Dapur"), d.Modul("KatalogPasok")
+	cek(K.mentah({Telur = 2}).Telur == 4 and K.mentah({Teh = 1}).Teh == nil, "satu tray telur = dua masakan; teh bukan masakan")
+	Dapur.kembalikan(p)
+	cek(next(p.Tungku) == nil and p.Mentah.Ayam == 2, "keluar di tengah memasak: bahan kembali")
+	local lengkap = true
+	for _, b in K.BAHAN do for lauk in pairs(b.Hasil or {}) do lengkap = lengkap and K.RESEP[lauk].Porsi == b.Hasil[lauk] end end
+	cek(lengkap, "semua lauk punya resep")
 	uang = data.Uang
 	aksi("pesan", {Tempe = 2}, "Grosir", "tx4")
 	local id = aksi("keadaan").Pesanan[1].Id

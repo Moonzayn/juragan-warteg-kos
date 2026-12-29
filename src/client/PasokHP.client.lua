@@ -144,7 +144,7 @@ local function susun(v)
 	if type(v) ~= "table" then return tostring(v) end
 	local kunci = {}
 	for k in v do
-		if k ~= "Sisa" or v.Status == nil then table.insert(kunci, k) end -- hitung mundur diperbarui di tempat
+		if k ~= "Sekarang" and (k ~= "Sisa" or v.Status == nil) then table.insert(kunci, k) end -- hitung mundur diperbarui di tempat
 	end
 	table.sort(kunci, function(a, b) return tostring(a) < tostring(b) end)
 	local bagian = {}
@@ -250,7 +250,13 @@ local function halamanKatalog()
 		local jalan = dikirim()[s.Kunci] or 0
 		teks(k, 12, 4, 280, 56, string.format("Menipis: %s sisa %d%s%s", s.Nama, s.Sisa,
 			jalan > 0 and (" • dikirim " .. jalan) or "", #kurang > 1 and (" (+" .. (#kurang - 1) .. " lagi)") or ""), 16, MERAH)
-		tombol(k, 300, 10, 126, 44, "Pesan Ulang", MERAH, PUTIH, 16, function() pesanUlang(s.Kunci) end)
+		local resep = K.RESEP[s.Kunci]
+		local punya = resep and data.Mentah[resep.Bahan] or 0
+		if punya > 0 then
+			tombol(k, 300, 10, 126, 44, "Masak di kompor", HIJAU, PUTIH, 14, function() tampilToast("Bahannya ada. Tekan tombol di kompor.", "Info") end)
+		else
+			tombol(k, 300, 10, 126, 44, "Pesan Ulang", MERAH, PUTIH, 16, function() pesanUlang(s.Kunci) end)
+		end
 		y += 72
 	end
 	for i, p in K.PEMASOK do
@@ -277,7 +283,8 @@ local function halamanKatalog()
 			table.insert(hasil, "+" .. n)
 			table.insert(sisa, tostring(data.Bahan[nama] or 0))
 		end
-		teks(k, 8, 58, 198, 18, "Porsi " .. table.concat(hasil, "/") .. " • sisa " .. table.concat(sisa, "/"), 14, HIJAU)
+		local mentah = b.Hasil and (" • mentah " .. (data.Mentah[b.Id] or 0)) or ""
+		teks(k, 8, 58, 198, 18, "Porsi " .. table.concat(hasil, "/") .. " • sisa " .. table.concat(sisa, "/") .. mentah, 13, HIJAU)
 		teks(k, 8, 78, 198, 22, "Rp" .. math.floor(b.Harga * faktor + 0.5), 19, TINTA, nil, true)
 		tombol(k, 8, 104, 52, 44, "−", ABU, TINTA, 24, function() ubah(b.Id, -1) end)
 		teks(k, 62, 104, 90, 44, tostring(keranjang[b.Id] or 0), 20, TINTA, Enum.TextXAlignment.Center, true)
@@ -452,8 +459,14 @@ local function halamanAkun()
 	teks(isi, 8, 100, 420, 26, "Gudang bahan", 18, HIJAU, nil, true)
 	teks(isi, 8, 130, 420, 100, string.format("Bumbu & minyak: %d porsi\nTeh: %d\nJeruk: %d\nGula & es: %d",
 		data.Bahan.Bumbu or 0, data.Bahan.Teh or 0, data.Bahan.Jeruk or 0, data.Bahan.Gula or 0), 17)
-	teks(isi, 8, 250, 420, 80, "Membayar membuat pesanan. Stok baru bertambah setelah Terima Barang dari kurir di pintu servis.", 15, hex("6B5A45"))
-	return 340
+	local mentah = {}
+	for _, b in K.BAHAN do
+		local n = data.Mentah[b.Id] or 0
+		if n > 0 then table.insert(mentah, b.Nama .. " " .. n) end
+	end
+	teks(isi, 8, 340, 420, 100, "Bahan mentah (masak di kompor): " .. (#mentah > 0 and table.concat(mentah, ", ") or "kosong"), 16)
+	teks(isi, 8, 250, 420, 80, "Terima bahan dari kurir, lalu masak di kompor supaya jadi stok lauk.", 15, hex("6B5A45"))
+	return 450
 end
 
 local tombolNav = {}

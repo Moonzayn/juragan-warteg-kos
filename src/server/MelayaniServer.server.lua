@@ -1115,7 +1115,7 @@ stokWarteg.OnInvoke = function(aksi, tambahan)
 	end
 	local salinan = {}
 	for name, amount in pairs(stocks) do
-		salinan[name] = {Sisa = amount, Nama = CONFIG.MENU[name].Nama}
+		salinan[name] = {Sisa = amount, Nama = CONFIG.MENU[name].Nama, Level = CONFIG.MENU[name].Level}
 	end
 	return salinan
 end

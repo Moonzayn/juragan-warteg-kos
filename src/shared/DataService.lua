@@ -106,6 +106,21 @@ local function sanitize(raw)
 		for i = 1, 5 do
 			result.Pasok.Jumlah[i] = math.max(0, math.floor(tonumber(type(p.Jumlah) == "table" and p.Jumlah[i]) or 0))
 		end
+		-- Dapur: bahan mentah dan isi tungku.
+		result.Pasok.Mentah, result.Pasok.Tungku = {}, {}
+		local jumlahMentah = 0
+		for id, n in pairs(type(p.Mentah) == "table" and p.Mentah or {}) do
+			if type(id) == "string" and #id <= 20 and jumlahMentah < 30 then
+				jumlahMentah += 1
+				result.Pasok.Mentah[id] = math.clamp(math.floor(tonumber(n) or 0), 0, 100000)
+			end
+		end
+		for _, k in ipairs({"T1", "T2"}) do
+			local isi = type(p.Tungku) == "table" and p.Tungku[k]
+			if type(isi) == "table" and type(isi.Menu) == "string" and tonumber(isi.Mulai) then
+				result.Pasok.Tungku[k] = {Menu = isi.Menu, Mulai = math.floor(isi.Mulai)}
+			end
+		end
 		if type(p.Bahan) == "table" then
 			result.Pasok.Bahan = {}
 			for _, nama in ipairs({"Bumbu", "Teh", "Jeruk", "Gula"}) do
