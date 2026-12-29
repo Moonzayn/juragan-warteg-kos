@@ -602,7 +602,7 @@ Status: kode ditulis dan sebagian dites luring. **Belum dipasang dan belum diuji
 
 - Masak di dapur: kurir membawa bahan mentah; dimasak lewat tombol G di kompor (2 tungku); gosong bila tidak diangkat 30 detik setelah matang. Keluar di tengah memasak mengembalikan bahan.
 - Buku langganan: tombol "Langganan" atau L. Hadiah otomatis di kunjungan ke-5 (100 koin, 40 XP) dan ke-10 (250 koin, 100 XP).
-- Suara: kode selesai, tombol bisu (M). **Semua Id di `src/shared/SuaraWarung.lua` masih kosong, jadi belum ada bunyi.** Id harus dicari dan dicoba di Studio.
+- Suara: enam Id dari katalog audio Roblox sudah bisa dimuat di Studio; tombol bisu (M).
 - Tutorial: 5 langkah dengan panah, bisa dilewati, sekali per pemain (pemain lama juga melihatnya sekali).
 
 Tes luring: aturan dapur dan buku langganan (termasuk hadiah ke-5) lulus. 3 cek antrean/putaran NPC gagal, sama seperti sebelum perubahan ini. Layar client (panel dapur, buku, suara, tutorial) tidak tercakup tes luring, hanya dikompilasi.
