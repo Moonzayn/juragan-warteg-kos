@@ -118,11 +118,17 @@ local LANGKAH = {
 		Isi = function()
 			if Lighting:GetAttribute("FaseWarung") ~= "Buka" then return "Warung belum buka. Tekan BUKA WARUNG dulu (bisa mulai jam 09.00)." end
 			if player:GetAttribute("SedangMelayani") then return "Baca bon pelanggan, ambil lauk yang diminta, lalu SAJIKAN." end
-			return "Ikuti garis ke etalase, lalu " .. tekan("E") .. " untuk Mulai Melayani."
+			return "Ikuti garis ke belakang etalase, lalu " .. tekan("E") .. " untuk Mulai Melayani."
 		end,
 		Selesai = function() return dilayani end,
 		Tombol = function() return Lighting:GetAttribute("FaseWarung") ~= "Buka" and tombolGui("HariGui", "BUKA WARUNG") or nil end,
-		Tempat = function() return not player:GetAttribute("SedangMelayani") and prompt("Mulai Melayani") or nil end},
+		Tempat = function()
+			local kasir = not player:GetAttribute("SedangMelayani") and prompt("Mulai Melayani")
+			if not kasir then return nil end
+			-- server hanya menerima dari zona di belakang etalase
+			local poin = workspace:FindFirstChild("WartegPoints")
+			return poin and poin:FindFirstChild("ZoneMelayani") or kasir
+		end},
 	{Judul = "Bersihkan meja",
 		Isi = function()
 			if prompt("Bersihkan Meja") then return "Ada meja kotor. Datangi, lalu tahan " .. (SENTUH and "tombol Bersihkan" or "E") .. " sampai bersih." end
@@ -185,9 +191,9 @@ local function sesuaikan()
 	end
 end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(sesuaikan)
-local function buatLayar(tinggi, tengah)
+local function buatLayar(tinggi, tengah, lebar)
 	if layar then layar:Destroy() end
-	layar = kotak(gui, 0, 0, LEBAR, tinggi, GADING, 18)
+	layar = kotak(gui, 0, 0, lebar or LEBAR, tinggi, GADING, 18)
 	layar.Name, layar.Active = "Panduan", true
 	layar.AnchorPoint = Vector2.new(0.5, tengah and 0.5 or 0)
 	layar.Position = tengah and UDim2.fromScale(0.5, 0.5) or UDim2.new(0.5, 0, 0, 62)
@@ -195,6 +201,23 @@ local function buatLayar(tinggi, tengah)
 	skala = Instance.new("UIScale") skala.Parent = layar
 	sesuaikan()
 	return layar
+end
+
+local kartuLangkah
+-- Layar lebar: kartu di tepi kanan supaya pelanggan dan etalase tidak tertutup.
+local function tataKartu()
+	if not layar or layar ~= kartuLangkah then return end
+	local melayani = player:GetAttribute("SedangMelayani") == true
+	sesuaikan()
+	if not SENTUH and gui.AbsoluteSize.X >= 1100 then
+		local kartuHari = not melayani and tombolGui("HariGui", "BUKA WARUNG")
+		layar.AnchorPoint = Vector2.new(1, 0)
+		layar.Position = UDim2.new(1, kartuHari and -350 or -10, 0, 160)
+	else
+		layar.AnchorPoint = Vector2.new(0.5, 0)
+		layar.Position = UDim2.new(0.5, 0, 0, 62)
+		if melayani then skala.Scale *= 0.75 end
+	end
 end
 
 local nomor, putaran = 1, 0
@@ -225,17 +248,19 @@ local function jalankan()
 	putaran += 1
 	local ini = putaran
 	nomor, dilayani, meja, masak, pesananBaru, pesananLama = 1, false, false, false, false, nil
-	local f = buatLayar(214, false)
-	local kepala = teks(f, 18, 10, 300, 18, "", 13, HIJAU, nil, Tema.Font.EkstraTebal)
-	tombol(f, 322, 6, 108, 28, "Tutup panduan", GADING, COKELAT, tutup).TextSize = 13
+	local f = buatLayar(184, false, 320)
+	kartuLangkah = f
+	tataKartu()
+	local kepala = teks(f, 14, 8, 196, 18, "", 12, HIJAU, nil, Tema.Font.EkstraTebal)
+	tombol(f, 212, 4, 100, 26, "Tutup panduan", GADING, COKELAT, tutup).TextSize = 12
 	local ruas = {}
-	for i = 1, #LANGKAH do ruas[i] = kotak(f, 18 + (i - 1) * 82, 38, 76, 6, GARIS, 3) end
-	local judul = teks(f, 18, 52, 404, 28, "", 21, TINTA, nil, Tema.Font.EkstraTebal)
-	local isi = teks(f, 18, 82, 404, 66, "", 16, TINTA)
+	for i = 1, #LANGKAH do ruas[i] = kotak(f, 14 + (i - 1) * 59, 34, 55, 5, GARIS, 3) end
+	local judul = teks(f, 14, 46, 292, 24, "", 18, TINTA, nil, Tema.Font.EkstraTebal)
+	local isi = teks(f, 14, 72, 292, 64, "", 15, TINTA)
 	isi.TextYAlignment = Enum.TextYAlignment.Top
-	local berikut = teks(f, 18, 164, 270, 40, "", 13, COKELAT)
-	local lompati = tombol(f, 300, 164, 122, 38, "Lewati langkah", GARIS, TINTA)
-	lompati.TextSize = 14
+	local berikut = teks(f, 14, 142, 154, 32, "", 12, COKELAT)
+	local lompati = tombol(f, 176, 142, 130, 32, "Lewati langkah", GARIS, TINTA)
+	lompati.TextSize = 13
 	local lompat = false
 	lompati.Activated:Connect(function() lompat = true end)
 
@@ -258,7 +283,7 @@ local function jalankan()
 		if oke and #tungku > 0 and nomor == 5 then masak = true end
 		if ini ~= putaran then break end
 
-		kepala.Text = string.format("PANDUAN JURAGAN  •  LANGKAH %d DARI %d", nomor, #LANGKAH)
+		kepala.Text = string.format("PANDUAN  •  LANGKAH %d DARI %d", nomor, #LANGKAH)
 		for i, r in ruas do r.BackgroundColor3 = i < nomor and HIJAU or (i == nomor and KUNING or GARIS) end
 		judul.Text = langkah.Judul
 		berikut.Text = LANGKAH[nomor + 1] and ("Berikutnya: " .. LANGKAH[nomor + 1].Judul) or "Langkah terakhir"
@@ -351,6 +376,7 @@ end)
 
 RunService.RenderStepped:Connect(function()
 	if not layar then return end
+	tataKartu()
 	local naik = math.abs(math.sin(os.clock() * 4)) * 10
 	papan.StudsOffsetWorldSpace = Vector3.new(0, 2.4 + naik / 20, 0)
 	local langkah = LANGKAH[nomor]

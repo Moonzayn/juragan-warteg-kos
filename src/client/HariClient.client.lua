@@ -211,7 +211,10 @@ local function perbarui()
 	local sentuh = UserInputService.TouchEnabled
 	standby.Position = UDim2.new(1, sentuh and -130 or -12, 0, atasKartu)
 	-- Progres di sisi kiri: tidak menutupi pelanggan maupun baki lauk.
+	local layarHP = player.PlayerGui:FindFirstChild("PasokGui")
+	local panelHP = layarHP and layarHP:FindFirstChild("PanelHP")
 	progres.Visible = (fase == "Buka" or fase == "Tutup") and t ~= nil and not panelBuka
+		and not (panelHP and panelHP.Visible) -- jangan tergambar di atas HP
 	skalaProgres.Scale = math.min(1, ukuran.X / 900 + .25)
 	progres.Position = UDim2.new(0, 10, melayani and .38 or .52, 0)
 	-- Layar pendek saat melayani: satu baris di bawah uang, supaya baki tidak tertutup.
