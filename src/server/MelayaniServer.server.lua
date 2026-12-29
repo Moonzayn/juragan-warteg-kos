@@ -114,6 +114,10 @@ local ServeOrder = remote("ServeOrder", "RemoteEvent")
 local BuyStock = remote("BuyStock", "RemoteEvent") -- tidak dipakai lagi; server tidak mendengarkan
 local Event = remote("Event", "RemoteEvent")
 local GetInitialState = remote("GetInitialState", "RemoteFunction")
+remote("BukuLangganan", "RemoteFunction").OnServerInvoke = function(player)
+	local data = DataService.Get(player)
+	return data and Langganan.Buku(data, CONFIG.MENU, data.Level, os.time()) or {}
+end
 
 local function waitOrWarn(parent, name)
 	local object = parent:WaitForChild(name, 15)
@@ -1271,6 +1275,12 @@ ServeOrder.OnServerEvent:Connect(function(player, customerId)
 	if customer.Langganan then
 		local kali = Langganan.CatatDilayani(data, customer.Langganan.Id)
 		notify(player, string.format("%s (langganan), kunjungan ke-%d", customer.Langganan.Nama, kali), "Success")
+		local hadiah = Langganan.HADIAH[kali]
+		if hadiah then
+			DataService.AddMoney(player, hadiah.Uang)
+			DataService.AddXP(player, hadiah.XP)
+			notify(player, string.format("Hadiah langganan dari %s: %d koin dan %d XP", customer.Langganan.Nama, hadiah.Uang, hadiah.XP), "Success")
+		end
 		if not sempurna then kecewakan(customer) end
 	end
 	do

@@ -10,6 +10,8 @@ local L = {
 	ABSEN_DETIK = 30 * 60, -- kecewa: tidak datang (sekitar 3 hari game)
 	TIP_PER_KUNJUNGAN = 0.1,
 	TIP_MAKS_KUNJUNGAN = 10,
+	-- Hadiah sekali, saat kunjungan tepat mencapai angka ini.
+	HADIAH = {[5] = {Uang = 100, XP = 40}, [10] = {Uang = 250, XP = 100}},
 }
 
 -- Wajah = nomor template di ServerStorage.NPCVariants; dipakai khusus langganan.
@@ -66,6 +68,24 @@ function L.CatatDilayani(data, id)
 	local c = catatan(data, id)
 	c.Kunjungan += 1
 	return c.Kunjungan
+end
+
+-- Isi buku langganan untuk ditampilkan. menu = CONFIG.MENU.
+function L.Buku(data, menu, level, sekarang)
+	local daftar = {}
+	for _, o in L.DAFTAR do
+		local n = L.Kunjungan(data, o.Id)
+		local favorit = {}
+		for _, kunci in o.Favorit do table.insert(favorit, menu[kunci] and menu[kunci].Nama or kunci) end
+		local berikut = n < 5 and 5 or (n < 10 and 10 or nil)
+		table.insert(daftar, {Id = o.Id, Nama = o.Nama, Favorit = favorit, Kunjungan = n,
+			Berikut = berikut, Hadiah = berikut and L.HADIAH[berikut].Uang or nil,
+			Kecewa = L.Absen(data, o.Id, sekarang),
+			Level = menu[o.Favorit[1]] and menu[o.Favorit[1]].Level or 1,
+			Terbuka = level >= (menu[o.Favorit[1]] and menu[o.Favorit[1]].Level or 1),
+			Tip = math.floor((L.PengaliTip(n) - 1) * 100 + 0.5)})
+	end
+	return daftar
 end
 
 function L.CatatKecewa(data, id, sekarang)

@@ -643,6 +643,12 @@ do
 	cek(L.Pilih(data, buka, {}, {}, 10^6 + 60, nol).Id == "joko", "kecewa: lama tidak datang")
 	cek(L.Pilih(data, buka, {}, {}, 10^6 + L.ABSEN_DETIK + 1, nol).Id == "sari", "setelah masa absen datang lagi")
 
+	-- Buku langganan
+	local menu = {TempeGoreng = {Nama = "Tempe Goreng", Level = 1}, Perkedel = {Nama = "Perkedel", Level = 3}, SopSayur = {Nama = "Sop Sayur", Level = 4}}
+	local isi = L.Buku({Langganan = {sari = {Kunjungan = 6, Absen = 0}}}, menu, 1, 10^6)
+	cek(#isi == #L.DAFTAR and isi[1].Kunjungan == 6 and isi[1].Berikut == 10 and isi[1].Favorit[1] == "Tempe Goreng" and isi[1].Tip == 60, "buku: kunjungan, favorit, hadiah berikut, tip")
+	cek(isi[6].Terbuka == false and isi[6].Level == 4 and isi[1].Terbuka, "buku: yang belum terbuka ditandai levelnya")
+
 	-- Alur utuh: datang dengan menu favorit, dilayani, tercatat.
 	math.randomseed(21)
 	d = dunia({Lama = 0})
@@ -651,6 +657,16 @@ do
 	local nama, favorit, jumlah, favoritAda = {}, 0, 0, {}
 	for _, o in d.Modul("Langganan").DAFTAR do nama[o.Nama] = o end
 	local dilihat = {}
+	-- Semua sudah 4 kunjungan: pelayanan berikutnya harus memberi hadiah ke-5 sekali.
+	for _, o in d.Modul("Langganan").DAFTAR do
+		data2.Langganan = data2.Langganan or {}
+		data2.Langganan[o.Id] = {Kunjungan = 4, Absen = 0}
+	end
+	local hadiah, asli = 0, d.Data.AddMoney
+	d.Data.AddMoney = function(pemain, n)
+		if n == d.Modul("Langganan").HADIAH[5].Uang then hadiah += 1 end
+		return asli(pemain, n)
+	end
 	for _ = 1, 6000 do
 		d.Maju(0.1)
 		if not d.Pemain:GetAttribute("SedangMelayani") then d.Kirim("RequestStart") end
@@ -674,8 +690,12 @@ do
 			if p and p.Enabled then p.Triggered:Fire(d.Pemain) end
 		end
 	end
-	local total = 0
-	for _, c in pairs(data2.Langganan) do total += c.Kunjungan end
+	local total, lewat5 = 0, 0
+	for _, c in pairs(data2.Langganan) do
+		total += c.Kunjungan - 4
+		if c.Kunjungan >= 5 then lewat5 += 1 end
+	end
+	cek(lewat5 > 0 and hadiah == lewat5, "hadiah kunjungan ke-5 diberikan tepat sekali per langganan (" .. hadiah .. ")")
 	cek(jumlah >= 2 and total >= 2, "langganan datang dan kunjungannya tersimpan (" .. total .. " kunjungan)")
 	cek(favorit >= jumlah * 0.6, "umumnya memesan menu favorit (" .. favorit .. "/" .. jumlah .. ")")
 end
