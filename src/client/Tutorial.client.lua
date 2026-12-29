@@ -1,10 +1,11 @@
 --[[
-Petunjuk hari pertama: satu langkah singkat di atas layar dan panah ke tujuannya.
-Langkah: buka warung, layani, bersihkan meja, pesan stok, masak. Bisa dilewati.
+Panduan hari pertama: layar pembuka, lima langkah berurutan dengan daftar dan
+progres, penunjuk ke tujuan, lalu ringkasan. Bisa dilewati dan diulang (tombol ?).
 ]]
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local Lighting = game:GetService("Lighting")
 local HttpService = game:GetService("HttpService")
@@ -13,19 +14,15 @@ local Tema = require(ReplicatedStorage:WaitForChild("TemaWarteg"))
 local Remotes = ReplicatedStorage:WaitForChild("MelayaniRemotes")
 local Status = Remotes:WaitForChild("Tutorial")
 local Event = Remotes:WaitForChild("Event")
+local Pasok = ReplicatedStorage:WaitForChild("PasokRemotes"):WaitForChild("Aksi")
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 
-local sudah
-for _ = 1, 30 do
-	local ok, jawab = pcall(function() return Status:InvokeServer() end)
-	if ok then sudah = jawab end
-	if sudah ~= nil then break end
-	task.wait(1)
-end
-if sudah ~= false then return end
-
-local TINTA, GADING, KUNING = Color3.fromHex("17231C"), Color3.fromHex("FFF7E6"), Color3.fromHex("FFC928")
+local hex = Color3.fromHex
+local HIJAU, HIJAU_TUA, GADING, TINTA = hex("1F6B45"), hex("173F2C"), hex("FFF7E6"), hex("17231C")
+local KUNING, PUTIH, COKELAT, GARIS = hex("FFC928"), hex("FFFFFF"), hex("6B5A45"), hex("E8DCC0")
+local SENTUH = UserInputService.TouchEnabled
+local function tekan(tombol) return SENTUH and "ketuk" or ("tekan " .. tombol) end
 
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn = "TutorialGui", false
@@ -33,62 +30,55 @@ gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 gui.DisplayOrder = Tema.Lapisan.Toast
 gui.Parent = playerGui
 
-local function sudut(o) local c = Instance.new("UICorner") c.CornerRadius = UDim.new(0, 12) c.Parent = o end
-local kartu = Instance.new("Frame")
-kartu.Name = "Petunjuk"
-kartu.AnchorPoint, kartu.Position = Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0.14, 0)
-kartu.Size = UDim2.fromOffset(330, 84)
-kartu.BackgroundColor3, kartu.BorderSizePixel = GADING, 0
-kartu.Parent = gui
-sudut(kartu)
-local isi = Instance.new("TextLabel")
-isi.BackgroundTransparency, isi.Position, isi.Size = 1, UDim2.fromOffset(12, 4), UDim2.new(1, -108, 1, -8)
-isi.FontFace, isi.TextSize, isi.TextColor3 = Tema.Font.Tebal, 16, TINTA
-isi.TextWrapped, isi.TextXAlignment = true, Enum.TextXAlignment.Left
-isi.Parent = kartu
-local lewati = Instance.new("TextButton")
-lewati.AnchorPoint, lewati.Position = Vector2.new(1, 0.5), UDim2.new(1, -10, 0.5, 0)
-lewati.Size = UDim2.fromOffset(84, 44)
-lewati.BackgroundColor3, lewati.BorderSizePixel = KUNING, 0
-lewati.FontFace, lewati.TextSize, lewati.TextColor3 = Tema.Font.EkstraTebal, 16, TINTA
-lewati.Text = "Lewati"
-lewati.Parent = kartu
-sudut(lewati)
+local function sudut(o, r) local c = Instance.new("UICorner") c.CornerRadius = UDim.new(0, r or 12) c.Parent = o end
+local function kotak(induk, x, y, w, h, warna, r)
+	local f = Instance.new("Frame")
+	f.Position, f.Size = UDim2.fromOffset(x, y), UDim2.fromOffset(w, h)
+	f.BackgroundColor3, f.BorderSizePixel = warna, 0
+	f.Parent = induk
+	sudut(f, r)
+	return f
+end
+local function teks(induk, x, y, w, h, isi, ukuran, warna, rata, font)
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency, l.Position, l.Size = 1, UDim2.fromOffset(x, y), UDim2.fromOffset(w, h)
+	l.Text, l.TextSize, l.TextColor3 = isi, ukuran, warna or TINTA
+	l.FontFace, l.TextWrapped = font or Tema.Font.Tebal, true
+	l.TextXAlignment = rata or Enum.TextXAlignment.Left
+	l.Parent = induk
+	return l
+end
+local function tombol(induk, x, y, w, h, isi, warna, warnaTeks, aksi)
+	local t = Instance.new("TextButton")
+	t.Position, t.Size = UDim2.fromOffset(x, y), UDim2.fromOffset(w, h)
+	t.BackgroundColor3, t.BorderSizePixel = warna, 0
+	t.Text, t.TextSize, t.TextColor3 = isi, 16, warnaTeks
+	t.FontFace = Tema.Font.EkstraTebal
+	t.Parent = induk
+	sudut(t, 10)
+	if aksi then t.Activated:Connect(aksi) end
+	return t
+end
 
--- Panah di layar (untuk tombol) dan di dunia (untuk tempat).
-local panahLayar = Instance.new("TextLabel")
-panahLayar.BackgroundTransparency, panahLayar.Size = 1, UDim2.fromOffset(60, 56)
-panahLayar.AnchorPoint = Vector2.new(0.5, 1)
-panahLayar.Text, panahLayar.TextSize, panahLayar.TextColor3 = "▼", 48, KUNING
-panahLayar.TextStrokeTransparency, panahLayar.Visible = 0, false
-panahLayar.Parent = gui
-local papan = Instance.new("BillboardGui")
-papan.Name, papan.Size = "PanahTutorial", UDim2.fromOffset(60, 60)
-papan.AlwaysOnTop, papan.LightInfluence = true, 0
-papan.Parent = gui
-local panahDunia = panahLayar:Clone()
-panahDunia.AnchorPoint, panahDunia.Position = Vector2.zero, UDim2.new()
-panahDunia.Size, panahDunia.Visible = UDim2.fromScale(1, 1), true
-panahDunia.Parent = papan
-
+-- ===== Langkah =====
 local dilayani, meja = false, false
 Event.OnClientEvent:Connect(function(aksi) if aksi == "Served" then dilayani = true end end)
 ProximityPromptService.PromptTriggered:Connect(function(prompt)
 	if prompt.ActionText == "Bersihkan Meja" then meja = true end
 end)
-
-local pesan, masak = false, false
-local Pasok = ReplicatedStorage:WaitForChild("PasokRemotes"):WaitForChild("Aksi")
+local pesananLama, pesananBaru = nil, false
+local masak = false
 
 local function prompt(aksi)
 	for _, o in workspace:GetDescendants() do
 		if o:IsA("ProximityPrompt") and o.ActionText == aksi and o.Enabled then return o.Parent end
 	end
+	return nil
 end
-local function tombolGui(namaGui, awalan)
+local function tombolGui(namaGui, potongan)
 	local layar = playerGui:FindFirstChild(namaGui)
 	for _, o in layar and layar:GetDescendants() or {} do
-		if o:IsA("TextButton") and string.find(o.Text, awalan, 1, true) then
+		if o:IsA("TextButton") and string.find(o.Text, potongan, 1, true) then
 			local a = o
 			while a and a ~= layar do
 				if a:IsA("GuiObject") and not a.Visible then return nil end
@@ -97,86 +87,274 @@ local function tombolGui(namaGui, awalan)
 			return o
 		end
 	end
+	return nil
+end
+local function jam()
+	local t = Lighting.ClockTime
+	return string.format("%02d.%02d", math.floor(t), math.floor(t % 1 * 60))
 end
 
 local LANGKAH = {
-	{
-		Teks = function() return Lighting.ClockTime < 9 and "Warung buka mulai jam 09.00. Tunggu sebentar."
-			or "Tekan BUKA WARUNG." end,
+	{Judul = "Pesan stok pagi",
+		Isi = function() return "Buka HP (" .. tekan("B") .. " atau tombol Stok), pilih satu bahan, lalu bayar. Kurir akan mengantarnya." end,
+		Selesai = function() return pesananBaru end,
+		Tombol = function() return tombolGui("PasokGui", "Stok") end},
+	{Judul = "Buka warung",
+		Isi = function()
+			if Lighting.ClockTime < 9 then return "Warung buka jam 09.00, sekarang " .. jam() .. ". Sambil menunggu, lihat-lihat dulu warungmu." end
+			return "Sudah waktunya. Tekan tombol BUKA WARUNG di kartu Target Hari Ini."
+		end,
 		Selesai = function() return Lighting:GetAttribute("FaseWarung") == "Buka" end,
-		Tombol = function() return tombolGui("HariGui", "BUKA WARUNG") end,
-	},
-	{
-		Teks = function() return "Ke etalase, tekan E (Mulai Melayani). Klik lauk sesuai bon, lalu SAJIKAN." end,
+		Tombol = function() return Lighting.ClockTime >= 9 and tombolGui("HariGui", "BUKA WARUNG") or nil end},
+	{Judul = "Layani pelanggan pertama",
+		Isi = function()
+			if player:GetAttribute("SedangMelayani") then return "Baca bon pelanggan, ambil lauk yang diminta, lalu SAJIKAN." end
+			return "Ikuti garis ke etalase, lalu " .. tekan("E") .. " untuk Mulai Melayani."
+		end,
 		Selesai = function() return dilayani end,
-		Tempat = function() return not player:GetAttribute("SedangMelayani") and prompt("Mulai Melayani") or nil end,
-	},
-	{
-		Teks = function() return "Selesai pelanggan makan, datangi meja kotor dan tahan E untuk membersihkan." end,
+		Tempat = function() return not player:GetAttribute("SedangMelayani") and prompt("Mulai Melayani") or nil end},
+	{Judul = "Bersihkan meja",
+		Isi = function()
+			if prompt("Bersihkan Meja") then return "Ada meja kotor. Datangi, lalu tahan " .. (SENTUH and "tombol Bersihkan" or "E") .. " sampai bersih." end
+			return "Tunggu pelanggan selesai makan di meja. Sambil menunggu, layani yang lain."
+		end,
 		Selesai = function() return meja end,
-		Tempat = function() return prompt("Bersihkan Meja") end,
-	},
-	{
-		Teks = function() return "Lauk habis? Tekan 📱 Stok (B), pilih bahan, lalu bayar." end,
-		Selesai = function() return pesan end,
-		Tombol = function() return tombolGui("PasokGui", "Stok") end,
-	},
-	{
-		Teks = function() return "Terima bahan dari kurir (R), masak di kompor (G), angkat sebelum gosong." end,
+		Tempat = function() return prompt("Bersihkan Meja") end},
+	{Judul = "Masak di dapur",
+		Isi = function()
+			if prompt("Terima Barang") then return "Kurir sudah sampai. Terima barangnya (" .. tekan("R") .. ")." end
+			return "Ke kompor, " .. tekan("G") .. ", pilih lauk. Angkat saat matang supaya tidak gosong."
+		end,
 		Selesai = function() return masak end,
-		Tempat = function() return prompt("Terima Barang") or prompt("Masak") end,
-	},
+		Tempat = function() return prompt("Terima Barang") or prompt("Masak") end},
 }
 
-local nomor, tujuan, berjalan = 1, nil, true
-local function tutup()
-	berjalan = false
-	gui:Destroy()
-	pcall(function() Status:InvokeServer("selesai") end)
-end
-lewati.Activated:Connect(tutup)
+-- ===== Penunjuk =====
+local panah = Instance.new("TextLabel")
+panah.BackgroundTransparency, panah.Size = 1, UDim2.fromOffset(56, 48)
+panah.AnchorPoint = Vector2.new(0.5, 1)
+panah.Text, panah.TextSize, panah.TextColor3 = "▼", 40, KUNING
+panah.TextStrokeTransparency, panah.Visible = 0, false
+panah.Parent = gui
+local cincin = Instance.new("Frame")
+cincin.BackgroundTransparency, cincin.Visible, cincin.Active = 1, false, false
+cincin.Parent = gui
+sudut(cincin, 14)
+local garisCincin = Instance.new("UIStroke")
+garisCincin.Color, garisCincin.Thickness = KUNING, 4
+garisCincin.Parent = cincin
 
-RunService.RenderStepped:Connect(function()
-	if not berjalan then return end
-	local lompat = math.abs(math.sin(os.clock() * 4)) * 10
-	panahLayar.Visible = false
-	local langkah = LANGKAH[nomor]
-	local b = langkah.Tombol and langkah.Tombol()
-	if b then
-		-- Posisi dihitung relatif terhadap bingkai gui ini.
-		local pos = b.AbsolutePosition - gui.AbsolutePosition
-		panahLayar.Visible = true
-		panahLayar.Position = UDim2.fromOffset(pos.X + b.AbsoluteSize.X / 2, pos.Y - lompat)
+local titik = Instance.new("Part")
+titik.Name, titik.Size, titik.Transparency = "TujuanPanduan", Vector3.new(0.2, 0.2, 0.2), 1
+titik.Anchored, titik.CanCollide, titik.CanQuery, titik.CanTouch = true, false, false, false
+local ujung = Instance.new("Attachment") ujung.Parent = titik
+local papan = Instance.new("BillboardGui")
+papan.Name, papan.Size, papan.Adornee = "PanahPanduan", UDim2.fromOffset(56, 56), titik
+papan.AlwaysOnTop, papan.LightInfluence, papan.Enabled = true, 0, false
+papan.Parent = gui
+local panahDunia = panah:Clone()
+panahDunia.AnchorPoint, panahDunia.Position, panahDunia.Size = Vector2.zero, UDim2.new(), UDim2.fromScale(1, 1)
+panahDunia.Visible = true
+panahDunia.Parent = papan
+local jalur = Instance.new("Beam")
+jalur.Color = ColorSequence.new(KUNING)
+jalur.Transparency = NumberSequence.new(0.25)
+jalur.Width0, jalur.Width1, jalur.FaceCamera, jalur.LightInfluence = 0.25, 0.25, true, 0
+jalur.Attachment1, jalur.Enabled = ujung, false
+jalur.Parent = titik
+local pangkal
+
+-- ===== Kartu =====
+local LEBAR = 440
+local layar -- frame yang sedang tampil: pembuka, kartu langkah, atau penutup
+local skala
+local function sesuaikan()
+	local u = gui.AbsoluteSize
+	if skala and u.X > 0 then
+		skala.Scale = math.clamp(math.min((u.X - 16) / LEBAR, (u.Y - 16) / 380), 0.55, 1)
 	end
-	papan.Enabled = tujuan ~= nil and tujuan.Parent ~= nil
-	papan.Adornee = tujuan
-	papan.StudsOffsetWorldSpace = Vector3.new(0, 2.6 + lompat / 20, 0)
+end
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(sesuaikan)
+local function buatLayar(tinggi, tengah)
+	if layar then layar:Destroy() end
+	layar = kotak(gui, 0, 0, LEBAR, tinggi, GADING, 18)
+	layar.Name, layar.Active = "Panduan", true
+	layar.AnchorPoint = Vector2.new(0.5, tengah and 0.5 or 0)
+	layar.Position = tengah and UDim2.fromScale(0.5, 0.5) or UDim2.new(0.5, 0, 0, 62)
+	local g = Instance.new("UIStroke") g.Color, g.Thickness = HIJAU_TUA, 2 g.Parent = layar
+	skala = Instance.new("UIScale") skala.Parent = layar
+	sesuaikan()
+	return layar
+end
+
+local nomor, putaran = 1, 0
+local berlangsung = false -- true selama kartu langkah tampil
+local function bersih()
+	berlangsung = false
+	panah.Visible, cincin.Visible, papan.Enabled, jalur.Enabled = false, false, false, false
+	titik.Parent = nil
+end
+local function tutup()
+	putaran += 1
+	bersih()
+	if layar then layar:Destroy() layar = nil end
+	task.spawn(function() pcall(function() Status:InvokeServer("selesai") end) end)
+end
+
+local function penutup()
+	bersih()
+	local f = buatLayar(262, true)
+	local k = kotak(f, 0, 0, LEBAR, 64, HIJAU_TUA, 18)
+	teks(k, 0, 0, LEBAR, 64, "Siap jadi juragan!", 24, GADING, Enum.TextXAlignment.Center, Tema.Font.EkstraTebal)
+	teks(f, 24, 78, 392, 120, "• Angkat masakan sebelum gosong.\n• Meja kotor membuat pelanggan kesal.\n• Langganan memberi hadiah di kunjungan ke-5 dan ke-10"
+		.. (SENTUH and "." or " (tombol L).") .. "\n• Ingin mengulang panduan? Tekan tombol ?.", 16)
+	tombol(f, 24, 204, 392, 44, "Selesai", KUNING, TINTA, tutup)
+end
+
+local function jalankan()
+	putaran += 1
+	local ini = putaran
+	nomor, dilayani, meja, masak, pesananBaru, pesananLama = 1, false, false, false, false, nil
+	local f = buatLayar(214, false)
+	local kepala = teks(f, 18, 10, 300, 18, "", 13, HIJAU, nil, Tema.Font.EkstraTebal)
+	tombol(f, 322, 6, 108, 28, "Tutup panduan", GADING, COKELAT, tutup).TextSize = 13
+	local ruas = {}
+	for i = 1, #LANGKAH do ruas[i] = kotak(f, 18 + (i - 1) * 82, 38, 76, 6, GARIS, 3) end
+	local judul = teks(f, 18, 52, 404, 28, "", 21, TINTA, nil, Tema.Font.EkstraTebal)
+	local isi = teks(f, 18, 82, 404, 66, "", 16, TINTA)
+	isi.TextYAlignment = Enum.TextYAlignment.Top
+	local berikut = teks(f, 18, 164, 270, 40, "", 13, COKELAT)
+	local lompati = tombol(f, 300, 164, 122, 38, "Lewati langkah", GARIS, TINTA)
+	lompati.TextSize = 14
+	local lompat = false
+	lompati.Activated:Connect(function() lompat = true end)
+
+	local detik = 0
+	while ini == putaran do
+		berlangsung = true
+		local langkah = LANGKAH[nomor]
+		if detik % 3 == 0 then
+			local ok, keadaan = pcall(function() return Pasok:InvokeServer("keadaan") end)
+			if ok and keadaan then
+				local ada = {}
+				for _, o in keadaan.Pesanan do
+					ada[o.Id] = true
+					if pesananLama and not pesananLama[o.Id] then pesananBaru = true end
+				end
+				pesananLama = pesananLama or ada
+			end
+		end
+		local oke, tungku = pcall(HttpService.JSONDecode, HttpService, player:GetAttribute("Dapur") or "[]")
+		if oke and #tungku > 0 and nomor == 5 then masak = true end
+		if ini ~= putaran then break end
+
+		kepala.Text = string.format("PANDUAN JURAGAN  •  LANGKAH %d DARI %d", nomor, #LANGKAH)
+		for i, r in ruas do r.BackgroundColor3 = i < nomor and HIJAU or (i == nomor and KUNING or GARIS) end
+		judul.Text = langkah.Judul
+		berikut.Text = LANGKAH[nomor + 1] and ("Berikutnya: " .. LANGKAH[nomor + 1].Judul) or "Langkah terakhir"
+
+		local selesai = langkah.Selesai()
+		if selesai or lompat then
+			bersih()
+			ruas[nomor].BackgroundColor3 = HIJAU
+			if selesai then
+				judul.Text, isi.Text = "✓ " .. langkah.Judul, "Bagus!"
+				task.wait(1.4)
+				if ini ~= putaran then break end
+			end
+			lompat = false
+			nomor += 1
+			if not LANGKAH[nomor] then penutup() break end
+		else
+			isi.Text = langkah.Isi()
+			local tujuan = langkah.Tempat and langkah.Tempat() or nil
+			local akar = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			if tujuan and (tujuan:IsA("BasePart") or tujuan:IsA("Attachment")) and akar then
+				titik.Position = tujuan:IsA("Attachment") and tujuan.WorldPosition or tujuan.Position
+				titik.Parent = workspace
+				if not pangkal or pangkal.Parent ~= akar then
+					if pangkal then pangkal:Destroy() end
+					pangkal = Instance.new("Attachment")
+					pangkal.Position = Vector3.new(0, -2, 0)
+					pangkal.Parent = akar
+					jalur.Attachment0 = pangkal
+				end
+				papan.Enabled, jalur.Enabled = true, true
+			else
+				papan.Enabled, jalur.Enabled = false, false
+			end
+			task.wait(1)
+			detik += 1
+		end
+	end
+end
+
+local function pembuka()
+	putaran += 1
+	bersih()
+	local f = buatLayar(372, true)
+	local k = kotak(f, 0, 0, LEBAR, 78, HIJAU_TUA, 18)
+	teks(k, 0, 12, LEBAR, 30, "Selamat datang, Juragan!", 24, GADING, Enum.TextXAlignment.Center, Tema.Font.EkstraTebal)
+	teks(k, 0, 46, LEBAR, 22, "Lima langkah untuk menjalankan wartegmu", 15, GADING, Enum.TextXAlignment.Center)
+	for i, langkah in LANGKAH do
+		local y = 90 + (i - 1) * 40
+		local bulat = kotak(f, 24, y, 30, 30, KUNING, 15)
+		teks(bulat, 0, 0, 30, 30, tostring(i), 16, TINTA, Enum.TextXAlignment.Center, Tema.Font.EkstraTebal)
+		teks(f, 66, y, 350, 30, langkah.Judul, 17)
+	end
+	tombol(f, 24, 312, 130, 44, "Lewati", GARIS, TINTA, tutup)
+	tombol(f, 166, 312, 250, 44, "Mulai panduan", KUNING, TINTA, function() task.spawn(jalankan) end)
+end
+
+-- Tombol ? untuk mengulang, di sebelah tombol suara.
+local tanya = tombol(gui, 0, 0, 52, 52, "?", GADING, TINTA, function()
+	task.spawn(function() pcall(function() Status:InvokeServer("ulang") end) end)
+	pembuka()
+end)
+tanya.Name, tanya.TextSize, tanya.AnchorPoint = "TombolPanduan", 24, Vector2.new(0, 1)
+local function letakkan()
+	if SENTUH then
+		local lega = gui.AbsoluteSize.X >= 700
+		tanya.Size = UDim2.fromOffset(48, 48)
+		tanya.Position = UDim2.new(0, 460, 1, lega and -14 or -138)
+	else
+		tanya.Position = UDim2.new(0, 350, 1, -14)
+	end
+end
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(letakkan)
+letakkan()
+
+-- Saat melayani, kartu dikecilkan supaya bon dan etalase tidak tertutup.
+player:GetAttributeChangedSignal("SedangMelayani"):Connect(function()
+	local melayani = player:GetAttribute("SedangMelayani") == true
+	tanya.Visible = not melayani
+	if skala then
+		sesuaikan()
+		if melayani then skala.Scale *= 0.75 end
+	end
 end)
 
-local detik = 0
-while berjalan do
+RunService.RenderStepped:Connect(function()
+	if not layar then return end
+	local naik = math.abs(math.sin(os.clock() * 4)) * 10
+	papan.StudsOffsetWorldSpace = Vector3.new(0, 2.4 + naik / 20, 0)
 	local langkah = LANGKAH[nomor]
-	if nomor >= 4 and detik % 3 == 0 and not pesan then
-		local oke, keadaan = pcall(function() return Pasok:InvokeServer("keadaan") end)
-		if oke and keadaan and #keadaan.Pesanan > 0 then pesan = true end
+	local b = berlangsung and langkah and langkah.Tombol and langkah.Tombol() or nil
+	panah.Visible, cincin.Visible = b ~= nil, b ~= nil
+	if b then
+		local pos = b.AbsolutePosition - gui.AbsolutePosition
+		panah.Position = UDim2.fromOffset(pos.X + b.AbsoluteSize.X / 2, pos.Y - 4 - naik)
+		cincin.Position = UDim2.fromOffset(pos.X - 4, pos.Y - 4)
+		cincin.Size = UDim2.fromOffset(b.AbsoluteSize.X + 8, b.AbsoluteSize.Y + 8)
+		garisCincin.Transparency = math.abs(math.sin(os.clock() * 3)) * 0.6
 	end
-	local oke, tungku = pcall(HttpService.JSONDecode, HttpService, player:GetAttribute("Dapur") or "[]")
-	if oke and #tungku > 0 then masak = true end
-	if not berjalan then break end
-	if langkah.Selesai() then
-		nomor += 1
-		if not LANGKAH[nomor] then
-			isi.Text = "Sip, kamu sudah siap jadi juragan warteg!"
-			lewati.Visible, tujuan = false, nil
-			task.wait(4)
-			tutup()
-			break
-		end
-	else
-		isi.Text = nomor .. "/" .. #LANGKAH .. "  " .. langkah.Teks()
-		tujuan = langkah.Tempat and langkah.Tempat() or nil
-		if tujuan and not (tujuan:IsA("BasePart") or tujuan:IsA("Attachment")) then tujuan = nil end
-	end
-	detik += 1
+end)
+
+local sudah
+for _ = 1, 30 do
+	local ok, jawab = pcall(function() return Status:InvokeServer() end)
+	if ok then sudah = jawab end
+	if sudah ~= nil then break end
 	task.wait(1)
 end
+if sudah == false then pembuka() end

@@ -119,11 +119,12 @@ remote("BukuLangganan", "RemoteFunction").OnServerInvoke = function(player)
 	return data and Langganan.Buku(data, CONFIG.MENU, data.Level, os.time()) or {}
 end
 
--- Petunjuk hari pertama: "selesai" menandai, selain itu hanya membaca.
+-- Panduan hari pertama: "selesai" menandai, "ulang" membuka lagi, selain itu membaca.
 remote("Tutorial", "RemoteFunction").OnServerInvoke = function(player, aksi)
 	local data = DataService.Get(player)
 	if not data or not DataService.IsLoaded(player) then return nil end -- belum termuat: client bertanya lagi
 	if aksi == "selesai" then data.Tutorial = true end
+	if aksi == "ulang" then data.Tutorial = false end
 	return data.Tutorial
 end
 
