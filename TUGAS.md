@@ -495,3 +495,29 @@ Paket jalan panjang, bangunan latar, pohon, pot, lampu, tiang, dan kabel terpasa
 
 Teruji: tampilan dari spawn dan posisi melayani, tidak ada error skrip baru.
 Belum: tampilan malam/hujan di dalam game, performa di HP.
+
+## Siklus hari, target harian, kesabaran NPC (29 Des 2026)
+
+Commit: `3daf808` (server), `2ba59bc` (client), `c311588` dan `4764970` (perbaikan hasil tes). Gerobak, warung, meja, kos, dan environment tidak diubah.
+
+### Cara kerja
+- Jam 30% lebih cepat: 1 jam game sekitar 23 detik (sebelumnya 30).
+- 07.00 standby. 09.00 tombol BUKA WARUNG aktif. 17.00 antrean ditutup, sisa antrean tetap dilayani (jam berhenti di 21.00 kalau belum habis), lalu RINGKASAN HARI. HARI BERIKUTNYA kembali ke 07.00; kalau didiamkan 120 detik lanjut sendiri.
+- Kalau sampai 17.00 warung tidak dibuka, tetap muncul ringkasan "tidak dibuka".
+- Target (pelanggan, pendapatan, batas pergi+salah saji) dari level, reputasi, Menu Enak, dan hasil kemarin. Bonus: 25% target pendapatan, XP, reputasi +3. Gagal: tanpa bonus, target diringankan. Rumus di `src/server/HariWarteg.lua`.
+- Bar ANTRE 60 dtk x sifat pelanggan (lebih panjang saat hujan), bar DILAYANI maksimal 30 dtk. Keluar kasir tidak membubarkan atau menghentikan antrean.
+- Nama pelanggan tanpa Pak/Bu/Bang/Mbak/Mas.
+- Logo saat melayani dikecilkan (12% lebar) dan memudar setelah 2,5 detik.
+
+### Sudah dites
+- Tes luring lulus: standby tanpa pelanggan, buka 09.00, progres target, keluar kasir, dua bar, pelanggan pergi, tutup 17.00, ringkasan, hari berikutnya, bonus.
+- Studio (play test satu pemain): standby tanpa pelanggan dan tidak bisa melayani; tombol aktif jam 09.00 dan bisa diklik; kartu target dan progres HUD jalan; bar ANTRE/DILAYANI berubah warna; dialog keluar muncul dan tombol Y bekerja; antrean tetap berjalan; pelanggan protes dan pergi, reputasi turun; antrean tertutup setelah jam 17.00 (jam dilompatkan dengan atribut `JamPaksa`); ringkasan muncul setelah antrean habis; lanjut otomatis ke standby dengan target lebih ringan.
+
+### Belum terverifikasi
+- Klik mouse pada dialog keluar dan tombol HARI BERIKUTNYA setelah mode melayani. Alat klik otomatis macet (penunjuk tertahan di tengah layar) walau Roblox melaporkan `MouseBehavior = Default`. Perlu dicoba dengan mouse asli.
+- Logo kecil yang memudar: jendela tes memakai tata letak ringkas, logo tidak tampil di situ.
+- Layar ringkasan di HP, hujan, multiplayer, hari dengan semua target tercapai di Studio.
+- Bar pelanggan paling belakang bisa terpotong tepi atas layar saat melayani.
+
+### Catatan data tes
+Play test menurunkan reputasi akun pemilik (45 menjadi 16) dan menyimpan ulasan bintang 1.
