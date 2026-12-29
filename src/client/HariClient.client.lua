@@ -73,7 +73,7 @@ local function baca(nama)
 end
 local function jamTeks()
 	local jam = Lighting.ClockTime
-	return string.format("%02d.%02d", math.floor(jam), math.floor((jam % 1) * 6) * 10)
+	return string.format("%02d.%02d", math.floor(jam), math.floor((jam % 1) * 60))
 end
 local function bintang(nilai, jumlah)
 	if not nilai then return "Belum ada" end
@@ -98,13 +98,11 @@ end)
 tombolBuka.Activated:Connect(function() if tombolBuka.Active then RequestBuka:FireServer() end end)
 
 -- ===== Progres target (warung buka) =====
-local progres, skalaProgres = wadah("Progres", 476, 30, HIJAU_TUA)
+local progres, skalaProgres = wadah("Progres", 214, 76, HIJAU_TUA)
 progres.BackgroundTransparency = .12
-local barisProgres = {
-	teks(progres, 8, 0, 140, 30, "", 14, IVORY, Enum.TextXAlignment.Center, true),
-	teks(progres, 150, 0, 210, 30, "", 14, IVORY, Enum.TextXAlignment.Center, true),
-	teks(progres, 362, 0, 106, 30, "", 14, IVORY, Enum.TextXAlignment.Center, true),
-}
+progres.AnchorPoint = Vector2.new(0, 0)
+local barisProgres = {}
+for i = 1, 3 do barisProgres[i] = teks(progres, 12, 5 + (i - 1) * 22, 198, 22, "", 14, IVORY, nil, true) end
 
 -- ===== Ringkasan hari =====
 local gelap = Instance.new("TextButton") -- menahan klik ke dunia di belakangnya
@@ -183,13 +181,17 @@ local function perbarui()
 	skalaRingkasan.Scale = math.min(1, (ukuran.Y - 16) / 676, (ukuran.X - 16) / 460)
 
 	local melayani = player:GetAttribute("SedangMelayani") == true
-	standby.Visible = fase == "Standby" and t ~= nil and not player.PlayerGui:GetAttribute("PanelJuraganTerbuka")
-	skalaStandby.Scale = math.min(1, (ukuran.Y - 190) / 278, (ukuran.X - 24) / 340)
-	standby.Position = UDim2.new(.5, 0, 0, 58)
-	progres.Visible = (fase == "Buka" or fase == "Tutup") and t ~= nil and not player.PlayerGui:GetAttribute("PanelJuraganTerbuka")
-	skalaProgres.Scale = math.min(1, (ukuran.X - 12) / 476)
-	-- Saat melayani duduk tepat di bawah logo kecil; di luar itu di bawah jam.
-	progres.Position = UDim2.new(.5, 0, 0, ukuran.X < 900 and 56 or (melayani and 40 or 8))
+	local panelBuka = player.PlayerGui:GetAttribute("PanelJuraganTerbuka")
+	-- Kartu di kanan atas (sesuai mockup), di bawah jam dan tombol Juragan.
+	standby.Visible = fase == "Standby" and t ~= nil and not panelBuka
+	local atasKartu = ukuran.X < 900 and 112 or 120
+	skalaStandby.Scale = math.min(1, (ukuran.Y - atasKartu - 8) / 278, (ukuran.X - 24) / 340)
+	standby.AnchorPoint = Vector2.new(1, 0)
+	standby.Position = UDim2.new(1, -12, 0, atasKartu)
+	-- Progres di sisi kiri: tidak menutupi pelanggan maupun baki lauk.
+	progres.Visible = (fase == "Buka" or fase == "Tutup") and t ~= nil and not panelBuka
+	skalaProgres.Scale = math.min(1, ukuran.X / 900 + .25)
+	progres.Position = UDim2.new(0, 10, melayani and .38 or .52, 0)
 
 	if standby.Visible then
 		local bisa = Lighting.ClockTime >= 9

@@ -535,6 +535,7 @@ Tema.Sudut(targetName, Tema.Radius.Pil)
 
 orderFrame.ZIndex, barBawah.ZIndex, moneyFrame.ZIndex, logo.ZIndex, modeLabel.ZIndex = 12, 10, 10, 10, 10
 local updateServingCursor -- forward declaration, diisi di bawah
+local tirai -- dialog konfirmasi keluar, dibuat di bawah
 
 local function updateLayout()
 	local size = layoutRoot.AbsoluteSize
@@ -1080,7 +1081,7 @@ local function pudarkanLogo()
 end
 
 -- ===== Konfirmasi keluar kasir =====
-local tirai = Instance.new("TextButton")
+tirai = Instance.new("TextButton")
 tirai.Name, tirai.Text, tirai.AutoButtonColor, tirai.Visible = "TanyaKeluar", "", false, false
 tirai.Size, tirai.BackgroundColor3, tirai.BackgroundTransparency = UDim2.fromScale(1, 1), Color3.new(0, 0, 0), .45
 tirai.ZIndex = 40
