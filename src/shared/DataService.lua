@@ -78,6 +78,7 @@ local function defaultData()
 		HutangStok = 0, -- hutang stok darurat, dilunasi otomatis dari penghasilan
 		Pasok = {Pesanan = {}, Ulasan = {}, Jumlah = {0, 0, 0, 0, 0}}, -- diisi PasokServer
 		Hari = {Tingkat = 0}, -- target harian, diisi MelayaniServer
+		Langganan = {}, -- [id] = {Kunjungan, Absen}, diisi MelayaniServer
 	}
 end
 
@@ -118,6 +119,16 @@ local function sanitize(raw)
 		if type(k) == "table" then
 			result.Hari.Kemarin = {Dilayani = math.clamp(math.floor(tonumber(k.Dilayani) or 0), 0, 1000),
 				Berhasil = k.Berhasil == true, Review = tonumber(k.Review), JumlahUlasan = tonumber(k.JumlahUlasan)}
+		end
+	end
+	if type(raw.Langganan) == "table" then
+		local jumlah = 0
+		for id, c in pairs(raw.Langganan) do
+			if type(id) == "string" and #id <= 20 and type(c) == "table" and jumlah < 50 then
+				jumlah += 1
+				result.Langganan[id] = {Kunjungan = math.clamp(math.floor(tonumber(c.Kunjungan) or 0), 0, 10^6),
+					Absen = math.max(0, math.floor(tonumber(c.Absen) or 0))}
+			end
 		end
 	end
 	if type(raw.Upgrades) == "table" then
@@ -409,7 +420,7 @@ local function snapshot(d)
 		Uang = d.Uang, XP = d.XP, Level = d.Level, Rebirth = d.Rebirth,
 		Reputasi = d.Reputasi, Upgrades = table.clone(d.Upgrades),
 		TotalEarned = d.TotalEarned, LastDaily = d.LastDaily, HutangStok = d.HutangStok,
-		Pasok = d.Pasok,
+		Pasok = d.Pasok, Hari = d.Hari, Langganan = d.Langganan,
 	}
 end
 

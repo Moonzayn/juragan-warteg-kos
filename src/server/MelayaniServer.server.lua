@@ -88,6 +88,7 @@ local Gerak = require(ServerScriptService:WaitForChild("GerakPelanggan", 10))
 local Tempat = require(ServerScriptService:WaitForChild("TempatPelanggan", 10))
 local Tipe = require(ServerScriptService:WaitForChild("TipePelanggan", 10))
 local Hari = require(ServerScriptService:WaitForChild("HariWarteg", 10))
+local Langganan = require(ServerScriptService:WaitForChild("Langganan", 10))
 local CollectionService = game:GetService("CollectionService")
 -- Stok global warteg (satu warteg bersama), persisten antar restart.
 local localPlaytest = RunService:IsStudio() and game.PlaceId == 0
@@ -608,7 +609,15 @@ local function mulaiDilayani(customer)
 	customer.FrontSince = os.clock()
 	customer.FrontSinceServerTime = workspace:GetServerTimeNow()
 	aturBar(customer, "DILAYANI", customer.Patience)
-	ngobrol(customer, "Sapa" .. customer.Tipe)
+	if customer.Langganan then
+		-- Menyapa dulu, baru menyebut pesanannya.
+		ngobrol(customer, "Langganan")
+		task.delay(2.6, function()
+			if not customer.Done and queue[1] == customer then ngobrol(customer, "Sapa" .. customer.Tipe) end
+		end)
+	else
+		ngobrol(customer, "Sapa" .. customer.Tipe)
+	end
 	sendFrontState()
 end
 
@@ -666,8 +675,29 @@ meja = require(ServerScriptService:WaitForChild("MejaWarteg", 10)).baru({
 })
 
 local catatMejaKotor -- diisi setelah kejadianPelanggan dibuat
+local langgananHadir, langgananPulang = {}, {} -- [id] = true / os.time terakhir pulang
+
+local function acakTemplate()
+	local nomor
+	repeat nomor = math.random(1, 30) until not Langganan.WajahDipakai(nomor)
+	return npcFolder:FindFirstChild(string.format("NPC%02d", nomor))
+end
+
+-- Dilayani buruk atau pergi karena antre: langganan lama tidak datang.
+local function kecewakan(customer)
+	local o = customer.Langganan
+	if not o or not (pemilik and pemilik.Parent) then return end
+	local data = DataService.Get(pemilik)
+	if not data then return end
+	Langganan.CatatKecewa(data, o.Id, os.time())
+	notify(pemilik, o.Nama .. " kecewa. Mungkin lama tidak mampir.", "Error")
+end
 
 local function hapusPelanggan(customer)
+	if customer.Langganan and langgananHadir[customer.Langganan.Id] then
+		langgananHadir[customer.Langganan.Id] = nil
+		langgananPulang[customer.Langganan.Id] = os.time()
+	end
 	for index, kursi in pairs(meja.kursi) do
 		if kursi.pemesan == customer then meja:Selesai(index) end
 	end
@@ -826,7 +856,8 @@ local function berangkat(customer)
 	end
 	customer.DiGerbang = true
 	-- Yang buru-buru batal kalau antrean sudah panjang. Tanpa penalti reputasi.
-	if #queue >= 3 and math.random() < Tipe.DAFTAR[customer.Tipe].BatalAntre then
+	-- Langganan setia: tetap ikut antre.
+	if not customer.Langganan and #queue >= 3 and math.random() < Tipe.DAFTAR[customer.Tipe].BatalAntre then
 		balikPulang(customer, "Panjang")
 		return
 	end
@@ -862,12 +893,20 @@ local function spawnCustomer()
 		if itemObjects[name] then table.insert(available, name) end
 	end
 	if #available < 2 then return end
-	local template = npcFolder:FindFirstChild(string.format("NPC%02d", math.random(1, 30)))
+	local terbuka = {}
+	for _, name in ipairs(available) do terbuka[name] = true end
+	local langganan = math.random() < Langganan.PELUANG
+		and Langganan.Pilih(data, terbuka, langgananHadir, langgananPulang, os.time()) or nil
+	local template
+	if langganan then
+		template = npcFolder:FindFirstChild(string.format("NPC%02d", langganan.Wajah))
+	end
+	template = template or acakTemplate()
 	if not template then return end
 	local model = template:Clone()
 	model.Name = "Pelanggan_" .. HttpService:GenerateGUID(false)
 	ensurePrimary(model)
-	local tipe = Tipe.Pilih(Lighting.ClockTime, cuacaSaatIni(), math.random())
+	local tipe = langganan and langganan.Tipe or Tipe.Pilih(Lighting.ClockTime, cuacaSaatIni(), math.random())
 	local info = Tipe.DAFTAR[tipe]
 	local pilihanAsal = {}
 	for _, nama in ipairs(info.Asal) do
@@ -905,6 +944,23 @@ local function spawnCustomer()
 		table.insert(order, table.remove(pool, pick))
 		if sisaStok > 0 then sisaStok -= 1 end
 	end
+	-- Langganan biasanya memesan menu favoritnya.
+	if langganan then
+		local favorit = {}
+		if math.random() < Langganan.PELUANG_FAVORIT then
+			for _, name in ipairs(langganan.Favorit) do
+				if table.find(stocked, name) then table.insert(favorit, name) end
+			end
+		end
+		for index = #favorit, 1, -1 do
+			local lama = table.find(order, favorit[index])
+			if lama then table.remove(order, lama) end
+			table.insert(order, 1, favorit[index])
+		end
+		while #order > math.max(info.Jumlah[1], #favorit) do table.remove(order) end
+		langgananHadir[langganan.Id] = true
+		model:SetAttribute("NamaLangganan", langganan.Nama)
+	end
 	local customer = {
 		Id = HttpService:GenerateGUID(false),
 		Model = model,
@@ -919,7 +975,8 @@ local function spawnCustomer()
 		Done = false,
 		Tipe = tipe,
 		Asal = asal,
-		Nama = NAMA_PELANGGAN[math.random(1, #NAMA_PELANGGAN)],
+		Nama = langganan and langganan.Nama or NAMA_PELANGGAN[math.random(1, #NAMA_PELANGGAN)],
+		Langganan = langganan,
 		Laju = info.Laju * (0.95 + math.random() * 0.1),
 	}
 	perjalanan[customer] = os.clock()
@@ -1186,7 +1243,8 @@ ServeOrder.OnServerEvent:Connect(function(player, customerId)
 	local tip = 0
 	if sempurna then
 		local tipBonus = 1 + (data.Upgrades.DapurCepat or 0) * 0.05
-		tip = math.floor(subtotal * 0.35 * speedRatio * tipBonus * (player:GetAttribute("PengaliTip") or 1))
+		local setia = customer.Langganan and Langganan.PengaliTip(Langganan.Kunjungan(data, customer.Langganan.Id)) or 1
+		tip = math.floor(subtotal * 0.35 * speedRatio * tipBonus * (player:GetAttribute("PengaliTip") or 1) * setia)
 	end
 	local dasar = math.max(0, subtotal - potongan)
 	local payment = math.floor((dasar + tip) * DataService.MoneyMultiplier(player) + 0.5)
@@ -1195,6 +1253,11 @@ ServeOrder.OnServerEvent:Connect(function(player, customerId)
 	local bersih = DataService.AddMoney(player, payment)
 	DataService.AddXP(player, xpGain)
 	DataService.AddReputation(player, sempurna and 1 or -1)
+	if customer.Langganan then
+		local kali = Langganan.CatatDilayani(data, customer.Langganan.Id)
+		notify(player, string.format("%s (langganan), kunjungan ke-%d", customer.Langganan.Nama, kali), "Success")
+		if not sempurna then kecewakan(customer) end
+	end
 	do
 		local tipUang = math.floor(tip * DataService.MoneyMultiplier(player) + 0.5)
 		statHari.Dilayani += 1
@@ -1304,6 +1367,7 @@ RunService.Heartbeat:Connect(function()
 				notify(pemilik, "Pelanggan marah, antrean terlalu lama. Reputasi -2", "Error")
 			end
 			ngobrol(c, "AntreLama")
+			kecewakan(c)
 			catatKejadian(pemilik, c, c.AntreLama, true)
 			leaveNPC(c, false)
 			shiftQueue()
@@ -1330,6 +1394,7 @@ RunService.Heartbeat:Connect(function()
 			notify(pemilik, "Pelanggan protes dan pergi. Reputasi -2", "Error")
 		end
 		ucapAlasan(customer, "Habis")
+		kecewakan(customer)
 		catatKejadian(pemilik, customer, customer.Patience or CONFIG.PATIENCE_SECONDS, true)
 		do
 			local bon = buatBon(customer)
@@ -1527,7 +1592,7 @@ if not Lighting:GetAttribute("TanpaWarga") then
 		Tempat = tempat,
 		Animasi = setAnimation,
 		Buat = function()
-			local template = npcFolder:FindFirstChild(string.format("NPC%02d", math.random(1, 30)))
+			local template = acakTemplate()
 			if not template then return nil end
 			local model = template:Clone()
 			ensurePrimary(model)

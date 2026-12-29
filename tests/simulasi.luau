@@ -579,6 +579,56 @@ do
 end
 
 do
+	print("\n== Langganan")
+	local d = dunia({Lama = 0})
+	local L = d.Modul("Langganan")
+	local buka = {TempeGoreng = true, NasiPutih = true, TelurBalado = true, TahuGoreng = true}
+	local data = {}
+	local nol = function() return 1 end
+	local o = L.Pilih(data, buka, {}, {}, 10^6, nol)
+	cek(o.Id == "sari" and L.Pilih(data, buka, {sari = true}, {}, 10^6, nol).Id == "joko", "yang sedang di warung tidak datang dobel")
+	cek(L.Pilih(data, {Rendang = true}, {}, {}, 10^6, nol) == nil, "tidak datang bila menu favoritnya belum terbuka")
+	cek(L.PengaliTip(0) == 1 and L.PengaliTip(3) > L.PengaliTip(1) and L.PengaliTip(50) == 2, "tip naik seiring kunjungan, ada batasnya")
+	cek(L.CatatDilayani(data, "sari") == 1 and L.CatatDilayani(data, "sari") == 2, "kunjungan dihitung per orang")
+	L.CatatKecewa(data, "sari", 10^6)
+	cek(L.Pilih(data, buka, {}, {}, 10^6 + 60, nol).Id == "joko", "kecewa: lama tidak datang")
+	cek(L.Pilih(data, buka, {}, {}, 10^6 + L.ABSEN_DETIK + 1, nol).Id == "sari", "setelah masa absen datang lagi")
+
+	-- Alur utuh: datang dengan menu favorit, dilayani, tercatat.
+	math.randomseed(21)
+	d = dunia({Lama = 0})
+	d.Maju(2); d.Kirim("RequestStart")
+	local data2 = d.Data.Get(d.Pemain)
+	local nama, favorit, jumlah, favoritAda = {}, 0, 0, {}
+	for _, o in d.Modul("Langganan").DAFTAR do nama[o.Nama] = o end
+	for _ = 1, 6000 do
+		d.Maju(0.1)
+		if not d.Pemain:GetAttribute("SedangMelayani") then d.Kirim("RequestStart") end
+		local bon = d.Pesan.Order
+		if bon then
+			local o = nama[bon.Bon.Nama]
+			if o then
+				jumlah += 1
+				if table.find(bon.Items, o.Favorit[1]) then favorit += 1 end
+			end
+			for _, n in ipairs(bon.Items) do
+				if not bon.Taken[n] then d.Stok(n); d.Kirim("PickItem", n, bon.Id); d.Maju(0.3); bon = d.Pesan.Order or bon end
+			end
+			d.Kirim("ServeOrder", bon.Id); d.Pesan.Order = nil
+		end
+		local sajian = d.Ws:FindFirstChild("SajianMeja")
+		for _, t in ipairs(sajian and sajian:GetChildren() or {}) do
+			local p = t:FindFirstChild("ProximityPrompt")
+			if p and p.Enabled then p.Triggered:Fire(d.Pemain) end
+		end
+	end
+	local total = 0
+	for _, c in pairs(data2.Langganan) do total += c.Kunjungan end
+	cek(jumlah >= 2 and total >= 2, "langganan datang dan kunjungannya tersimpan (" .. total .. " kunjungan)")
+	cek(favorit >= jumlah * 0.6, "umumnya memesan menu favorit (" .. favorit .. "/" .. jumlah .. ")")
+end
+
+do
 	print("\n== Siklus hari")
 	math.randomseed(5)
 	local d = dunia({Lama = 0, Jam = 7, JamNyata = true, Map = true})

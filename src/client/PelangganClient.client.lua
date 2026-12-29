@@ -27,7 +27,8 @@ local function buatUcapan(model, data)
 	gui.Adornee = model
 	gui.Size = UDim2.fromOffset(220, 54)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, model:GetExtentsSize().Y / 2 + 0.5, 0)
-	gui.SizeOffset = Vector2.new(0, 0.7) -- di atas bar kesabaran
+	-- Di atas bar kesabaran (langganan: juga di atas label namanya).
+	gui.SizeOffset = Vector2.new(0, model:GetAttribute("NamaLangganan") and 0.95 or 0.7)
 	gui.MaxDistance = 60
 	gui.LightInfluence = 0
 	gui.Active = false -- tidak pernah menangkap klik lauk
@@ -94,6 +95,27 @@ local function pudarkan(data, nilai)
 	for _, bagian in ipairs(data.Bagian) do bagian.LocalTransparencyModifier = nilai end
 end
 
+-- Label nama pelanggan tetap.
+local function buatNama(model, data)
+	local nama = model:GetAttribute("NamaLangganan")
+	if not nama or data.Nama then return end
+	local gui = Instance.new("BillboardGui")
+	gui.Name, gui.Adornee, gui.Active = "NamaLangganan", model, false
+	gui.Size = UDim2.fromOffset(120, 18)
+	gui.SizeOffset = Vector2.new(0, 0.25)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, model:GetExtentsSize().Y / 2 + 0.5, 0)
+	gui.MaxDistance, gui.LightInfluence = 45, 0
+	local label = Instance.new("TextLabel")
+	label.Active, label.BackgroundTransparency = false, 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.Font, label.TextSize = Enum.Font.GothamBold, 14
+	label.TextColor3, label.TextStrokeTransparency = Color3.fromHex("FFD75A"), 0.2
+	label.Text = "★ " .. nama
+	label.Parent = gui
+	gui.Parent = model
+	data.Nama = gui
+end
+
 local function tambah(model)
 	if daftar[model] or not model:IsDescendantOf(workspace) then return end
 	local data = {Bagian = {}, Koneksi = {}}
@@ -112,6 +134,7 @@ local function tambah(model)
 		buatUcapan(model, data)
 	end))
 	bacaJalur()
+	buatNama(model, data)
 	-- Baru terlihat saat mulai berjalan dari titik asalnya.
 	data.Lahir = data.Jalur and data.Jalur.Mulai or workspace:GetServerTimeNow()
 	buatUcapan(model, data)
@@ -124,6 +147,7 @@ local function hapus(model)
 	for _, koneksi in ipairs(data.Koneksi) do koneksi:Disconnect() end
 	if data.Ucapan then data.Ucapan:Destroy() end
 	if data.Bar then data.Bar.Gui:Destroy() end
+	if data.Nama then data.Nama:Destroy() end
 end
 
 CollectionService:GetInstanceAddedSignal(TAG):Connect(tambah)

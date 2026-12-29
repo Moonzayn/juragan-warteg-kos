@@ -133,6 +133,8 @@ local SUMBER = {
 	Pamit = {nomor(Kata.Pamit, {1, 2, 4, 6, 11, 15, 17, 19, 20})},
 	PergiLama = {nomor(Kata.Pamit, {3})},
 	Sapaan = {nomor(Kata.Langganan, {5, 13, 22, 25})},
+	-- Sapaan pelanggan tetap saat sampai di depan.
+	Langganan = {nomor(Kata.Langganan, {1, 2, 4, 5, 6, 7, 8, 11, 13, 14, 15, 18, 19, 20, 21, 22, 23, 25})},
 }
 
 -- Kata lauk/minuman -> kunci menu. Yang lebih panjang dicocokkan lebih dulu.
