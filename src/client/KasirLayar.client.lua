@@ -158,7 +158,7 @@ local function gambar()
 	local ada = bon.Status ~= "IDLE"
 	local baru = bon.Id ~= sebelumnya.Id
 	kosong.Visible = not ada
-	nama.Text = ada and bon.Nama or "—"
+	nama.Text = ada and (bon.Nama .. (bon.Bungkus and " · BUNGKUS" or "")) or "—"
 	nomor.Text = ada and string.format("ANTREAN %03d", bon.Nomor or 0) or "ANTREAN —"
 	local items = bon.Items or {}
 	for i, item in ipairs(items) do

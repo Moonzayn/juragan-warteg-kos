@@ -29,6 +29,7 @@ local BAWAAN = {
 	Makan = {"Hmm, enak juga.", "Perut lapar langsung tenang.", "Pas buat ganjal perut."},
 	MakanSambal = {"Huah, pedasnya nampol!"},
 	PergiKotor = {"Jorok ah, saya pulang aja.", "Nggak ada meja bersih, batal deh."},
+	MejaPenuh = {"Mejanya penuh semua, nggak jadi deh.", "Nggak ada tempat duduk, lain kali saja."},
 	-- Warga yang lewat: hanya menyapa atau menegur, tidak memesan.
 	Sapaan = {"Permisi, Juragan.", "Mari, Juragan, numpang lewat.", "Laris manis ya, Juragan.",
 		"Semangat jualannya, Juragan!", "Wangi masakannya sampai jalan.", "Nanti saya mampir ya, Juragan.",
@@ -55,7 +56,9 @@ local EKOR = {
 }
 local MUAT = 56 -- huruf; tiga baris gelembung
 
-local function kalimatPesan(pesanan, minum, tipe)
+local POLA_BUNGKUS = {"Bungkus %s ya.", "Juragan, %s, dibungkus.", "%s, bungkus ya."}
+
+local function kalimatPesan(pesanan, minum, tipe, bungkus)
 	local nama = {}
 	for _, kunci in pesanan do table.insert(nama, SEBUTAN[kunci] or kunci) end
 	if minum then table.insert(nama, SEBUTAN[minum] or minum) end
@@ -63,7 +66,7 @@ local function kalimatPesan(pesanan, minum, tipe)
 	local daftar = table.concat(nama, ", ", 1, math.max(1, #nama - 1))
 	if #nama > 1 then daftar ..= " sama " .. nama[#nama] end
 	local hasil = {}
-	for _, pola in POLA do
+	for _, pola in bungkus and POLA_BUNGKUS or POLA do
 		local teks = string.format(pola, daftar)
 		teks = teks:sub(1, 1):upper() .. teks:sub(2)
 		if #teks <= MUAT then
@@ -74,7 +77,8 @@ local function kalimatPesan(pesanan, minum, tipe)
 	end
 	if #hasil == 0 then
 		local pendek = daftar:sub(1, 1):upper() .. daftar:sub(2) .. "."
-		hasil = {#pendek <= MUAT and pendek or "Yang di bon itu ya, Juragan."}
+		local cadangan = bungkus and "Yang di bon dibungkus ya, Juragan." or "Yang di bon itu ya, Juragan."
+		hasil = {(#pendek <= MUAT and not bungkus) and pendek or cadangan}
 	end
 	return hasil
 end
@@ -130,6 +134,7 @@ local SUMBER = {
 	},
 	MakanSambal = {nomor(Kata.Puji, {3, 24}), nomor(Kata.Ngobrol, {2})},
 	MejaKotor = {Kata.Kotor},
+	MejaPenuh = {nomor(Kata.Pamit, {9})},
 	Pamit = {nomor(Kata.Pamit, {1, 2, 4, 6, 11, 15, 17, 19, 20})},
 	PergiLama = {nomor(Kata.Pamit, {3})},
 	Sapaan = {nomor(Kata.Langganan, {5, 13, 22, 25})},
@@ -209,7 +214,7 @@ local baruSaja = {} -- hindari kalimat yang sama berulang dalam waktu dekat
 function Obrolan.Daftar(sebab, konteks)
 	konteks = konteks or {}
 	if sebab:sub(1, 4) == "Sapa" and sebab ~= "Sapaan" then
-		return kalimatPesan(konteks.Pesanan or {}, konteks.Minum, sebab:sub(5))
+		return kalimatPesan(konteks.Pesanan or {}, konteks.Minum, sebab:sub(5), konteks.Bungkus)
 	end
 	local hasil = {}
 	local menu = konteks.NamaLauk

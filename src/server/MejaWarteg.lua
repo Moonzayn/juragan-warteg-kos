@@ -194,18 +194,19 @@ function M:MejaKotor(nomor)
 	return false
 end
 
--- Kursi untuk pelanggan baru. Meja bersih diutamakan; kalau tidak ada, kembalikan
--- kursi di meja kotor (nilai kedua true) untuk DITUNGGUI, tidak untuk diduduki.
+-- Kursi kosong dan bersih untuk pelanggan yang makan di tempat. Kalau tidak ada,
+-- nil, dan nilai kedua true bila ada meja kotor yang ikut menyebabkannya.
 function M:Pilih()
-	local bersih, kotor = {}, {}
+	local bersih, adaKotor = {}, false
 	for index, k in self.kursi do
-		if not k.pemesan and k.keadaan ~= "makan" then
-			table.insert(self:MejaKotor(k.meja.nomor) and kotor or bersih, index)
+		if self:MejaKotor(k.meja.nomor) then
+			adaKotor = true
+		elseif not k.pemesan and k.keadaan ~= "makan" then
+			table.insert(bersih, index)
 		end
 	end
 	if #bersih > 0 then return bersih[math.random(1, #bersih)], false end
-	if #kotor > 0 then return kotor[math.random(1, #kotor)], true end
-	return nil, false
+	return nil, adaKotor
 end
 
 function M:Pesan(index, pemilik)

@@ -394,7 +394,10 @@ local function tataBon()
 	orderTitle.Size = UDim2.new(1, padat and -136 or -18, 1, 0)
 	local total = currentOrder.Bon and Tema.Rupiah(currentOrder.Bon.Total)
 	orderTitle.Text = padat and (b.w >= 245 and "Bon Pesanan" or "Bon") or "📋 Bon Pesanan"
-	if total then orderTitle.Text = (padat and "Bon · " or "📋 Bon · ") .. total end
+	if total then
+		local judul = currentOrder.Bon.Bungkus and (padat and "Bungkus · " or "🛍 Bungkus · ") or (padat and "Bon · " or "📋 Bon · ")
+		orderTitle.Text = judul .. total
+	end
 	if total and currentOrder.Bon.Minum then orderTitle.Text ..= " · +" .. currentOrder.Bon.Minum end
 	orderTitle.TextSize = padat and 15 or math.floor(30*s)
 	local gulir = b.kanvas > b.ruang

@@ -13,7 +13,7 @@ local H = {
 }
 
 function H.statBaru()
-	return {Pendapatan = 0, Tip = 0, Dilayani = 0, PergiAntre = 0, SalahSaji = 0, Menu = {}, Jam = {}}
+	return {Pendapatan = 0, Tip = 0, Dilayani = 0, PergiAntre = 0, PergiMeja = 0, SalahSaji = 0, Menu = {}, Jam = {}}
 end
 
 -- p: {Level, Reputasi, MenuEnak, Pengali, Tingkat, Kemarin = {Dilayani, Berhasil}}
@@ -36,7 +36,7 @@ function H.nilai(target, stat)
 	local hasil = {
 		Pelanggan = stat.Dilayani >= target.Pelanggan,
 		Pendapatan = stat.Pendapatan >= target.Pendapatan,
-		Pergi = stat.PergiAntre + stat.SalahSaji <= target.Pergi,
+		Pergi = stat.PergiAntre + (stat.PergiMeja or 0) + stat.SalahSaji <= target.Pergi,
 	}
 	-- Warung yang tidak melayani siapa pun tidak "mencapai" batas pergi.
 	if stat.Dilayani == 0 then hasil.Pergi = false end

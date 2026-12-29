@@ -492,7 +492,7 @@ local function buatBon(customer)
 	local lengkap = true
 	for _, nama in ipairs(customer.Order) do lengkap = lengkap and customer.Taken[nama] == true end
 	return {
-		Id = customer.Id, Nama = customer.Nama, Nomor = customer.Nomor,
+		Id = customer.Id, Bungkus = customer.Bungkus, Nama = customer.Nama, Nomor = customer.Nomor,
 		Items = items, Subtotal = subtotal, Total = math.floor(subtotal * pengali + 0.5),
 		Minum = minum and minum.Nama,
 		Status = customer.Wrong > 0 and "SALAH" or (lengkap and "SIAP" or "BARU"),
@@ -567,7 +567,7 @@ local function konteksUcapan(customer, menu)
 		if customer.Minum then lauk[customer.Minum] = true end
 	end
 	local info = menu and CONFIG.MENU[menu]
-	return {Lauk = lauk, Pesanan = customer.Order, Minum = customer.Minum,
+	return {Lauk = lauk, Pesanan = customer.Order, Minum = customer.Minum, Bungkus = customer.Bungkus,
 		NamaLauk = info and info.Nama, Jam = Lighting.ClockTime, Cuaca = cuacaSaatIni()}
 end
 
@@ -600,8 +600,12 @@ local function aturBar(customer, fase, lama)
 	model:SetAttribute("BarFase", fase)
 end
 
+local tolakMejaPenuh -- diisi setelah leaveNPC ada
+
 local function mulaiDilayani(customer)
-	if customer.FrontSince then return end
+	if customer.FrontSince or customer.Done then return end
+	-- Makan di tempat: harus ada meja kosong bersih sebelum memesan.
+	if not customer.Bungkus and not customer.Kursi and tolakMejaPenuh(customer) then return end
 	-- Kesabaran & tip dihitung sejak pelanggan sampai di depan etalase.
 	-- Hujan: pelanggan lebih sabar (+30%).
 	local sabar = CONFIG.PATIENCE_SECONDS * Tipe.DAFTAR[customer.Tipe].Sabar
@@ -674,7 +678,7 @@ meja = require(ServerScriptService:WaitForChild("MejaWarteg", 10)).baru({
 	Aset = game:GetService("ServerStorage"):FindFirstChild("AsetWarteg3D2"),
 })
 
-local catatMejaKotor -- diisi setelah kejadianPelanggan dibuat
+local catatMejaPenuh -- diisi setelah kejadianPelanggan dibuat
 local langgananHadir, langgananPulang = {}, {} -- [id] = true / os.time terakhir pulang
 
 local function acakTemplate()
@@ -709,6 +713,11 @@ end
 -- lalu pulang ke arah asalnya. Model selalu dihapus di akhir.
 local function leaveNPC(customer, eatFirst)
 	customer.Done = true
+	-- Batal makan: kursi yang sudah dipesan langsung bebas untuk orang lain.
+	if not eatFirst and customer.Kursi then
+		meja:Selesai(customer.Kursi)
+		customer.Kursi = nil
+	end
 	aturBar(customer, nil)
 	task.spawn(function()
 		local model = customer.Model
@@ -716,11 +725,7 @@ local function leaveNPC(customer, eatFirst)
 		local pulang = tempat.Pulang[customer.Asal]
 		local menepi = tempat.KeluarAntrean((Gerak.Posisi(model)))
 
-		local nomor
-		if eatFirst then
-			nomor = meja:Pilih()
-			if nomor then meja:Pesan(nomor, customer) end
-		end
+		local nomor = eatFirst and customer.Kursi or nil
 		if nomor then
 			local kursi = eatPoints[nomor]
 			local arah = kursi.CFrame.LookVector
@@ -733,25 +738,8 @@ local function leaveNPC(customer, eatFirst)
 			local tuju = typeof(dekati) == "Vector3" and dekati or kursi.Position
 			local rute = gabung(lewat, Gerak.Rute("Meja" .. nomor, lewat[#lewat], tuju))
 			local hadap = math.atan2(-arah.X, -arah.Z)
-			local ok
-			if meja:Terhalang(nomor) then
-				-- Meja kotor: menunggu di samping bangku sampai dibersihkan (maks 15 detik).
-				ok = Gerak.Jalan(model, rute, customer.Laju, hadap, {Tunda = 1.5, Tetap = 1})
-				if ok then
-					ngobrol(customer, "MejaKotor")
-					local mulai = os.clock()
-					while meja:Terhalang(nomor) and os.clock() - mulai < 15 and model.Parent do task.wait(0.5) end
-					local terhalang = meja:Terhalang(nomor)
-					if terhalang and model.Parent then ngobrol(customer, "PergiKotor") end
-					if os.clock() - mulai > 10 and model.Parent then catatMejaKotor(customer, terhalang) end
-					if not terhalang and tuju ~= kursi.Position then
-						ok = Gerak.Jalan(model, {tuju, kursi.Position}, customer.Laju, hadap, {Tunda = 0, Tetap = 1})
-					end
-				end
-			else
-				if tuju ~= kursi.Position then table.insert(rute, kursi.Position) end
-				ok = Gerak.Jalan(model, rute, customer.Laju, hadap, {Tunda = 1.5, Tetap = 1})
-			end
+			if tuju ~= kursi.Position then table.insert(rute, kursi.Position) end
+			local ok = Gerak.Jalan(model, rute, customer.Laju, hadap, {Tunda = 1.5, Tetap = 1})
 			if ok and model.Parent and not meja:Terhalang(nomor) then
 				model:SetAttribute("Duduk", tuju ~= kursi.Position)
 				-- Client memakai keduanya untuk gerak menyendok dan minum.
@@ -798,6 +786,26 @@ local function leaveNPC(customer, eatFirst)
 		end
 		hapusPelanggan(customer)
 	end)
+end
+
+-- Pastikan pelanggan makan di tempat punya kursi bersih. Kalau tidak ada,
+-- ia tidak jadi beli dan langsung pergi (true). Membersihkan meja tugas pemain.
+function tolakMejaPenuh(customer)
+	if customer.Kursi and not meja:Terhalang(customer.Kursi) then return false end
+	if customer.Kursi then meja:Selesai(customer.Kursi) customer.Kursi = nil end
+	local nomor, adaKotor = meja:Pilih()
+	if nomor then
+		meja:Pesan(nomor, customer)
+		customer.Kursi = nomor
+		return false
+	end
+	ngobrol(customer, adaKotor and "PergiKotor" or "MejaPenuh")
+	leaveNPC(customer, false)
+	catatMejaPenuh(customer, adaKotor)
+	local index = table.find(queue, customer)
+	if index then table.remove(queue, index) end
+	shiftQueue()
+	return true
 end
 
 -- Belum masuk antrean: berbalik dan pulang lewat rute keluar.
@@ -876,8 +884,8 @@ local function berangkat(customer)
 end
 
 local NAMA_PELANGGAN = {
-	"Rina", "Budi", "Agus", "Sari", "Jali", "Tini", "Harto", "Dimas",
-	"Wulan", "Nisa", "Ucok", "Lilis", "Bayu", "Endang", "Slamet", "Rara",
+	"Ratna", "Budi", "Agus", "Yani", "Jali", "Tini", "Wawan", "Fajar",
+	"Wulan", "Nisa", "Ucok", "Mira", "Bayu", "Endang", "Slamet", "Rara",
 }
 -- Pelanggan baru hanya saat warung buka, ada atau tidak ada yang berdiri di kasir.
 function bolehDatang()
@@ -962,6 +970,7 @@ local function spawnCustomer()
 		model:SetAttribute("NamaLangganan", langganan.Nama)
 	end
 	local customer = {
+		Bungkus = math.random() < info.Bungkus,
 		Id = HttpService:GenerateGUID(false),
 		Model = model,
 		Order = order,
@@ -1116,12 +1125,16 @@ kejadianPelanggan.Name = "KejadianPelanggan"
 kejadianPelanggan.Parent = ServerScriptService
 
 -- Menunggu kursi bersih terlalu lama; pergi = tidak jadi duduk (reputasi -2).
-function catatMejaKotor(customer, pergi)
+-- Reputasi hanya turun bila meja kotor (kelalaian pemain) ikut menyebabkannya.
+function catatMejaPenuh(customer, adaKotor)
 	if not (pemilik and pemilik.Parent) then return end
-	if pergi then
-		DataService.AddReputation(pemilik, -2)
-		notify(pemilik, "Pelanggan pergi: tidak ada meja bersih. Reputasi -2", "Error")
+	statHari.PergiMeja += 1
+	if not adaKotor then
+		notify(pemilik, "Pelanggan pergi: meja penuh.", "Info")
+		return
 	end
+	DataService.AddReputation(pemilik, -2)
+	notify(pemilik, "Pelanggan pergi: meja penuh, bersihkan meja kotor. Reputasi -2", "Error")
 	local menuNama = {}
 	for _, name in ipairs(customer.Order) do table.insert(menuNama, CONFIG.MENU[name].Nama) end
 	kejadianPelanggan:Fire(pemilik, {
@@ -1146,7 +1159,7 @@ local function catatKejadian(player, customer, lama, pergi)
 		Kurang = (pergi or habis) and 0 or kurang, Habis = habis, Pergi = pergi == true,
 		Rasio = math.clamp(lama / (customer.Patience or CONFIG.PATIENCE_SECONDS), 0, 1),
 		LambatKasir = not pergi and customer.LengkapSejak ~= nil and os.clock() - customer.LengkapSejak > 6,
-		MejaKotor = false, -- dicatat terpisah oleh catatMejaKotor
+		MejaKotor = false, -- dicatat terpisah oleh catatMejaPenuh
 	})
 end
 
@@ -1205,6 +1218,8 @@ ServeOrder.OnServerEvent:Connect(function(player, customerId)
 	local customer = queue[1]
 	local data = DataService.Get(player)
 	if not customer or not data or customer.Id ~= customerId or not customer.FrontSince or plateCount(customer) < 1 then return end
+	-- Kursinya bisa jadi kotor saat ia menunggu (meja yang dipakai berdua).
+	if not customer.Bungkus and tolakMejaPenuh(customer) then return end
 	commitCooldown(player, "Serve")
 	lastActionAt[player] = os.clock()
 
@@ -1305,7 +1320,7 @@ ServeOrder.OnServerEvent:Connect(function(player, customerId)
 		elseif tip > 0 and math.random() < 0.5 then ngobrol(customer, "Tip")
 		else ngobrol(customer, speedRatio >= 0.4 and "Puas" or "Cukup") end
 	end
-	leaveNPC(customer, true)
+	leaveNPC(customer, not customer.Bungkus)
 	removeCustomer(customer)
 end)
 
@@ -1466,7 +1481,7 @@ do
 				local teks = HttpService:JSONEncode({
 					Pelanggan = t.Pelanggan, Pendapatan = t.Pendapatan, Pergi = t.Pergi,
 					Dilayani = statHari.Dilayani, Uang = statHari.Pendapatan,
-					PergiAda = statHari.PergiAntre + statHari.SalahSaji,
+					PergiAda = statHari.PergiAntre + statHari.PergiMeja + statHari.SalahSaji,
 					Kemarin = d.Hari and d.Hari.Kemarin,
 				})
 				player:SetAttribute("TargetHari", teks)
@@ -1512,7 +1527,7 @@ do
 			data = {
 				Nomor = nomor, Pendapatan = statHari.Pendapatan, Tip = statHari.Tip, Belanja = belanja,
 				Laba = statHari.Pendapatan + statHari.Tip - belanja, Dilayani = statHari.Dilayani,
-				PergiAntre = statHari.PergiAntre, SalahSaji = statHari.SalahSaji,
+				PergiAntre = statHari.PergiAntre, PergiMeja = statHari.PergiMeja, SalahSaji = statHari.SalahSaji,
 				Reputasi = d.Reputasi, ReputasiUbah = d.Reputasi - (repAwal[juragan] or d.Reputasi),
 				Terlaris = Hari.terlaris(statHari), Tersibuk = Hari.tersibuk(statHari),
 				Review = bintang, JumlahUlasan = jumlahUlasan,

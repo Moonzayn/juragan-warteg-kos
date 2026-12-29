@@ -117,7 +117,7 @@ ringkasan.Position = UDim2.fromScale(.5, .5)
 -- Tegak (desktop/tablet) atau mendatar (HP landscape, layar pendek).
 local function ukuranKartuRingkasan(mendatar)
 	if mendatar then return 660, 356 end
-	return 460, 676
+	return 460, 708
 end
 
 local function gambarRingkasan(r, mendatar)
@@ -130,11 +130,11 @@ local function gambarRingkasan(r, mendatar)
 	teks(atas, 0, 0, W, tinggiKepala, "RINGKASAN HARI " .. (r.Nomor or 1), mendatar and 22 or 24, IVORY, Enum.TextXAlignment.Center, true)
 	local y = tinggiKepala + 6
 	local lebarBaris = mendatar and 372 or 432
-	local tinggiBaris = mendatar and 28 or 30
+	local tinggiBaris = mendatar and 26 or 30
 	local function baris(label, nilai, sorot)
 		local latar = kotak(ringkasan, 14, y, lebarBaris, tinggiBaris, sorot and KUNING or IVORY, 8)
 		if not sorot then kotak(ringkasan, 22, y + tinggiBaris, lebarBaris - 16, 1, IVORY_GELAP, 0) end
-		teks(latar, 10, 0, 180, tinggiBaris, label, 16, TINTA, nil, sorot)
+		teks(latar, 10, 0, 230, tinggiBaris, label, 16, TINTA, nil, sorot)
 		teks(latar, 150, 0, lebarBaris - 160, tinggiBaris, nilai, 16, TINTA, Enum.TextXAlignment.Right, true)
 		y += tinggiBaris + 2
 	end
@@ -150,6 +150,7 @@ local function gambarRingkasan(r, mendatar)
 		baris("Laba Bersih", Tema.Rupiah(r.Laba), true)
 		baris("Pelanggan Dilayani", tostring(r.Dilayani))
 		baris("Pergi Karena Antre", tostring(r.PergiAntre))
+		baris("Pergi Karena Meja Penuh", tostring(r.PergiMeja or 0))
 		local ubah = r.ReputasiUbah or 0
 		baris("Reputasi", r.Reputasi .. (ubah > 0 and "  ▲ naik " .. ubah or (ubah < 0 and "  ▼ turun " .. -ubah or "  tetap")))
 		baris("Menu Terlaris", r.Terlaris)
@@ -167,13 +168,13 @@ local function gambarRingkasan(r, mendatar)
 		end
 		sasaran(h.Pelanggan, "Layani " .. t.Pelanggan .. " pelanggan (" .. r.Dilayani .. ")")
 		sasaran(h.Pendapatan, "Pendapatan " .. Tema.Rupiah(t.Pendapatan))
-		sasaran(h.Pergi, "Pergi/salah maks " .. t.Pergi .. " (" .. (r.PergiAntre + r.SalahSaji) .. ")")
+		sasaran(h.Pergi, "Pergi/salah maks " .. t.Pergi .. " (" .. (r.PergiAntre + (r.PergiMeja or 0) + r.SalahSaji) .. ")")
 		local b = r.Bonus
 		teks(ringkasan, xTarget, yT + 2, lebarTarget, mendatar and 56 or 36, b and ("🎉 Bonus: " .. Tema.Rupiah(b.Uang) .. ", " .. b.XP .. " XP, reputasi +" .. b.Reputasi)
 			or "Belum dapat bonus. Target besok sedikit diringankan.", 15, b and HIJAU or TINTA, Enum.TextXAlignment.Center, true)
 	end
 	local lanjut = mendatar and tombol(ringkasan, xTarget, H - 72, lebarTarget, 58, "HARI BERIKUTNYA", KUNING, TINTA, 20)
-		or tombol(ringkasan, 60, 610, 340, 54, "HARI BERIKUTNYA", KUNING, TINTA, 22)
+		or tombol(ringkasan, 60, 642, 340, 54, "HARI BERIKUTNYA", KUNING, TINTA, 22)
 	lanjut.Activated:Connect(function() HariBerikutnya:FireServer() end)
 end
 

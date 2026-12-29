@@ -433,19 +433,23 @@ do
 	local b, kotor = m:Pilih()
 	cek(b ~= a and kotor == false, "pelanggan berikut memilih meja bersih")
 	m:Pesan(b, "B")
-	local c, kotor2 = m:Pilih()
-	cek(c == a and kotor2 == true, "tinggal meja kotor: hanya boleh ditunggui")
-	m:Pesan(c, "C")
-	cek(m:Mulai(c, {"Sambal"}) == false, "meja kotor tidak bisa diduduki")
+	local c, adaKotor = m:Pilih()
+	cek(c == nil and adaKotor == true, "tinggal meja kotor: tidak ada kursi (meja penuh)")
 	cek(m:Bersihkan(m.kursi[a].meja.nomor) == true and not m:Terhalang(a), "dibersihkan: bisa dipakai lagi")
-	cek(m:Mulai(c, {"Sambal"}) == true, "penunggu duduk setelah bersih")
-	cek(m:Bersihkan(m.kursi[a].meja.nomor) == false, "meja yang sedang dipakai tidak dibersihkan")
+	cek(m:Pilih() == a, "kursi bersih diberikan lagi")
+	m:Pesan(a, "C")
+	local d2, kotor3 = m:Pilih()
+	cek(d2 == nil and kotor3 == false, "semua terisi tanpa meja kotor: penuh, bukan salah pemain")
+	cek(m:Mulai(a, {"Sambal"}) == true and m:Bersihkan(m.kursi[a].meja.nomor) == false, "meja yang sedang dipakai tidak dibersihkan")
 end
 
 do
-	print("\n== Meja kotor setelah berhenti melayani")
+	print("\n== Meja penuh dan bungkus")
 	math.randomseed(7)
 	local d = dunia({Lama = 0})
+	local tipe = d.Modul("TipePelanggan").DAFTAR
+	local function bungkus(peluang) for _, t in pairs(tipe) do t.Bungkus = peluang end end
+	bungkus(0)
 	d.Maju(2)
 	d.Kirim("RequestStart")
 	local function kotor()
@@ -456,8 +460,9 @@ do
 		end
 		return n
 	end
-	local function sajikan()
-		for _ = 1, 600 do
+	local function sajikan(detik)
+		if not d.Pemain:GetAttribute("SedangMelayani") then d.Kirim("RequestStart") end
+		for _ = 1, (detik or 60) * 10 do
 			d.Maju(0.1)
 			local bon = d.Pesan.Order
 			if bon then
@@ -465,22 +470,32 @@ do
 					if not bon.Taken[n] then d.Stok(n); d.Kirim("PickItem", n, bon.Id); d.Maju(0.5); bon = d.Pesan.Order end
 				end
 				d.Kirim("ServeOrder", bon.Id); d.Pesan.Order = nil
-				return true
+				return bon
 			end
 		end
 	end
 	for _ = 1, 5 do sajikan(); for _ = 1, 100 do d.Maju(0.1) end end
 	for _ = 1, 300 do d.Maju(0.1) end
 	cek(kotor() == 5, "semua meja kotor (" .. kotor() .. " dari 5)")
-	if not d.Pemain:GetAttribute("SedangMelayani") then d.Kirim("RequestStart") end
-	sajikan()
-	d.Maju(1)
-	d.Kirim("RequestExit")
 	local data = d.Data.Get(d.Pemain)
-	local sebelum, diMeja = data.Reputasi, 0
+	data.Reputasi = 80
+	local diMeja = 0
 	d.Sss.KejadianPelanggan.Event:Connect(function(_, k) if k.MejaKotor then diMeja += 1 end end)
-	for _ = 1, 600 do d.Maju(0.1) end
-	cek(diMeja >= 1 and data.Reputasi < sebelum, "penunggu pergi: reputasi turun walau tidak sedang melayani (" .. sebelum .. " -> " .. data.Reputasi .. ")")
+	d.Pesan.Order = nil
+	local bon = sajikan(90)
+	for _ = 1, 100 do d.Maju(0.1) end
+	cek(bon == nil, "makan di tempat: tidak jadi beli saat meja penuh")
+	cek(diMeja >= 1 and data.Reputasi < 80, "meja kotor: tercatat dan reputasi turun (" .. diMeja .. " orang)")
+	local t = d.Json("TargetHari")
+	cek(t ~= nil and t.PergiAda >= diMeja, "terhitung di progres pergi (" .. tostring(t and t.PergiAda) .. ")")
+	bungkus(1)
+	local dapat
+	for _ = 1, 4 do
+		local b = sajikan(90)
+		if b and b.Bon.Bungkus then dapat = b break end
+	end
+	cek(dapat ~= nil, "pelanggan bungkus tetap dilayani walau meja penuh")
+	cek(kotor() == 5, "meja kotor tetap menunggu dibersihkan pemain")
 end
 
 do
@@ -541,6 +556,9 @@ do
 		end
 	end
 	local function maju(detik) for _ = 1, detik * 10 do d.Maju(0.1); dengar() end end
+	-- Kalimat memesan di sini dikenali dari susunan makan di tempat.
+	d.Modul("Langganan").PELUANG = 0
+	for _, t in pairs(d.Modul("TipePelanggan").DAFTAR) do t.Bungkus = 0 end
 	d.Maju(2)
 	d.Kirim("RequestStart")
 	local function bon()
@@ -601,13 +619,16 @@ do
 	local data2 = d.Data.Get(d.Pemain)
 	local nama, favorit, jumlah, favoritAda = {}, 0, 0, {}
 	for _, o in d.Modul("Langganan").DAFTAR do nama[o.Nama] = o end
+	local dilihat = {}
 	for _ = 1, 6000 do
 		d.Maju(0.1)
 		if not d.Pemain:GetAttribute("SedangMelayani") then d.Kirim("RequestStart") end
 		local bon = d.Pesan.Order
 		if bon then
 			local o = nama[bon.Bon.Nama]
-			if o then
+			for _, orang in pairs(nama) do for _, menu in ipairs(orang.Favorit) do d.Stok(menu) end end
+			if o and not dilihat[bon.Bon.Id] then
+				dilihat[bon.Bon.Id] = true
 				jumlah += 1
 				if table.find(bon.Items, o.Favorit[1]) then favorit += 1 end
 			end
@@ -632,6 +653,8 @@ do
 	print("\n== Siklus hari")
 	math.randomseed(5)
 	local d = dunia({Lama = 0, Jam = 7, JamNyata = true, Map = true})
+	-- Semua bungkus supaya meja tidak ikut menentukan isi antrean di tes hari ini.
+	for _, t in pairs(d.Modul("TipePelanggan").DAFTAR) do t.Bungkus = 1 end
 	d.Maju(3); d.Kirim("RequestStart"); d.Maju(10)
 	local data = d.Data.Get(d.Pemain)
 	cek(d.Lighting:GetAttribute("FaseWarung") == "Standby" and #d.Pelanggan() == 0 and not d.Pemain:GetAttribute("SedangMelayani"), "standby: tidak ada pelanggan, tidak bisa melayani")
