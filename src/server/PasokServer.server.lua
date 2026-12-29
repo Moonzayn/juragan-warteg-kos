@@ -103,6 +103,7 @@ local function pesan(player, keranjang, idPemasok, idTx)
 		return false, "Pembayaran gagal."
 	end
 	s.tx[idTx] = true
+	player:SetAttribute("BelanjaPasok", (player:GetAttribute("BelanjaPasok") or 0) + hasil.Total) -- ringkasan hari
 	local sekarang = os.time()
 	local salinan = {}
 	for id, n in pairs(keranjang) do salinan[id] = n end
@@ -128,6 +129,7 @@ local function batal(player, id)
 				d.HutangStok = math.max(0, d.HutangStok - o.Total)
 			else
 				DataService.Refund(player, o.Total)
+				player:SetAttribute("BelanjaPasok", math.max(0, (player:GetAttribute("BelanjaPasok") or 0) - o.Total))
 			end
 			task.spawn(DataService.Save, player)
 			kirim(player, "Pesanan dibatalkan, uang kembali Rp" .. o.Total .. ".", "Info")

@@ -23,8 +23,7 @@ local CONFIG = {
 	BUSY_HOURS = {{11, 14}, {17, 20}},
 	JAM_SEPI = {{0, 6}, {22, 24}},
 	LAJU_ANTRE = 5, -- sama untuk semua di lajur antre supaya tidak saling susul
-	JAM_BUKA = 6, -- warung boleh melayani mulai jam ini
-	JAM_TUTUP = 22, -- dan wajib tutup jam ini
+	ANTRE_SABAR = 60, -- bar ANTRE (menunggu giliran); dikali sifat tipe dan hujan
 	JEDA_OBROLAN = 3.5, -- jarak antar celoteh santai (antre, makan)
 	JEDA_MAJU = 0.15, -- jeda reaksi sebelum maju selangkah
 	TUNGGU_SLOT_DETIK = 5, -- paling lama menunggu slot depan kosong
@@ -88,6 +87,7 @@ local Skala = require(ReplicatedStorage:WaitForChild("SkalaWarteg", 10))
 local Gerak = require(ServerScriptService:WaitForChild("GerakPelanggan", 10))
 local Tempat = require(ServerScriptService:WaitForChild("TempatPelanggan", 10))
 local Tipe = require(ServerScriptService:WaitForChild("TipePelanggan", 10))
+local Hari = require(ServerScriptService:WaitForChild("HariWarteg", 10))
 local CollectionService = game:GetService("CollectionService")
 -- Stok global warteg (satu warteg bersama), persisten antar restart.
 local localPlaytest = RunService:IsStudio() and game.PlaceId == 0
@@ -468,7 +468,7 @@ local function pilihMinuman(player)
 end
 
 local function buatBon(customer)
-	local data = activeServer and DataService.Get(activeServer)
+	local data = pemilik and DataService.Get(pemilik)
 	local items, nilai = {}, 0
 	local function tambah(nama, status)
 		table.insert(items, {Kunci = nama, Nama = CONFIG.MENU[nama].Nama, Jumlah = 1,
@@ -487,7 +487,7 @@ local function buatBon(customer)
 		nilai += minum.Harga
 	end
 	local subtotal = hargaJual(data, nilai)
-	local pengali = activeServer and DataService.MoneyMultiplier(activeServer) or 1
+	local pengali = pemilik and DataService.MoneyMultiplier(pemilik) or 1
 	local lengkap = true
 	for _, nama in ipairs(customer.Order) do lengkap = lengkap and customer.Taken[nama] == true end
 	return {
@@ -550,6 +550,10 @@ local function ucap(customer, teks)
 	end
 end
 
+-- Keadaan hari (lihat HariWarteg); diisi lengkap di bagian "Siklus hari".
+local fase, statHari = "Standby", Hari.statBaru()
+local bolehDatang, mulaiHari
+if Lighting:GetAttribute("SelaluBuka") then fase = "Buka" end -- khusus tes
 local Obrolan = require(ServerScriptService:WaitForChild("Obrolan", 10))
 local obrolanSantai = 0 -- celoteh tidak penting diberi jarak agar gelembung tidak menumpuk
 
@@ -582,6 +586,18 @@ local function ucapAlasan(customer, sebab)
 	ucap(customer, teks)
 end
 
+-- Bar kesabaran di atas kepala digambar PelangganClient dari atribut ini.
+local function aturBar(customer, fase, lama)
+	local model = customer.Model
+	if not model.Parent and fase then
+		customer.Bar = {fase, lama, workspace:GetServerTimeNow()}
+		return
+	end
+	model:SetAttribute("BarLama", lama)
+	model:SetAttribute("BarMulai", fase and workspace:GetServerTimeNow() or nil)
+	model:SetAttribute("BarFase", fase)
+end
+
 local function mulaiDilayani(customer)
 	if customer.FrontSince then return end
 	-- Kesabaran & tip dihitung sejak pelanggan sampai di depan etalase.
@@ -590,6 +606,7 @@ local function mulaiDilayani(customer)
 	customer.Patience = math.min(CONFIG.PATIENCE_MAX, math.floor(cuacaSaatIni() == "Hujan" and sabar * 1.3 or sabar))
 	customer.FrontSince = os.clock()
 	customer.FrontSinceServerTime = workspace:GetServerTimeNow()
+	aturBar(customer, "DILAYANI", customer.Patience)
 	ngobrol(customer, "Sapa" .. customer.Tipe)
 	sendFrontState()
 end
@@ -661,6 +678,7 @@ end
 -- lalu pulang ke arah asalnya. Model selalu dihapus di akhir.
 local function leaveNPC(customer, eatFirst)
 	customer.Done = true
+	aturBar(customer, nil)
 	task.spawn(function()
 		local model = customer.Model
 		if not model.Parent then return end
@@ -783,7 +801,7 @@ local function berangkat(customer)
 	local asal = tempat.Asal[customer.Asal]
 	local rute = Gerak.Rute("Datang" .. customer.Asal, asal, tempat.Gerbang)
 	customer.RuteDatang = rute
-	if customer.Done or not activeServer then
+	if customer.Done or not bolehDatang() then
 		perjalanan[customer] = nil
 		hapusPelanggan(customer)
 		return
@@ -797,7 +815,7 @@ local function berangkat(customer)
 	local tiba = Gerak.Jalan(model, rute, customer.Laju, nil, {Tunda = 8, Singgah = true})
 	if customer.Done then return end
 	perjalanan[customer] = nil
-	if not tiba or not activeServer then
+	if not tiba or not (pemilik and pemilik.Parent) then
 		hapusPelanggan(customer)
 		return
 	end
@@ -807,20 +825,32 @@ local function berangkat(customer)
 		balikPulang(customer, "Panjang")
 		return
 	end
+	if fase == "Tutup" or fase == "Ringkasan" then
+		balikPulang(customer, "Tutup")
+		return
+	end
 	nomorAntrean += 1
 	customer.Nomor = nomorAntrean
+	local sabar = CONFIG.ANTRE_SABAR * Tipe.DAFTAR[customer.Tipe].Sabar
+	customer.AntreLama = math.floor(cuacaSaatIni() == "Hujan" and sabar * 1.3 or sabar)
+	customer.AntreSejak = os.clock()
+	aturBar(customer, "ANTRE", customer.AntreLama)
 	table.insert(queue, customer)
 	shiftQueue()
 end
 
 local NAMA_PELANGGAN = {
-	"Bu Rina", "Pak Budi", "Mas Agus", "Mbak Sari", "Bang Jali", "Bu Tini", "Pak Harto", "Mas Dimas",
-	"Mbak Wulan", "Kak Nisa", "Bang Ucok", "Teh Lilis", "Mas Bayu", "Bu Endang", "Pak Slamet", "Dek Rara",
+	"Rina", "Budi", "Agus", "Sari", "Jali", "Tini", "Harto", "Dimas",
+	"Wulan", "Nisa", "Ucok", "Lilis", "Bayu", "Endang", "Slamet", "Rara",
 }
+-- Pelanggan baru hanya saat warung buka, ada atau tidak ada yang berdiri di kasir.
+function bolehDatang()
+	return fase == "Buka" and pemilik ~= nil and pemilik.Parent ~= nil
+end
 local function spawnCustomer()
 	-- Yang masih di jalan ikut dihitung, jadi slot antrean selalu cukup.
-	if not activeServer or #queue + jumlahPerjalanan() >= CONFIG.MAX_QUEUE then return end
-	local data = DataService.Get(activeServer)
+	if not bolehDatang() or #queue + jumlahPerjalanan() >= CONFIG.MAX_QUEUE then return end
+	local data = DataService.Get(pemilik)
 	if not data then return end
 	local available = {}
 	for _, name in ipairs(allMenuNamesForLevel(data.Level)) do
@@ -876,7 +906,7 @@ local function spawnCustomer()
 		Order = order,
 		Taken = {},
 		Plate = {},
-		Minum = pilihMinuman(activeServer),
+		Minum = pilihMinuman(pemilik),
 		WrongItems = {},
 		Wrong = 0,
 		FrontSince = nil,
@@ -893,16 +923,14 @@ end
 
 local function jamBuka()
 	if Lighting:GetAttribute("SelaluBuka") then return true end -- khusus tes
-	local jam = Lighting.ClockTime
-	return jam >= CONFIG.JAM_BUKA and jam < CONFIG.JAM_TUTUP
+	return fase == "Buka" or fase == "Tutup"
 end
-local TEKS_JAM = string.format("%02d.00–%02d.00", CONFIG.JAM_BUKA, CONFIG.JAM_TUTUP)
 
 local function beginService(player)
 	if not cooldownReady(player, "Start", 1) then return end
 	commitCooldown(player, "Start")
 	if not jamBuka() then
-		notify(player, "Warung tutup. Buka jam " .. TEKS_JAM .. ".", "Info")
+		notify(player, fase == "Standby" and "Tekan BUKA WARUNG dulu (mulai jam 09.00)." or "Warung sudah tutup hari ini.", "Info")
 		return
 	end
 	if not DataService.IsLoaded(player) then
@@ -947,6 +975,10 @@ local function endService(player)
 	Event:FireClient(player, "Service", {Active = false})
 	bonTahanSampai = 0
 	terbitkanBon(nil)
+end
+
+-- Membubarkan antrean (pemilik keluar game). Keluar dari kasir TIDAK membubarkan.
+local function bubarkan()
 	for urutan, customer in ipairs(queue) do
 		if urutan <= 2 then ucapAlasan(customer, "Tutup") end
 		customer.Bubar = true
@@ -982,6 +1014,11 @@ task.spawn(function()
 end)
 Players.PlayerRemoving:Connect(function(player)
 	if activeServer == player then endService(player) end
+	if pemilik == player then
+		pemilik = nil
+		bubarkan()
+		if fase ~= "Standby" then mulaiHari() end
+	end
 	cooldowns[player] = nil
 	lastActionAt[player] = nil
 end)
@@ -1153,6 +1190,19 @@ ServeOrder.OnServerEvent:Connect(function(player, customerId)
 	local bersih = DataService.AddMoney(player, payment)
 	DataService.AddXP(player, xpGain)
 	DataService.AddReputation(player, sempurna and 1 or -1)
+	do
+		local tipUang = math.floor(tip * DataService.MoneyMultiplier(player) + 0.5)
+		statHari.Dilayani += 1
+		statHari.Tip += tipUang
+		statHari.Pendapatan += payment - tipUang
+		if not sempurna then statHari.SalahSaji += 1 end
+		for _, itemName in ipairs(customer.Dimakan) do
+			local nama = CONFIG.MENU[itemName].Nama
+			statHari.Menu[nama] = (statHari.Menu[nama] or 0) + 1
+		end
+		local j = math.floor(Lighting.ClockTime)
+		statHari.Jam[j] = (statHari.Jam[j] or 0) + 1
+	end
 
 	do
 		local bon = buatBon(customer)
@@ -1237,6 +1287,27 @@ RunService.Heartbeat:Connect(function()
 	if #queue >= 2 and math.random() < 0.02 then
 		ngobrol(queue[math.random(2, #queue)], "Antre", nil, true)
 	end
+	-- Bar ANTRE: habis = marah, keluar antrean, reputasi turun.
+	for urutan = #queue, 2, -1 do
+		local c = queue[urutan]
+		local bagian = (now - c.AntreSejak) / c.AntreLama
+		if bagian >= 1 then
+			table.remove(queue, urutan)
+			statHari.PergiAntre += 1
+			if pemilik and pemilik.Parent then
+				DataService.AddReputation(pemilik, -2)
+				notify(pemilik, "Pelanggan marah, antrean terlalu lama. Reputasi -2", "Error")
+			end
+			ngobrol(c, "Mendesak")
+			catatKejadian(pemilik, c, c.AntreLama, true)
+			leaveNPC(c, false)
+			shiftQueue()
+		elseif bagian >= 0.7 and not c.KeluhAntre then
+			c.KeluhAntre = true
+			ngobrol(c, "Mendesak", nil, true)
+		end
+	end
+	Lighting:SetAttribute("AntreWarteg", #queue)
 	if customer and not customer.FrontSince then
 		if not customer.Model.Parent then
 			customer.Done = true
@@ -1248,12 +1319,13 @@ RunService.Heartbeat:Connect(function()
 	end
 	if customer and customer.FrontSince and now - customer.FrontSince >= (customer.Patience or CONFIG.PATIENCE_SECONDS) then
 		table.remove(queue, 1)
-		if activeServer then
-			DataService.AddReputation(activeServer, -2)
-			notify(activeServer, "Pelanggan kehabisan kesabaran. Reputasi -2", "Error")
+		statHari.PergiAntre += 1
+		if pemilik and pemilik.Parent then
+			DataService.AddReputation(pemilik, -2)
+			notify(pemilik, "Pelanggan protes dan pergi. Reputasi -2", "Error")
 		end
 		ucapAlasan(customer, "Habis")
-		catatKejadian(activeServer, customer, customer.Patience or CONFIG.PATIENCE_SECONDS, true)
+		catatKejadian(pemilik, customer, customer.Patience or CONFIG.PATIENCE_SECONDS, true)
 		do
 			local bon = buatBon(customer)
 			bon.Status = "KESAL"
@@ -1288,33 +1360,161 @@ task.spawn(function()
 		local jeda = math.random(interval[1], interval[2])
 		if cuacaSaatIni() == "Hujan" then jeda = math.floor(jeda * 1.5) end
 		-- Rating warteg: bagus = lebih ramai, jelek = lebih sepi.
-		if activeServer then jeda *= activeServer:GetAttribute("PengaliJeda") or 1 end
+		if pemilik and pemilik.Parent then jeda *= pemilik:GetAttribute("PengaliJeda") or 1 end
 		task.wait(jeda)
 		spawnCustomer()
 	end
 end)
 
--- Jam buka: client membaca atribut ini; lewat jam tutup sesi diakhiri.
-task.spawn(function()
-	local diingatkan = false
-	while true do
-		local buka = jamBuka()
-		Lighting:SetAttribute("WartegBuka", buka)
-		Lighting:SetAttribute("JamWarteg", TEKS_JAM)
-		if activeServer then
-			if not buka then
-				local player = activeServer
-				endService(player)
-				notify(player, "Sudah jam tutup. Warung buka lagi jam " .. CONFIG.JAM_BUKA .. ".00.", "Info")
-			elseif not diingatkan and Lighting.ClockTime >= CONFIG.JAM_TUTUP - 1 then
-				diingatkan = true
-				notify(activeServer, "Sejam lagi warung tutup.", "Info")
+-- ===== Siklus hari =====
+do
+	local RequestBuka = remote("RequestBuka", "RemoteEvent")
+	local HariBerikutnya = remote("HariBerikutnya", "RemoteEvent")
+	local nomor, mulaiOs, ringkasanSejak = 1, os.time(), 0
+	local targetPemain, belanjaAwal, repAwal = {}, {}, {}
+
+	local function targetUntuk(player)
+		local d = DataService.Get(player)
+		if not d then return nil end
+		if not targetPemain[player] then
+			targetPemain[player] = Hari.target({
+				Level = d.Level, Reputasi = d.Reputasi, MenuEnak = d.Upgrades.MenuEnak,
+				Pengali = DataService.MoneyMultiplier(player),
+				Tingkat = d.Hari and d.Hari.Tingkat, Kemarin = d.Hari and d.Hari.Kemarin,
+			})
+			repAwal[player] = d.Reputasi
+		end
+		return targetPemain[player], d
+	end
+
+	-- Atribut pemain dipakai client untuk kartu target dan progres.
+	local function terbitkanTarget()
+		local juragan = fase ~= "Standby" and pemilik and pemilik.Parent and pemilik or nil
+		for _, player in ipairs(Players:GetPlayers()) do
+			local t, d = targetUntuk(juragan or player)
+			if t then
+				local teks = HttpService:JSONEncode({
+					Pelanggan = t.Pelanggan, Pendapatan = t.Pendapatan, Pergi = t.Pergi,
+					Dilayani = statHari.Dilayani, Uang = statHari.Pendapatan,
+					PergiAda = statHari.PergiAntre + statHari.SalahSaji,
+					Kemarin = d.Hari and d.Hari.Kemarin,
+				})
+				player:SetAttribute("TargetHari", teks)
 			end
 		end
-		if Lighting.ClockTime < CONFIG.JAM_TUTUP - 1 then diingatkan = false end
-		task.wait(1)
 	end
-end)
+
+	local function aturJam(jam)
+		Lighting.ClockTime = jam
+		Lighting:SetAttribute("JamPaksa", jam)
+	end
+
+	function mulaiHari()
+		nomor += 1
+		fase, statHari, pemilik = "Standby", Hari.statBaru(), activeServer
+		mulaiOs, targetPemain, repAwal = os.time(), {}, {}
+		for _, player in ipairs(Players:GetPlayers()) do
+			belanjaAwal[player] = player:GetAttribute("BelanjaPasok") or 0
+			player:SetAttribute("RingkasanHari", nil)
+		end
+		Lighting:SetAttribute("JamJeda", false)
+		aturJam(Hari.JAM_STANDBY)
+	end
+
+	local function akhiriHari()
+		fase, ringkasanSejak = "Ringkasan", os.clock()
+		Lighting:SetAttribute("JamJeda", true)
+		if activeServer then endService(activeServer) end
+		local juragan = pemilik and pemilik.Parent and pemilik or Players:GetPlayers()[1]
+		local data = {Nomor = nomor, TidakBuka = true}
+		local t, d
+		if juragan then t, d = targetUntuk(juragan) end
+		if t then
+			local hasil = Hari.nilai(t, statHari)
+			local bonus = hasil.Semua and Hari.bonus(t) or nil
+			if bonus then
+				DataService.AddMoney(juragan, bonus.Uang)
+				DataService.AddXP(juragan, bonus.XP)
+				DataService.AddReputation(juragan, bonus.Reputasi)
+			end
+			local bintang, jumlahUlasan = Hari.reviewSejak(d.Pasok and d.Pasok.Ulasan, mulaiOs)
+			local belanja = math.max(0, (juragan:GetAttribute("BelanjaPasok") or 0) - (belanjaAwal[juragan] or 0))
+			data = {
+				Nomor = nomor, Pendapatan = statHari.Pendapatan, Tip = statHari.Tip, Belanja = belanja,
+				Laba = statHari.Pendapatan + statHari.Tip - belanja, Dilayani = statHari.Dilayani,
+				PergiAntre = statHari.PergiAntre, SalahSaji = statHari.SalahSaji,
+				Reputasi = d.Reputasi, ReputasiUbah = d.Reputasi - (repAwal[juragan] or d.Reputasi),
+				Terlaris = Hari.terlaris(statHari), Tersibuk = Hari.tersibuk(statHari),
+				Review = bintang, JumlahUlasan = jumlahUlasan,
+				Target = t, Hasil = hasil, Bonus = bonus,
+			}
+			d.Hari = {
+				Tingkat = Hari.tingkatBaru(d.Hari and d.Hari.Tingkat, hasil.Semua),
+				Kemarin = {Dilayani = statHari.Dilayani, Berhasil = hasil.Semua, Review = bintang, JumlahUlasan = jumlahUlasan},
+			}
+			task.spawn(DataService.Save, juragan)
+		end
+		local teks = HttpService:JSONEncode(data)
+		for _, player in ipairs(juragan and {juragan} or Players:GetPlayers()) do
+			player:SetAttribute("RingkasanHari", teks)
+		end
+	end
+
+	RequestBuka.OnServerEvent:Connect(function(player)
+		if fase ~= "Standby" or not cooldownReady(player, "Buka", 1) then return end
+		commitCooldown(player, "Buka")
+		local jam = Lighting.ClockTime
+		if jam < Hari.JAM_BUKA or jam >= Hari.JAM_TUTUP then
+			notify(player, "Warung baru bisa dibuka jam 09.00.", "Info")
+			return
+		end
+		if not targetUntuk(player) then return end
+		pemilik, fase = player, "Buka"
+		notify(player, "Warung dibuka! Masuk ke belakang etalase untuk melayani.", "Success")
+		task.delay(2, spawnCustomer)
+	end)
+
+	HariBerikutnya.OnServerEvent:Connect(function(player)
+		if fase ~= "Ringkasan" then return end
+		if pemilik and pemilik.Parent and pemilik ~= player then return end
+		mulaiHari()
+	end)
+
+	task.spawn(function()
+		while true do
+			if not Lighting:GetAttribute("SelaluBuka") then
+				local jam = Lighting.ClockTime
+				if fase == "Standby" then
+					-- Warung tidak dibuka sampai sore: tetap tutup buku.
+					if jam >= Hari.JAM_TUTUP and #Players:GetPlayers() > 0 then akhiriHari() end
+				elseif fase == "Buka" then
+					if jam >= Hari.JAM_TUTUP then
+						fase = "Tutup"
+						if pemilik then notify(pemilik, "Jam 17.00, antrean ditutup. Selesaikan yang sudah antre.", "Info") end
+						for customer in pairs(table.clone(perjalanan)) do
+							if customer.Model.Parent then balikPulang(customer, "Tutup")
+							else customer.Done = true; perjalanan[customer] = nil end
+						end
+					end
+				elseif fase == "Tutup" then
+					if #queue == 0 then akhiriHari()
+					elseif jam >= Hari.JAM_TAHAN then Lighting:SetAttribute("JamJeda", true) end
+				elseif fase == "Ringkasan" and os.clock() - ringkasanSejak > Hari.AUTO_LANJUT_DETIK then
+					mulaiHari()
+				end
+			end
+			terbitkanTarget()
+			startPrompt.Enabled = activeServer == nil and jamBuka()
+			Lighting:SetAttribute("WartegBuka", jamBuka())
+			Lighting:SetAttribute("FaseWarung", fase)
+			Lighting:SetAttribute("PemilikWarung", pemilik and pemilik.UserId or 0)
+			task.wait(0.5)
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		targetPemain[player], belanjaAwal[player], repAwal[player] = nil, nil, nil
+	end)
+end
 
 -- Orang lalu-lalang di depan warteg.
 if not Lighting:GetAttribute("TanpaWarga") then
@@ -1335,7 +1535,8 @@ if not Lighting:GetAttribute("TanpaWarga") then
 				kotor = kotor or (p ~= nil and p.Enabled)
 			end
 			return {
-				Buka = jamBuka(), Melayani = activeServer ~= nil, MejaKotor = kotor,
+				Buka = Lighting:GetAttribute("SelaluBuka") or (Lighting.ClockTime >= Hari.JAM_STANDBY and Lighting.ClockTime < Hari.JAM_TUTUP),
+				Melayani = fase == "Buka", MejaKotor = kotor,
 				RatingJelek = pemilik ~= nil and (pemilik:GetAttribute("RatingWarteg") or 5) < 3,
 				Jam = Lighting.ClockTime, Cuaca = cuacaSaatIni(),
 			}

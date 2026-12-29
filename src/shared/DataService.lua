@@ -77,6 +77,7 @@ local function defaultData()
 		LastDaily = 0,
 		HutangStok = 0, -- hutang stok darurat, dilunasi otomatis dari penghasilan
 		Pasok = {Pesanan = {}, Ulasan = {}, Jumlah = {0, 0, 0, 0, 0}}, -- diisi PasokServer
+		Hari = {Tingkat = 0}, -- target harian, diisi MelayaniServer
 	}
 end
 
@@ -109,6 +110,14 @@ local function sanitize(raw)
 			for _, nama in ipairs({"Bumbu", "Teh", "Jeruk", "Gula"}) do
 				result.Pasok.Bahan[nama] = math.clamp(math.floor(tonumber(p.Bahan[nama]) or 0), 0, 100000)
 			end
+		end
+	end
+	if type(raw.Hari) == "table" then
+		result.Hari.Tingkat = math.clamp(math.floor(tonumber(raw.Hari.Tingkat) or 0), 0, 14)
+		local k = raw.Hari.Kemarin
+		if type(k) == "table" then
+			result.Hari.Kemarin = {Dilayani = math.clamp(math.floor(tonumber(k.Dilayani) or 0), 0, 1000),
+				Berhasil = k.Berhasil == true, Review = tonumber(k.Review), JumlahUlasan = tonumber(k.JumlahUlasan)}
 		end
 	end
 	if type(raw.Upgrades) == "table" then

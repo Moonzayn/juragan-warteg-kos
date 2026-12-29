@@ -1,6 +1,7 @@
 -- Roblox API tiruan secukupnya + skenario. Dijalankan lewat tests/jalankan.py.
 local waktu, antrean, nomor
 local bonTerakhir
+local json = {}
 local function jadwal(kapan, benang, ...)
 	nomor += 1
 	table.insert(antrean, {kapan, nomor, benang, table.pack(...)})
@@ -125,7 +126,7 @@ local function dunia(opsi)
 	rawset(L("RunService"), "IsStudio", function() return true end)
 	rawset(L("HttpService"), "GenerateGUID", function() nomor += 1; return "id" .. nomor end)
 	-- Cukup untuk menyimpan tabel bon; isinya diperiksa lewat bonTerakhir.
-	rawset(L("HttpService"), "JSONEncode", function(_, t) bonTerakhir = t; return "json" end)
+	rawset(L("HttpService"), "JSONEncode", function(_, t) if t.Status then bonTerakhir = t end; nomor += 1; json["json" .. nomor] = t; return "json" .. nomor end)
 	rawset(L("CollectionService"), "AddTag", function() end)
 	rawset(L("PathfindingService"), "CreatePath", function()
 		return {ComputeAsync = function(s, a, b) task.wait(0.05); s.a, s.b = a, b end, Status = opsi.RuteGagal and {Name = "NoPath"} or "ok",
@@ -200,6 +201,8 @@ local function dunia(opsi)
 			return function(...) return rs.PasokRemotes.Aksi.OnServerInvoke(pemain, ...) end
 		end,
 		Kirim = function(n, ...) R[n].OnServerEvent:Fire(pemain, ...) end,
+		Keluar = function() L("Players").PlayerRemoving:Fire(pemain) end,
+		Json = function(k) return json[pemain:GetAttribute(k)] end,
 		Pelanggan = function() local h = {}; for _, m in ipairs(ws._anak) do if m.Name:sub(1, 10) == "Pelanggan_" then table.insert(h, m) end end; return h end,
 		Maju = function(dt)
 			local batas = waktu + dt
@@ -283,7 +286,7 @@ local function skenario(nama, opsi)
 		if waktu - mulaiLagi > 5 and not d.Pemain:GetAttribute("SedangMelayani") then mulaiLagi = waktu; d.Kirim("RequestStart") end
 	end
 	local belum = #d.Pelanggan()
-	d.Kirim("RequestExit")
+	d.Keluar() -- pemilik keluar game: antrean dibubarkan
 	for _ = 1, 900 do langkah() end
 	local ragam = {}; for t, n in pairs(tipe) do table.insert(ragam, t .. "=" .. n) end; table.sort(ragam)
 	print(string.format("  datang %d, dilayani %d, tampil maks %d, bon pertama %.1f dtk, jarak min antrean %.2f / luar %.2f, putar maks/0,1dtk %.0f°", stat.Datang, stat.Dilayani, stat.Maks, stat.BonPertama or -1, stat.DekatAntre, stat.DekatLain, stat.Putar or 0))
@@ -321,11 +324,12 @@ do
 		d.Kirim("RequestStart"); for _ = 1, math.random(20, 500) do d.Maju(0.1) end
 		d.Kirim("RequestExit"); for _ = 1, math.random(10, 200) do d.Maju(0.1) end
 	end
-	for _ = 1, 900 do d.Maju(0.1) end
-	cek(#d.Pelanggan() == 0, "tidak ada NPC tersisa setelah 60 kali buka-tutup")
+	cek(#d.Pelanggan() <= 10, "antrean tetap terbatas setelah 60 kali keluar-masuk kasir (" .. #d.Pelanggan() .. ")")
 	-- 60 dtk: pelanggan baru bisa tertahan sebentar di belakang yang masih pulang.
 	d.Kirim("RequestStart"); for _ = 1, 600 do d.Maju(0.1) end
 	cek(d.Pesan.Order ~= nil, "setelah itu pelanggan masih bisa datang dan memesan")
+	d.Keluar(); for _ = 1, 900 do d.Maju(0.1) end
+	cek(#d.Pelanggan() == 0, "tidak ada NPC tersisa setelah pemilik keluar")
 end
 print("\n== NPC dihapus paksa di tengah jalan")
 do
@@ -470,9 +474,10 @@ do
 	d.Maju(1)
 	d.Kirim("RequestExit")
 	local data = d.Data.Get(d.Pemain)
-	local sebelum = data.Reputasi
+	local sebelum, diMeja = data.Reputasi, 0
+	d.Sss.KejadianPelanggan.Event:Connect(function(_, k) if k.MejaKotor then diMeja += 1 end end)
 	for _ = 1, 600 do d.Maju(0.1) end
-	cek(data.Reputasi == sebelum - 2, "penunggu pergi: reputasi turun 2 walau tidak sedang melayani (" .. sebelum .. " -> " .. data.Reputasi .. ")")
+	cek(diMeja >= 1 and data.Reputasi < sebelum, "penunggu pergi: reputasi turun walau tidak sedang melayani (" .. sebelum .. " -> " .. data.Reputasi .. ")")
 end
 
 do
@@ -553,19 +558,90 @@ do
 end
 
 do
-	print("\n== Jam buka dan tutup")
+	print("\n== Siklus hari")
 	math.randomseed(5)
-	local d = dunia({Lama = 0, Jam = 5, JamNyata = true})
-	d.Maju(2); d.Kirim("RequestStart"); d.Maju(2)
-	cek(not d.Pemain:GetAttribute("SedangMelayani"), "jam 05.00 belum boleh buka")
-	d.Lighting.ClockTime = 6.5
+	local d = dunia({Lama = 0, Jam = 7, JamNyata = true, Map = true})
+	d.Maju(3); d.Kirim("RequestStart"); d.Maju(10)
+	local data = d.Data.Get(d.Pemain)
+	cek(d.Lighting:GetAttribute("FaseWarung") == "Standby" and #d.Pelanggan() == 0 and not d.Pemain:GetAttribute("SedangMelayani"), "standby: tidak ada pelanggan, tidak bisa melayani")
+	local t = d.Json("TargetHari")
+	cek(t and t.Pelanggan >= 5 and t.Pendapatan > 0 and t.Pergi >= 2, "target hari pertama ringan: " .. tostring(t and (t.Pelanggan .. " / Rp" .. t.Pendapatan .. " / pergi " .. t.Pergi)))
+	d.Kirim("RequestBuka"); d.Maju(2)
+	cek(d.Lighting:GetAttribute("FaseWarung") == "Standby", "jam 07.00 belum bisa dibuka")
+	d.Lighting.ClockTime = 9
+	d.Kirim("RequestBuka"); d.Maju(2)
+	cek(d.Lighting:GetAttribute("FaseWarung") == "Buka", "jam 09.00 bisa dibuka")
 	d.Kirim("RequestStart"); d.Maju(2)
-	cek(d.Pemain:GetAttribute("SedangMelayani") == true and d.Lighting:GetAttribute("WartegBuka") == true, "jam 06.30 bisa buka")
-	d.Lighting.ClockTime = 22.1
-	d.Maju(2)
-	cek(not d.Pemain:GetAttribute("SedangMelayani") and d.Lighting:GetAttribute("WartegBuka") == false, "jam 22.00 wajib tutup")
+	cek(d.Pemain:GetAttribute("SedangMelayani") == true, "setelah dibuka bisa melayani")
+	local uang = data.Uang
+	local function sajikan(n)
+		local jadi = 0
+		for _ = 1, 3000 do
+			d.Maju(0.1)
+			local bon = d.Pesan.Order
+			if bon then
+				for _, m in ipairs(bon.Items) do
+					if not bon.Taken[m] then d.Stok(m); d.Kirim("PickItem", m, bon.Id); d.Maju(0.5); bon = d.Pesan.Order end
+				end
+				d.Kirim("ServeOrder", bon.Id); d.Pesan.Order = nil; jadi += 1
+				if jadi >= n then return jadi end
+			end
+		end
+		return jadi
+	end
+	cek(sajikan(8) == 8, "8 pelanggan dilayani")
+	d.Maju(1); t = d.Json("TargetHari")
+	cek(t.Dilayani == 8 and t.Uang > 0, "progres target berjalan (" .. t.Dilayani .. "/" .. t.Pelanggan .. ", Rp" .. t.Uang .. "/" .. t.Pendapatan .. ")")
+	-- Tunggu antrean terbentuk, lalu tinggalkan kasir.
+	for _ = 1, 500 do d.Maju(0.1) end
+	local antre = d.Lighting:GetAttribute("AntreWarteg")
+	local rep = data.Reputasi
+	d.Kirim("RequestExit"); d.Maju(1)
+	cek(antre >= 2 and d.Lighting:GetAttribute("AntreWarteg") >= 2, "keluar kasir: antrean tetap ada (" .. antre .. ")")
+	local bar = {}
+	for _, m in ipairs(d.Pelanggan()) do local f = m:GetAttribute("BarFase"); if f then bar[f] = m:GetAttribute("BarLama") end end
+	cek(bar.ANTRE and bar.DILAYANI and bar.ANTRE > bar.DILAYANI, "bar ANTRE (" .. tostring(bar.ANTRE) .. " dtk) lebih panjang dari DILAYANI (" .. tostring(bar.DILAYANI) .. " dtk)")
+	for _ = 1, 1300 do d.Maju(0.1) end
+	t = d.Json("TargetHari")
+	cek(data.Reputasi < rep and t.PergiAda >= 3, "ditinggal: pelanggan pergi, reputasi turun " .. rep .. " -> " .. data.Reputasi)
+	d.Lighting.ClockTime = 17.01
+	d.Maju(1)
+	cek(d.Lighting:GetAttribute("FaseWarung") == "Tutup", "jam 17.00 antrean ditutup")
 	d.Kirim("RequestStart"); d.Maju(2)
-	cek(not d.Pemain:GetAttribute("SedangMelayani"), "tidak bisa dibuka lagi sesudah jam tutup")
+	cek(d.Pemain:GetAttribute("SedangMelayani") == true, "sisa antrean masih boleh dilayani")
+	local puncak = d.Lighting:GetAttribute("AntreWarteg")
+	for _ = 1, 1500 do
+		d.Maju(0.1)
+		local n = d.Lighting:GetAttribute("AntreWarteg")
+		if n > puncak then puncak = 99 end
+	end
+	cek(puncak ~= 99, "tidak ada pelanggan baru masuk antrean")
+	cek(d.Lighting:GetAttribute("FaseWarung") == "Ringkasan" and not d.Pemain:GetAttribute("SedangMelayani"), "antrean habis: ringkasan hari")
+	local r = d.Json("RingkasanHari")
+	cek(r and r.Dilayani >= 8 and r.Pendapatan > 0 and r.PergiAntre > 0 and r.Laba == r.Pendapatan + r.Tip - r.Belanja, "isi ringkasan lengkap")
+	cek(r and r.Terlaris ~= "-" and r.Tersibuk ~= "-" and r.Hasil.Semua == false and r.Bonus == nil, "menu terlaris, jam tersibuk, target gagal tanpa bonus")
+	d.Kirim("HariBerikutnya"); d.Maju(2)
+	local t2 = d.Json("TargetHari")
+	cek(d.Lighting:GetAttribute("FaseWarung") == "Standby" and d.Lighting.ClockTime == 7 and d.Pemain:GetAttribute("RingkasanHari") == nil, "hari berikutnya: standby jam 07.00")
+	cek(t2.Dilayani == 0 and t2.Pergi == r.Target.Pergi + 1 and t2.Pelanggan <= r.Target.Pelanggan, "target diringankan setelah gagal")
+	cek(data.Hari.Kemarin.Berhasil == false and data.Hari.Tingkat == 0, "hasil kemarin tersimpan")
+	d.Lighting.ClockTime = 17.2; d.Maju(2)
+	local r2 = d.Json("RingkasanHari")
+	cek(r2 and r2.Dilayani == 0 and r2.Hasil.Semua == false, "tidak dibuka sampai 17.00: tetap ada ringkasan")
+
+	print("\n== Bonus target")
+	local H = d.Modul("HariWarteg")
+	local target = {Pelanggan = 6, Pendapatan = 100, Pergi = 3}
+	local stat = H.statBaru(); stat.Dilayani, stat.Pendapatan, stat.PergiAntre = 6, 100, 3
+	cek(H.nilai(target, stat).Semua == true, "tepat di batas = tercapai")
+	stat.SalahSaji = 1
+	cek(H.nilai(target, stat).Semua == false, "pergi + salah saji melebihi batas = gagal")
+	cek(H.nilai(target, H.statBaru()).Pergi == false, "tidak melayani siapa pun tidak dihitung tercapai")
+	local b = H.bonus(target)
+	cek(b.Uang == 25 and b.XP > 0 and b.Reputasi == 3, "bonus uang, XP, reputasi")
+	local ringan = H.target({Level = 1, Reputasi = 50})
+	local ramai = H.target({Level = 8, Reputasi = 300, Tingkat = 5, Kemarin = {Berhasil = true, Dilayani = 14}})
+	cek(ramai.Pelanggan > ringan.Pelanggan and ramai.Pendapatan > ringan.Pendapatan, "makin ramai makin tinggi (" .. ringan.Pelanggan .. " -> " .. ramai.Pelanggan .. ")")
 end
 
 do

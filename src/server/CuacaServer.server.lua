@@ -15,7 +15,7 @@ local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
-local DETIK_PER_HARI = 12 * 60
+local DETIK_PER_HARI = math.floor(12 * 60 / 1.3) -- jam game 30% lebih cepat (permintaan pemilik)
 local JAM_MULAI = 7
 local CUACA_MIN_DETIK, CUACA_MAKS_DETIK = 90, 150
 
@@ -153,9 +153,15 @@ task.spawn(function()
 	local faseTerakhir = faseDariJam(jam)
 	while true do
 		task.wait(0.25)
-		-- Jam warung tutup (22.00-06.00) berjalan 3x lebih cepat supaya tidak lama menunggu.
-		local cepat = (jam >= 22 or jam < 6) and 3 or 1
-		local jamBaru = jam + cepat * 24 * 0.25 / DETIK_PER_HARI
+		-- Siklus hari warung (MelayaniServer) bisa melompat ke pagi atau menahan jam.
+		local paksa = Lighting:GetAttribute("JamPaksa")
+		if paksa then
+			Lighting:SetAttribute("JamPaksa", nil)
+			jam = paksa
+			hari += 1
+			state:SetAttribute("Hari", hari)
+		end
+		local jamBaru = jam + (Lighting:GetAttribute("JamJeda") and 0 or 24 * 0.25 / DETIK_PER_HARI)
 		if jamBaru >= 24 then
 			hari += 1
 			state:SetAttribute("Hari", hari)
