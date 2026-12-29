@@ -48,8 +48,10 @@ local function tombol(induk, isi, warna, warnaTeks)
 	return t
 end
 
--- Di sebelah kanan tombol Stok (HP pemasok).
-local buka = tombol(gui, "📖 Langganan", GADING, TINTA)
+-- Di sebelah kanan tombol Stok (HP pemasok). Lapisannya di bawah panel HP.
+local guiTombol = gui:Clone()
+guiTombol.Name, guiTombol.DisplayOrder, guiTombol.Parent = "BukuTombolGui", Tema.Lapisan.HUD, gui.Parent
+local buka = tombol(guiTombol, "📖 Langganan", GADING, TINTA)
 buka.Name = "TombolBuku"
 buka.AnchorPoint = Vector2.new(0, 1)
 local function letakkan()

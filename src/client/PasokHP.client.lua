@@ -87,6 +87,7 @@ lencana.BackgroundColor3, lencana.BackgroundTransparency, lencana.Visible = MERA
 sudut(lencana, 15)
 
 local panel = kotak(gui, 0, 0, 480, 820, HIJAU_TUA, 34)
+panel.Name = "PanelHP"
 panel.AnchorPoint = Vector2.new(0, 0.5)
 panel.Position = UDim2.new(0, 10, 0.5, 0)
 panel.Active, panel.Visible = true, false

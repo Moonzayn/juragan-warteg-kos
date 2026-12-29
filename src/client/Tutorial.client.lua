@@ -89,6 +89,11 @@ local function tombolGui(namaGui, potongan)
 	end
 	return nil
 end
+local function hpTerbuka()
+	local layar = playerGui:FindFirstChild("PasokGui")
+	local panel = layar and layar:FindFirstChild("PanelHP")
+	return panel ~= nil and panel.Visible
+end
 local function jam()
 	local t = Lighting.ClockTime
 	return string.format("%02d.%02d", math.floor(t), math.floor(t % 1 * 60))
@@ -96,9 +101,12 @@ end
 
 local LANGKAH = {
 	{Judul = "Pesan stok pagi",
-		Isi = function() return "Buka HP (" .. tekan("B") .. " atau tombol Stok), pilih satu bahan, lalu bayar. Kurir akan mengantarnya." end,
+		Isi = function()
+			if hpTerbuka() then return "Buka tab Stok, pilih satu bahan, masukkan keranjang, lalu bayar." end
+			return "Buka HP (" .. tekan("B") .. " atau tombol Stok), pilih satu bahan, lalu bayar. Kurir akan mengantarnya."
+		end,
 		Selesai = function() return pesananBaru end,
-		Tombol = function() return tombolGui("PasokGui", "Stok") end},
+		Tombol = function() return not hpTerbuka() and tombolGui("PasokGui", "📱 Stok") or nil end},
 	{Judul = "Buka warung",
 		Isi = function()
 			if Lighting.ClockTime < 9 then return "Warung buka jam 09.00, sekarang " .. jam() .. ". Sambil menunggu, lihat-lihat dulu warungmu." end
@@ -307,7 +315,12 @@ local function pembuka()
 end
 
 -- Tombol ? untuk mengulang, di sebelah tombol suara.
-local tanya = tombol(gui, 0, 0, 52, 52, "?", GADING, TINTA, function()
+local guiTombol = Instance.new("ScreenGui")
+guiTombol.Name, guiTombol.ResetOnSpawn = "PanduanTombolGui", false
+guiTombol.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+guiTombol.DisplayOrder = Tema.Lapisan.HUD -- di bawah panel HP
+guiTombol.Parent = playerGui
+local tanya = tombol(guiTombol, 0, 0, 52, 52, "?", GADING, TINTA, function()
 	task.spawn(function() pcall(function() Status:InvokeServer("ulang") end) end)
 	pembuka()
 end)
