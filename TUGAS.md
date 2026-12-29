@@ -454,3 +454,22 @@ Tangkapan layar: `docs/uji-tahap2/`.
 - Gelembung pelanggan antrean belakang kadang terpotong tepi atas layar.
 - Cahaya menurut pemilik, serta malam, panas, dan hujan.
 - Tes jarak antrean (min 1,8 stud) gagal pada sebagian benih acak: 4 dari 12 di kode sebelum tahap ini, 6 dari 12 sesudahnya. Benih bawaan lulus.
+
+## Kota hidup (branch `kota-hidup`, 29 Des 2026)
+
+Permintaan pemilik:
+
+- **500 kalimat** pemilik ada di `src/server/KataWarga.lua`. `Obrolan.lua` hanya memakai kalimat
+  yang menyebut lauk, jam, atau cuaca bila cocok dengan keadaan. Karena saringan itu, sebagian
+  kalimat jarang atau tidak pernah keluar (mis. menyebut makanan yang tidak ada di menu).
+- **Warga lalu-lalang** (`src/server/Warga.lua`): lewat walau tidak ada yang melayani, paling banyak
+  5 orang (2 di malam hari), menyapa atau menegur pemain yang dekat, sebagian jalan berdua dan mengobrol.
+- **Jam warung** 06.00-22.00. Di luar jam itu tidak bisa mulai melayani; pukul 22.00 sesi diakhiri.
+  Jam tutup berjalan 3x lebih cepat.
+- **Upgrade**: Karyawan dan penghasilan pasif dihapus (termasuk bersih-bersih meja otomatis).
+  Menu Enak (Rp600) dan Dapur Cepat (Rp900) berlaku, pertumbuhan harga 1,75x per level.
+  KamarKos, Parkiran, Dekorasi, Cabang "Segera hadir" dan tidak berefek. Level lama tetap tersimpan.
+
+Tes luring lulus semua. **Belum diverifikasi di Roblox Studio** (belum dipasang di place):
+gerak dan rute warga di map asli, gelembung teks panjang, tombol "Tutup" di layar, pergantian jam,
+dan panel upgrade.
