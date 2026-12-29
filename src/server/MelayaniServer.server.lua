@@ -1288,7 +1288,7 @@ ServeOrder.OnServerEvent:Connect(function(player, customerId)
 		if hadiah then
 			DataService.AddMoney(player, hadiah.Uang)
 			DataService.AddXP(player, hadiah.XP)
-			notify(player, string.format("Hadiah langganan dari %s: %d koin dan %d XP", customer.Langganan.Nama, hadiah.Uang, hadiah.XP), "Success")
+			notify(player, string.format("Hadiah langganan dari %s: Rp%d dan %d XP", customer.Langganan.Nama, hadiah.Uang, hadiah.XP), "Success")
 		end
 		if not sempurna then kecewakan(customer) end
 	end

@@ -100,7 +100,7 @@ local function gambar(isi)
 		local catatan
 		if not o.Terbuka then catatan = "Mulai datang di level " .. o.Level
 		elseif o.Kecewa then catatan = "Sedang kecewa, belum mau datang"
-		elseif o.Berikut then catatan = string.format("Hadiah %d koin di kunjungan ke-%d • tip +%d%%", o.Hadiah, o.Berikut, o.Tip)
+		elseif o.Berikut then catatan = string.format("Hadiah Rp%d di kunjungan ke-%d • tip +%d%%", o.Hadiah, o.Berikut, o.Tip)
 		else catatan = "Semua hadiah sudah didapat • tip +" .. o.Tip .. "%" end
 		teks(k, 12, 52, 384, 20, catatan, 14, o.Kecewa and MERAH or TINTA)
 		local dasar = kotak(k, 12, 78, 384, 8, hex("E8DCC0"), 4)
