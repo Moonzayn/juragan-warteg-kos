@@ -1085,6 +1085,7 @@ tirai = Instance.new("TextButton")
 tirai.Name, tirai.Text, tirai.AutoButtonColor, tirai.Visible = "TanyaKeluar", "", false, false
 tirai.Size, tirai.BackgroundColor3, tirai.BackgroundTransparency = UDim2.fromScale(1, 1), Color3.new(0, 0, 0), .45
 tirai.ZIndex = 40
+tirai.Modal = true -- membebaskan kursor dari mode Lock selama dialog tampil
 tirai.Parent = layoutRoot
 do
 	local kartu = Instance.new("Frame")
@@ -1111,14 +1112,21 @@ do
 		Tema.Sudut(t, 12)
 		t.Activated:Connect(aksi)
 	end
-	pilih(14, "Ya, keluar", C.Sambal, C.Putih, function()
+	local function keluar()
 		tirai.Visible = false
 		suppressAutoStart = true
 		RequestExit:FireServer()
-	end)
-	pilih(176, "Tetap melayani", C.DaunGelap, C.Putih, function()
+	end
+	local function tetap()
 		tirai.Visible = false
 		updateServingCursor()
+	end
+	pilih(14, "Ya, keluar (Y)", C.Sambal, C.Putih, keluar)
+	pilih(176, "Tetap (N)", C.DaunGelap, C.Putih, tetap)
+	UserInputService.InputBegan:Connect(function(input)
+		if not tirai.Visible then return end
+		if input.KeyCode == Enum.KeyCode.Y then keluar()
+		elseif input.KeyCode == Enum.KeyCode.N then tetap() end
 	end)
 end
 
