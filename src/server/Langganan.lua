@@ -1,7 +1,8 @@
 --[[
 Langganan: pelanggan tetap dengan nama, wajah, dan menu favorit yang sama.
 Aturan murni; data per pemain disimpan DataService di d.Langganan[id] =
-{Kunjungan = n, Absen = waktu os.time sampai kapan tidak datang}.
+{Kunjungan = n, Absen = waktu os.time sampai kapan tidak datang,
+TerakhirDatang = os.time terakhir masuk antrean}.
 ]]
 local L = {
 	PELUANG = 0.3, -- peluang pelanggan baru adalah langganan
@@ -81,11 +82,16 @@ function L.Buku(data, menu, level, sekarang)
 		table.insert(daftar, {Id = o.Id, Nama = o.Nama, Favorit = favorit, Kunjungan = n,
 			Berikut = berikut, Hadiah = berikut and L.HADIAH[berikut].Uang or nil,
 			Kecewa = L.Absen(data, o.Id, sekarang),
+			TerakhirDatang = data.Langganan and data.Langganan[o.Id] and data.Langganan[o.Id].TerakhirDatang or 0,
 			Level = menu[o.Favorit[1]] and menu[o.Favorit[1]].Level or 1,
 			Terbuka = level >= (menu[o.Favorit[1]] and menu[o.Favorit[1]].Level or 1),
 			Tip = math.floor((L.PengaliTip(n) - 1) * 100 + 0.5)})
 	end
 	return daftar
+end
+
+function L.CatatDatang(data, id, sekarang)
+	catatan(data, id).TerakhirDatang = sekarang
 end
 
 function L.CatatKecewa(data, id, sekarang)

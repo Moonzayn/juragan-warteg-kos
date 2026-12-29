@@ -14,6 +14,7 @@ local HttpService = game:GetService("HttpService")
 local DataService = require(ServerScriptService:WaitForChild("DataService"))
 local Ulasan = require(ServerScriptService:WaitForChild("Ulasan"))
 local Dapur = require(ServerScriptService:WaitForChild("Dapur"))
+local Langganan = require(ServerScriptService:WaitForChild("Langganan"))
 local K = require(ReplicatedStorage:WaitForChild("KatalogPasok"))
 local stokWarteg = ServerScriptService:WaitForChild("StokWarteg", 30)
 local kejadian = ServerScriptService:WaitForChild("KejadianPelanggan", 30)
@@ -24,7 +25,7 @@ folder.Name = "PasokRemotes"
 local function buat(kelas, nama)
 	local o = Instance.new(kelas) o.Name = nama o.Parent = folder return o
 end
-local Aksi = buat("RemoteFunction", "Aksi") -- ("keadaan"|"pesan"|"batal"|"hp", ...)
+local Aksi = buat("RemoteFunction", "Aksi") -- ("keadaan"|"pesan"|"batal"|"terima"|"masak"|"angkat"|"hp", ...)
 local Kabar = buat("RemoteEvent", "Kabar")
 folder.Parent = ReplicatedStorage
 
@@ -73,10 +74,12 @@ local function keadaan(player)
 	local pesanan = {}
 	for _, o in p.Pesanan do
 		table.insert(pesanan, {Id = o.Id, Pemasok = o.Pemasok, Item = o.Item, Total = o.Total, Status = o.Status,
-			Sisa = math.max(0, o.Tiba - sekarang), Lama = o.Tiba - o.Bayar,
+			Sisa = math.max(0, o.Tiba - sekarang), Lama = o.Tiba - o.Bayar, Bayar = o.Bayar, Tiba = o.Tiba,
 			BisaBatal = o.Status == "Dikemas" and sekarang - o.Bayar < K.BATAL_DETIK})
 	end
-	return {Uang = d.Uang, Pesanan = pesanan, Stok = stokWarteg:Invoke("baca"), Bahan = p.Bahan,
+	local stok = stokWarteg:Invoke("baca")
+	return {Uang = d.Uang, Pesanan = pesanan, Stok = stok, Bahan = p.Bahan,
+		Langganan = Langganan.Buku(d, stok, d.Level, sekarang),
 		Ulasan = p.Ulasan, Jumlah = p.Jumlah, Rating = terapkanRating(player, p), Aktif = aktif(p),
 		Mentah = p.Mentah, Tungku = p.Tungku, Sekarang = sekarang, Level = d.Level}
 end
@@ -212,15 +215,30 @@ local function aturKurir(player, p)
 	end
 end
 
-function terima(player)
+-- Dipakai prompt kurir (paket tertua) dan tombol di HP (id pesanan tertentu).
+local function dekatKurir(player)
+	local model = kurir[player]
+	local paket = model and model.Parent and model:FindFirstChild("PaketKurir")
+	local prompt = paket and paket:FindFirstChildOfClass("ProximityPrompt")
+	local karakter = player.Character
+	local akar = karakter and karakter:FindFirstChild("HumanoidRootPart")
+	local manusia = karakter and karakter:FindFirstChildOfClass("Humanoid")
+	if not prompt or not akar or (manusia and manusia.Health <= 0) then return false end
+	-- Sedikit toleransi: posisi karakter di server tertinggal dari client.
+	return (akar.Position - paket.Position).Magnitude <= prompt.MaxActivationDistance + 2
+end
+
+function terima(player, id)
 	local p = pasokData(player)
-	if not p then return end
+	if not p then return false, "Data belum termuat." end
+	-- Lewat HP jarak diperiksa di sini; prompt fisik sudah dibatasi jaraknya oleh Roblox.
+	if id ~= nil and not dekatKurir(player) then return false, "Dekati kurir di pintu servis dulu." end
 	local s = sesi(player)
-	if s.terima and os.clock() - s.terima < 1 then return end
-	s.terima = os.clock()
+	if s.terima and os.clock() - s.terima < 1 then return false, "Tunggu sebentar." end
 	for i = #p.Pesanan, 1, -1 do -- yang paling lama dulu
 		local o = p.Pesanan[i]
-		if o.Status == "Sampai" then
+		if o.Status == "Sampai" and (id == nil or o.Id == id) then
+			s.terima = os.clock()
 			o.Status = "Diterima" -- diubah sebelum stok ditambah: tidak bisa diterima dua kali
 			local _, bahan = K.isi(o.Item)
 			for id, n in pairs(K.mentah(o.Item)) do p.Mentah[id] = (p.Mentah[id] or 0) + n end
@@ -230,10 +248,12 @@ function terima(player)
 			task.spawn(DataService.Save, player)
 			kirim(player, "Diterima: " .. table.concat(ringkas, ", ")
 				.. (next(K.mentah(o.Item)) and ". Masak di kompor." or ""), "Sukses")
-			break
+			aturKurir(player, p)
+			return true
 		end
 	end
 	aturKurir(player, p)
+	return false, "Paket belum sampai atau sudah diterima."
 end
 
 -- ===== Dapur: tombol di kompor warung =====
@@ -389,6 +409,10 @@ Aksi.OnServerInvoke = function(player, aksi, a, b, c)
 	if aksi == "keadaan" then return keadaan(player) end
 	if aksi == "pesan" then return pesan(player, a, b, c) end
 	if aksi == "batal" then return batal(player, a) end
+	if aksi == "terima" then
+		if type(a) ~= "string" or #a == 0 or #a > 64 then return false, "Pesanan tidak sah." end
+		return terima(player, a)
+	end
 	if aksi == "masak" then return masak(player, a) end
 	if aksi == "angkat" then return angkat(player, a) end
 	if aksi == "hp" then aturHP(player, a == true) return true end

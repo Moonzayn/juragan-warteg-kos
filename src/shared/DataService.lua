@@ -78,7 +78,7 @@ local function defaultData()
 		HutangStok = 0, -- hutang stok darurat, dilunasi otomatis dari penghasilan
 		Pasok = {Pesanan = {}, Ulasan = {}, Jumlah = {0, 0, 0, 0, 0}}, -- diisi PasokServer
 		Hari = {Tingkat = 0}, -- target harian, diisi MelayaniServer
-		Langganan = {}, -- [id] = {Kunjungan, Absen}, diisi MelayaniServer
+		Langganan = {}, -- [id] = {Kunjungan, Absen, TerakhirDatang}, diisi MelayaniServer
 		Tutorial = false, -- true setelah petunjuk hari pertama selesai atau dilewati
 	}
 end
@@ -144,7 +144,8 @@ local function sanitize(raw)
 			if type(id) == "string" and #id <= 20 and type(c) == "table" and jumlah < 50 then
 				jumlah += 1
 				result.Langganan[id] = {Kunjungan = math.clamp(math.floor(tonumber(c.Kunjungan) or 0), 0, 10^6),
-					Absen = math.max(0, math.floor(tonumber(c.Absen) or 0))}
+					Absen = math.max(0, math.floor(tonumber(c.Absen) or 0)),
+					TerakhirDatang = math.max(0, math.floor(tonumber(c.TerakhirDatang) or 0))}
 			end
 		end
 	end

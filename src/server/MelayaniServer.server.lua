@@ -893,6 +893,10 @@ local function berangkat(customer)
 	customer.AntreSejak = os.clock()
 	aturBar(customer, "ANTRE", customer.AntreLama)
 	table.insert(queue, customer)
+	if customer.Langganan and pemilik then
+		local d = DataService.Get(pemilik)
+		if d then Langganan.CatatDatang(d, customer.Langganan.Id, os.time()) end
+	end
 	shiftQueue()
 end
 

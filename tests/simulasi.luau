@@ -386,6 +386,16 @@ do
 	local model = d.Ws:FindFirstChild("KurirPasok")
 	cek(model ~= nil, "kurir muncul")
 	local prompt = model.PaketKurir.ProximityPrompt
+	-- Terima lewat HP: server memeriksa jarak, id, dan status.
+	local idPaket = aksi("keadaan").Pesanan[1].Id
+	local akar = d.Pemain.Character.HumanoidRootPart
+	local asal = akar.Position
+	akar.Position = model.PaketKurir.Position + Vector3.new(40, 0, 0)
+	cek(aksi("terima", idPaket) == false, "terima lewat HP dari jauh ditolak")
+	akar.Position = model.PaketKurir.Position + Vector3.new(3, 0, 0)
+	cek(aksi("terima", "bukan-id") == false, "terima lewat HP dengan id salah ditolak")
+	cek(aksi("terima", 12) == false, "terima tanpa id teks ditolak")
+	akar.Position = asal
 	prompt.Triggered:Fire(d.Pemain)
 	d.Maju(2)
 	cek(d.BacaStok().AyamGoreng.Sisa == sebelum and aksi("keadaan").Mentah.Ayam == 1, "Terima Barang memberi 1 masakan ayam mentah, stok belum naik")
@@ -435,6 +445,17 @@ do
 	data.Uang = 10000
 	for i = 1, 4 do d.Maju(3); aksi("pesan", {Beras = 1}, "Grosir", "m" .. i) end
 	cek(aksi("keadaan").Aktif == 3, "maksimal 3 pesanan aktif")
+	cek(#aksi("keadaan").Langganan == 6 and aksi("keadaan").Pesanan[1].Bayar ~= nil, "keadaan memuat daftar langganan dan waktu bayar")
+	for _ = 1, 1900 do d.Maju(0.1) end
+	local k1 = aksi("keadaan")
+	local sampai
+	for _, o in k1.Pesanan do if o.Status == "Sampai" then sampai = o end end
+	local paketBaru = d.Ws:FindFirstChild("KurirPasok")
+	d.Pemain.Character.HumanoidRootPart.Position = paketBaru.PaketKurir.Position
+	d.Maju(2)
+	cek(sampai and aksi("terima", sampai.Id) == true, "terima lewat HP dari dekat berhasil")
+	d.Maju(2)
+	cek(sampai and aksi("terima", sampai.Id) == false, "paket yang sama tidak bisa diterima dua kali lewat HP")
 	local kej = d.Sss.KejadianPelanggan
 	kej:Fire(d.Pemain, {Nama = "Bu Uji", Menu = {"Ayam Goreng"}, Salah = 1, Kurang = 1, Habis = false, Pergi = false, Rasio = 0.9})
 	local k2 = aksi("keadaan")
@@ -695,6 +716,9 @@ do
 		total += c.Kunjungan - 4
 		if c.Kunjungan >= 5 then lewat5 += 1 end
 	end
+	local datang = 0
+	for _, c in pairs(data2.Langganan) do if (c.TerakhirDatang or 0) > 0 then datang += 1 end end
+	cek(datang >= 1, "waktu terakhir datang langganan tercatat")
 	cek(lewat5 > 0 and hadiah == lewat5, "hadiah kunjungan ke-5 diberikan tepat sekali per langganan (" .. hadiah .. ")")
 	cek(jumlah >= 2 and total >= 2, "langganan datang dan kunjungannya tersimpan (" .. total .. " kunjungan)")
 	cek(favorit >= jumlah * 0.6, "umumnya memesan menu favorit (" .. favorit .. "/" .. jumlah .. ")")
