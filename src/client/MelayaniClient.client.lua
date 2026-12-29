@@ -134,6 +134,7 @@ local moneyLabel = Tema.Label(moneyFrame, "Saldo", "Rp0", UDim2.new(1, -104, 1, 
 moneyLabel.FontFace = Tema.Font.EkstraTebal
 moneyLabel.TextColor3 = C.TeksTerang
 moneyLabel.TextXAlignment = Enum.TextXAlignment.Left
+Tema.Muat(moneyLabel)
 local plusButton = Instance.new("TextButton")
 plusButton.Name = "TambahStok"
 plusButton.AnchorPoint = Vector2.new(1, .5)

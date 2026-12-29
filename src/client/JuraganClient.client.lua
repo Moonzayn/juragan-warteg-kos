@@ -40,6 +40,7 @@ local cashText = Tema.Label(money,"Uang","Rp0",UDim2.new(1,-62,1,0),UDim2.fromOf
 cashText.FontFace = Tema.Font.EkstraTebal
 cashText.TextColor3 = C.TeksTerang
 cashText.TextXAlignment = Enum.TextXAlignment.Left
+Tema.Muat(cashText)
 local passiveText = Tema.Label(hud,"Pasif","Rp0/dtk pasif",UDim2.fromOffset(170,24),UDim2.fromOffset(16,76),14,true)
 passiveText.BackgroundColor3 = C.HintLatar
 passiveText.BackgroundTransparency = .3

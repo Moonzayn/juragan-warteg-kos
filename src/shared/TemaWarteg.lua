@@ -114,6 +114,16 @@ function T.Kesabaran(sisa, total)
     local warna = rasio < 0.2 and C.Sambal or (rasio < 0.5 and color("E8862E") or C.Progres)
     return UDim2.fromScale(rasio,1), warna, tostring(math.max(0, math.ceil(sisa))).." detik"
 end
+-- Angka (mis. saldo) mengecil bila tidak muat, tidak dipotong jadi "Rp154.0...".
+-- TextSize yang diset pemanggil menjadi batas atasnya.
+function T.Muat(label)
+    local batas = Instance.new("UITextSizeConstraint")
+    batas.MinTextSize, batas.MaxTextSize = 12, label.TextSize
+    batas.Parent = label
+    label:GetPropertyChangedSignal("TextSize"):Connect(function() batas.MaxTextSize = label.TextSize end)
+    label.TextTruncate = Enum.TextTruncate.None
+    label.TextScaled = true
+end
 function T.Rupiah(jumlah)
     local digit = tostring(math.floor(math.abs(jumlah)))
     local hasil = digit:reverse():gsub("(%d%d%d)", "%1."):reverse():gsub("^%.", "")
