@@ -424,3 +424,20 @@ Tangkapan layar: `docs/uji-meja/`.
 - Pembersihan otomatis Karyawan, baris minuman di layar kasir.
 - Posisi piring di semua kursi terhadap pelanggan sebelah; hanya dicek dari tangkapan layar.
 - Performa dengan etalase penuh dan antrean penuh tidak diukur khusus, ponsel, dan server terbit dengan banyak pemain.
+
+## Pelanggan hidup, tahap 2: ngobrol dan komplain (29 Des 2026)
+
+Status: lulus tes luring. **Belum diuji di Roblox Studio**, jadi masih di branch `obrolan-pelanggan`, belum di `main`.
+
+### Perubahan
+- `src/server/Obrolan.lua`: kalimat pelanggan menurut kejadian. Gelembung muncul saat menyapa, menunggu (50% dan 80% kesabaran), antre, lauk salah atau habis, sesudah bayar, saat makan, dan meja kotor. Uang, stok, dan reputasi tidak diubah.
+- Saat warung tutup hanya dua pelanggan terdepan yang pamit, agar gelembung tidak menumpuk.
+- Klik salah (laporan pemilik): klik baki yang stoknya habis sekarang dijawab "Stok habis", dan klik beruntun yang cepat ditahan sebentar lalu dikirim, tidak dibuang.
+- Cahaya silau (laporan pemilik): kecerahan per cuaca, pantulan, bloom, dan lampu malam diturunkan (`CuacaServer`).
+
+### Belum diverifikasi
+- Tampilan gelembung di game, termasuk apakah menutupi baki.
+- Apakah dua perbaikan klik itu memang penyebab yang dialami pemilik.
+- Tingkat cahaya sesudah diredam (belum dilihat di layar).
+- Tes jarak antrean (min 1,8 stud) gagal pada sebagian benih acak: 4 dari 12 di kode sebelum tahap ini, 6 dari 12 sesudahnya. Benih bawaan lulus.
+- Place Studio mungkin masih berisi skrip uji sementara `StarterPlayerScripts/ZZ_UjiObrol`. Hapus sebelum bermain.
