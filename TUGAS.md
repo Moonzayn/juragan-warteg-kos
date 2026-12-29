@@ -595,3 +595,14 @@ Gerobak, warung, meja, kos, dan environment tidak diubah. Model karyawan berjala
 ### Catatan data tes
 Uang, XP, level, reputasi (43), pasok, dan ulasan akun sudah dikembalikan; 30 ulasan tes dibuang.
 Data langganan dan hari di akun direset. Stok warung yang terpakai saat tes tidak dikembalikan.
+
+## Laporan 29 Des 2026: masak, buku langganan, suara, tutorial
+
+Status: kode ditulis dan sebagian dites luring. **Belum dipasang dan belum diuji di Studio** (plugin tidak tersambung).
+
+- Masak di dapur: kurir membawa bahan mentah; dimasak lewat tombol G di kompor (2 tungku); gosong bila tidak diangkat 30 detik setelah matang. Keluar di tengah memasak mengembalikan bahan.
+- Buku langganan: tombol "Langganan" atau L. Hadiah otomatis di kunjungan ke-5 (100 koin, 40 XP) dan ke-10 (250 koin, 100 XP).
+- Suara: kode selesai, tombol bisu (M). **Semua Id di `src/shared/SuaraWarung.lua` masih kosong, jadi belum ada bunyi.** Id harus dicari dan dicoba di Studio.
+- Tutorial: 5 langkah dengan panah, bisa dilewati, sekali per pemain (pemain lama juga melihatnya sekali).
+
+Tes luring: aturan dapur dan buku langganan (termasuk hadiah ke-5) lulus. 3 cek antrean/putaran NPC gagal, sama seperti sebelum perubahan ini. Layar client (panel dapur, buku, suara, tutorial) tidak tercakup tes luring, hanya dikompilasi.
