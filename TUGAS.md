@@ -617,3 +617,42 @@ Belum diverifikasi:
 - Tutorial: 5 langkah dengan panah, bisa dilewati, sekali per pemain (pemain lama juga melihatnya sekali).
 
 Tes luring: aturan dapur dan buku langganan (termasuk hadiah ke-5) lulus. 3 cek antrean/putaran NPC gagal, sama seperti sebelum perubahan ini. Layar client (panel dapur, buku, suara, tutorial) tidak tercakup tes luring, hanya dikompilasi.
+
+## Laporan 30 Des 2026: HUD handphone, drawer langganan, font
+
+**Penting: semua perubahan di bawah baru ada di repo (`main`). Belum disalin ke place Roblox Studio** karena komputer pemilik terputus dari sesi. Game di Studio masih memakai HUD lama.
+
+### Sudah dikerjakan
+
+| Bagian | Isi |
+| --- | --- |
+| Server | Aksi `terima` lewat HP (server cek kurir, jarak, id, status, tidak bisa dua kali), daftar langganan dan `TerakhirDatang`, waktu pesanan `Bayar`/`Tiba`. |
+| HUD handphone | `src/client/HudHandphone.lua` mengikuti mockup 480×820: header, kartu saldo, button Daftar Langganan baris sendiri, cari bahan, kartu stok, badge STOK RENDAH (Frame + TextLabel), navigasi 4 tab, drawer langganan dengan overlay dan Tutup Daftar. |
+| Pengendali | `PasokHP.client.lua` menyambung HUD ke `PasokRemotes`; toast, suara, dan info bahan mentah dipertahankan. Panel buku langganan lama dihapus (`BukuLangganan.client.lua`). |
+| Font | `src/shared/FontWarteg.lua`: isi Gotham, judul/tombol/bubble FredokaOne, logo LuckiestGuy, bon Caveat (min. 18px, hanya bila barisnya cukup besar). Bubble NPC mengikuti panjang kalimat. |
+| Saldo terpotong | Pill saldo (`Rp154.0...`) sekarang mengecil bila tidak muat. |
+
+Penyesuaian dari mockup: kartu stok menampilkan **bahan** (yang memang dibeli), bukan lauk, beserta sisa lauk yang dihasilkannya. Di layar pendek (HP landscape) header dan navigasi dipadatkan supaya tulisan tidak ikut mengecil.
+
+### Font
+
+Roblox tidak menerima upload TTF, jadi Plus Jakarta Sans, Fredoka, dan Baloo 2 memakai cadangan dari `SPESIFIKASI-FONT.md`. Caveat diambil dari Creator Store: `rbxassetid://12187369802`.
+
+### ID asset gambar
+
+**Belum ada yang berhasil diupload.** HUD menggambar ikon dan panel dengan Frame sampai ID diisi di tabel `GAMBAR` pada `src/client/PasokHP.client.lua`. Upload satu gambar (ikon-akun) sempat timeout, jadi cek dulu di inventaris sebelum mengulang.
+
+### Hasil tes
+
+- Tes luring server: semua lulus kecuali 3 kegagalan lama (antrean pelanggan menembus/berputar), termasuk tes baru terima lewat HP dan daftar langganan.
+- `python3 tests/hp.py <luau>` (GUI tiruan): buka, drawer, overlay, tambah bahan, checkout, batal, terima, tab, tutup, pada 1280×720, 370×780, 750×360, 1920×1080, 300×500. Ini menangkap galat skrip, **bukan tampilan**.
+- `tests/HudLayout.luau`: 153 kombinasi lulus.
+
+### Belum terverifikasi
+
+1. Belum ada satu pun tes di Roblox Studio untuk perubahan ini (desktop, HP portrait, HP landscape).
+2. Tampilan HUD terhadap mockup, tulisan terpotong, dan tombol menimpa tulisan.
+3. Font tampil benar, termasuk Caveat di bon dan lebar FredokaOne pada tombol lama.
+4. Upload gambar dan ID-nya.
+5. **Papan NASI • LAUK di gerobak belum dikerjakan**: butuh Studio untuk menemukan part papannya dan ID gambar untuk Decal.
+
