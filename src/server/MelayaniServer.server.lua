@@ -566,7 +566,8 @@ local function konteksUcapan(customer, menu)
 		if customer.Minum then lauk[customer.Minum] = true end
 	end
 	local info = menu and CONFIG.MENU[menu]
-	return {Lauk = lauk, NamaLauk = info and info.Nama, Jam = Lighting.ClockTime, Cuaca = cuacaSaatIni()}
+	return {Lauk = lauk, Pesanan = customer.Order, Minum = customer.Minum,
+		NamaLauk = info and info.Nama, Jam = Lighting.ClockTime, Cuaca = cuacaSaatIni()}
 end
 
 local function ngobrol(customer, sebab, menu, santai)
@@ -1298,13 +1299,13 @@ RunService.Heartbeat:Connect(function()
 				DataService.AddReputation(pemilik, -2)
 				notify(pemilik, "Pelanggan marah, antrean terlalu lama. Reputasi -2", "Error")
 			end
-			ngobrol(c, "Mendesak")
+			ngobrol(c, "AntreLama")
 			catatKejadian(pemilik, c, c.AntreLama, true)
 			leaveNPC(c, false)
 			shiftQueue()
 		elseif bagian >= 0.7 and not c.KeluhAntre then
 			c.KeluhAntre = true
-			ngobrol(c, "Mendesak", nil, true)
+			ngobrol(c, "AntreLama", nil, true)
 		end
 	end
 	Lighting:SetAttribute("AntreWarteg", #queue)

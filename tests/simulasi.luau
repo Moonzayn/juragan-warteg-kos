@@ -183,7 +183,10 @@ local function dunia(opsi)
 		return f
 	end
 	lingkungan = setmetatable({
-		task = task, Vector3 = Vector3, Color3 = {fromRGB = function() return {} end}, CFrame = CFrame, Instance = tiruanInstance, Enum = enum, os = jam, workspace = ws,
+		task = task, Random = {new = function()
+			local benih = 1
+			return {NextInteger = function(_, x, y) benih = (benih * 1103515245 + 12345) % 2147483648; return x + math.floor(benih / 65536) % (y - x + 1) end}
+		end}, Vector3 = Vector3, Color3 = {fromRGB = function() return {} end}, CFrame = CFrame, Instance = tiruanInstance, Enum = enum, os = jam, workspace = ws,
 		game = {PlaceId = 0, GetService = function(_, n) return L(n) end, BindToClose = function() end},
 		warn = function(...) if not opsi.RuteGagal then print("WARN", ...) end end,
 		print = function() end,
@@ -494,9 +497,23 @@ do
 	cek(panjang <= 56, "semua kalimat muat tiga baris (terpanjang " .. panjang .. " huruf)")
 	cek(obrolan.Pilih("Salah", {NamaLauk = "Sambal Terasi", Lauk = {Sambal = true}}) ~= nil, "komplain lauk salah tersedia")
 	local function punya(sebab, k, teks) return table.find(obrolan.Daftar(sebab, k), teks) ~= nil end
-	cek(punya("Sapa", {Lauk = {TelurDadar = true, NasiPutih = true}, Jam = 12}, "Saya pesan nasi telur dadar."), "kalimat pesanan cocok dengan bon")
-	cek(not punya("Sapa", {Lauk = {Rendang = true}, Jam = 12}, "Saya pesan nasi telur dadar."), "kalimat pesanan lain tidak keluar")
-	cek(not punya("Sapa", {Lauk = {}, Jam = 9}, "Malam, Juragan, baru sempat mampir nih."), "sapaan malam tidak keluar pagi hari")
+	cek(punya("SapaKantoran", {Pesanan = {"NasiPutih", "TelurDadar"}, Minum = "EsTeh"}, "Saya mau nasi, telur dadar sama es teh ya."), "kalimat memesan disusun dari bon")
+	local semua = {"NasiPutih", "TelurBalado", "IkanKembung", "TerongBalado"}
+	local pesan = obrolan.Daftar("SapaOjol", {Pesanan = semua, Minum = "TehHangat"})
+	local muat = #pesan > 0
+	for _, t in pesan do muat = muat and #t <= 70 end
+	cek(muat, "pesanan panjang tetap muat di gelembung")
+	cek(not punya("Sapaan", {Lauk = {}, Jam = 9}, "Malam, Juragan. Belum tutup?"), "sapaan malam tidak keluar pagi hari")
+	cek(not punya("Sapaan", {Lauk = {}, Jam = 12}, "Halo Juragan, es teh satu ya."), "orang lewat tidak memesan")
+	cek(not punya("Antre", {Lauk = {}, Jam = 12}, "Masih lama ya, Juragan?"), "antre yang masih sabar tidak mengeluh")
+	cek(punya("AntreLama", {Lauk = {}, Jam = 12}, "Antreannya panjang banget, Juragan."), "antre kelamaan baru mengeluh")
+	cek(not punya("Makan", {Lauk = {NasiPutih = true}, Jam = 12}, "Cerita kerjaanmu tadi gimana?"), "makan sendiri tidak bertanya ke teman")
+	for jam = 6, 22 do
+		for _, c in {"Cerah", "Panas", "Hujan"} do
+			local p = obrolan.Percakapan({Jam = jam, Cuaca = c})
+			assert(p and #p == 4, "percakapan kosong")
+		end
+	end
 	cek(not punya("Antre", {Lauk = {}, Jam = 12, Cuaca = "Cerah"}, "Hujan belum reda, saya santai dulu."), "kalimat hujan hanya saat hujan")
 	cek(punya("Kurang", {Lauk = {Sambal = true}, NamaLauk = "Sambal"}, "Sambalnya mana? Belum dikasih."), "komplain kurang sambal cocok")
 	cek(not punya("Kurang", {Lauk = {Rendang = true}, NamaLauk = "Rendang"}, "Sambalnya mana? Belum dikasih."), "tidak menagih sambal yang tidak dipesan")
@@ -517,6 +534,9 @@ do
 					end
 					if sumber[sebab][u] then terdengar[sebab] = true end
 				end
+				-- Kalimat memesan disusun dari bon, jadi dikenali dari susunannya.
+				if d.Pesan.Order and u:find(" ya") then terdengar.SapaPesan = true end
+				if u:find("Juragan%.$") and u:find("^Pesan ") then terdengar.SapaPesan = true end
 			end
 		end
 	end
@@ -538,6 +558,7 @@ do
 	for _, n in ipairs({"NasiPutih", "TelurBalado", "TempeGoreng", "TahuGoreng", "Kangkung", "Sambal"}) do
 		if not table.find(b.Items, n) then salah = n break end
 	end
+	d.Data.Get(d.Pemain).Level = 6 -- lauk salahnya harus yang sudah terbuka
 	d.Stok(salah); d.Kirim("PickItem", salah, b.Id); maju(1)
 	cek(terdengar.Salah, "lauk salah dikomplain")
 	maju(16)

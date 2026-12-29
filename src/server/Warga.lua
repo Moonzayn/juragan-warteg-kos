@@ -123,8 +123,9 @@ function Warga.Munculkan(opsi, berdua)
 				local keadaan = opsi.Keadaan()
 				local k = {Jam = keadaan.Jam, Cuaca = keadaan.Cuaca, Lauk = {}}
 				if i == 2 then task.wait(3) end
-				for _ = 1, 2 do
-					ucap(model, Obrolan.Pilih("Berdua", k))
+				rombongan.Percakapan = rombongan.Percakapan or Obrolan.Percakapan(k)
+				for giliran = i, 4, 2 do
+					ucap(model, rombongan.Percakapan[giliran])
 					task.wait(6)
 				end
 			end
