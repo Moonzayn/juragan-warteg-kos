@@ -16,8 +16,14 @@ local Event = Remotes:WaitForChild("Event")
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 
-local ok, sudah = pcall(function() return Status:InvokeServer() end)
-if not ok or sudah then return end
+local sudah
+for _ = 1, 30 do
+	local ok, jawab = pcall(function() return Status:InvokeServer() end)
+	if ok then sudah = jawab end
+	if sudah ~= nil then break end
+	task.wait(1)
+end
+if sudah ~= false then return end
 
 local TINTA, GADING, KUNING = Color3.fromHex("17231C"), Color3.fromHex("FFF7E6"), Color3.fromHex("FFC928")
 

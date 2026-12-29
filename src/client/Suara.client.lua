@@ -70,7 +70,13 @@ task.spawn(function()
 	local musik = bunyi.Musik
 	if not musik then return end
 	local etalase = workspace:WaitForChild("EtalaseWarteg", 30)
-	local titik = etalase and (etalase:IsA("BasePart") and etalase or etalase:FindFirstChildWhichIsA("BasePart", true))
+	-- StreamingEnabled: part etalase bisa menyusul setelah modelnya.
+	local titik
+	for _ = 1, 30 do
+		titik = etalase and (etalase:IsA("BasePart") and etalase or etalase:FindFirstChildWhichIsA("BasePart", true))
+		if titik then break end
+		task.wait(1)
+	end
 	musik.Looped = true
 	musik.RollOffMode = Enum.RollOffMode.Linear
 	musik.RollOffMinDistance, musik.RollOffMaxDistance = 12, 70
