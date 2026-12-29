@@ -388,7 +388,7 @@ local function refresh(data)
 	state = data
 	local cash = Tema.Rupiah(data.Uang)
 	cashText.Text, panelMoney.Text = cash, "🪙 " .. cash
-	passiveText.Text = Tema.Rupiah(data.PassivePerSecond).."/dtk pasif"
+	passiveText.Visible = false -- penghasilan pasif dihapus
 	hudLevel.Text = string.format("Level %d  ·  %d/%d XP",data.Level,data.XP,data.XPNeeded)
 	reputationText.Text = string.format("Reputasi %d  ·  Rebirth %d",data.Reputasi,data.Rebirth)
 	Tema.Animasikan(hudXP,Tema.Durasi.Bar,{Size=UDim2.fromScale(math.clamp(data.XP/data.XPNeeded,0,1),1)})
@@ -400,8 +400,9 @@ local function refresh(data)
 		upgradeRows[info.Name] = row
 		row.name.Text, row.effect.Text = info.Display, info.Effect
 		row.level.Text = string.format("Lv %d/%d",info.Level,info.MaxLevel)
-		local maxed = info.Level>=info.MaxLevel
-		row.buy.Text = maxed and "MAKS" or Tema.Rupiah(info.Price)
+		local maxed = info.Level>=info.MaxLevel or info.Segera == true
+		if info.Segera then row.level.Text = "Segera hadir" end
+		row.buy.Text = info.Segera and "SEGERA" or (maxed and "MAKS" or Tema.Rupiah(info.Price))
 		row.buy.Active, row.buy.Interactable = not maxed, not maxed
 		Tema.GayaTombol(row.buy,maxed and "Mati" or "Utama")
 		if not maxed and data.Uang<info.Price then row.buy.TextColor3 = C.Sambal end

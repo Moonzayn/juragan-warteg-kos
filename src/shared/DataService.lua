@@ -34,12 +34,15 @@ DataService.GAMEPASS_NAMES = {
 	VIP = "VIP Juragan",
 }
 
+-- Karyawan dan penghasilan pasif dihapus atas permintaan pemilik (29 Des).
+-- Data level lama tetap disimpan, tetapi tidak berefek.
 DataService.UPGRADE_ORDER = {
-	"MenuEnak", "DapurCepat", "Karyawan", "KamarKos", "Parkiran", "Dekorasi", "Cabang",
+	"MenuEnak", "DapurCepat", "KamarKos", "Parkiran", "Dekorasi", "Cabang",
 }
+DataService.SEGERA_HADIR = {KamarKos = true, Parkiran = true, Dekorasi = true, Cabang = true, Karyawan = true}
 DataService.UPGRADES = {
-	MenuEnak = {Display = "Menu Enak", BasePrice = 250, MaxLevel = 20, Effect = "+15% harga jual per level"},
-	DapurCepat = {Display = "Dapur Cepat", BasePrice = 400, MaxLevel = 15, Effect = "Tip kesabaran +5% per level"},
+	MenuEnak = {Display = "Menu Enak", BasePrice = 600, MaxLevel = 20, Effect = "+15% harga jual per level"},
+	DapurCepat = {Display = "Dapur Cepat", BasePrice = 900, MaxLevel = 15, Effect = "Tip kesabaran +5% per level"},
 	Karyawan = {Display = "Karyawan", BasePrice = 700, MaxLevel = 20, Effect = "+Rp25 uang pasif/detik per level"},
 	KamarKos = {Display = "Kamar Kos", BasePrice = 1800, MaxLevel = 20, Effect = "+Rp90 sewa pasif/detik per level"},
 	Parkiran = {Display = "Parkiran", BasePrice = 1200, MaxLevel = 15, Effect = "+10% tip pelanggan per level"},
@@ -123,7 +126,7 @@ end
 function DataService.UpgradePrice(name, level)
 	local def = DataService.UPGRADES[name]
 	if not def then return nil end
-	return math.floor(def.BasePrice * (1.6 ^ level) + 0.5)
+	return math.floor(def.BasePrice * (1.75 ^ level) + 0.5)
 end
 
 local function session(player)
@@ -214,18 +217,13 @@ function DataService.MoneyMultiplier(player)
 	local d = DataService.Get(player)
 	if not d then return 1 end
 	local multiplier = 1 + d.Rebirth * REBIRTH_BONUS
-	multiplier *= 1 + (d.Upgrades.Dekorasi or 0) * 0.10
-	multiplier *= 1 + (d.Upgrades.Cabang or 0) * 0.35
 	if DataService.OwnsPass(player, "DoubleMoney") then multiplier *= 2 end
 	if DataService.OwnsPass(player, "VIP") then multiplier *= 1.25 end
 	return multiplier
 end
 
-function DataService.PassivePerSecond(player)
-	local d = DataService.Get(player)
-	if not d then return 0 end
-	local base = (d.Upgrades.Karyawan or 0) * 25 + (d.Upgrades.KamarKos or 0) * 90
-	return roundMoney(base * DataService.MoneyMultiplier(player))
+function DataService.PassivePerSecond()
+	return 0 -- penghasilan pasif dihapus
 end
 
 -- Tambah uang (sudah termasuk multiplier bila pemanggil menghitungnya).
@@ -314,6 +312,7 @@ function DataService.BuyUpgrade(player, name)
 	if not d or type(name) ~= "string" then return false, "Data belum siap." end
 	local def = DataService.UPGRADES[name]
 	if not def then return false, "Upgrade tidak valid." end
+	if DataService.SEGERA_HADIR[name] then return false, def.Display .. " segera hadir." end
 	local level = d.Upgrades[name] or 0
 	if level >= def.MaxLevel then return false, def.Display .. " sudah level maksimum." end
 	local price = DataService.UpgradePrice(name, level)
@@ -373,6 +372,7 @@ function DataService.BuildState(player)
 			Name = name, Display = def.Display, Level = level, MaxLevel = def.MaxLevel,
 			Price = level < def.MaxLevel and DataService.UpgradePrice(name, level) or 0,
 			Effect = def.Effect,
+			Segera = DataService.SEGERA_HADIR[name] == true,
 		})
 	end
 	local passes = {}

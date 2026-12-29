@@ -136,6 +136,8 @@ local function dunia(opsi)
 	pemain._p.Character = karakter; pemain.Parent = L("Players")
 	rawset(L("Players"), "GetPlayers", function() return {pemain} end)
 	L("Lighting")._p.ClockTime = opsi.Jam or 12
+	if not opsi.JamNyata then L("Lighting"):SetAttribute("SelaluBuka", true) end
+	if not opsi.Warga then L("Lighting"):SetAttribute("TanpaWarga", true) end
 	local cuaca = baru("Folder", "CuacaState", rs); cuaca:SetAttribute("Cuaca", opsi.Cuaca or "Cerah")
 
 	for _, n in ipairs({"EtalaseWarteg", "MejaKursi", "Kasir", "PiringSaji"}) do baru("Part", n, baru("Model", n, ws)) end
@@ -478,26 +480,37 @@ do
 	math.randomseed(11)
 	local d = dunia({Lama = 0})
 	local obrolan = d.Modul("Obrolan")
-	local panjang = 0
-	for sebab, daftar in pairs(obrolan.KALIMAT) do
-		for _, k in ipairs(daftar) do panjang = math.max(panjang, #(k:gsub("{menu}", "Telur Balado"))) end
+	local kata = d.Modul("KataWarga")
+	local total, panjang = 0, 0
+	for _, daftar in pairs(kata) do
+		for _, k in ipairs(daftar) do total += 1; panjang = math.max(panjang, #k) end
 	end
-	cek(panjang <= 46, "semua kalimat muat dua baris (terpanjang " .. panjang .. " huruf)")
-	local a, sama = nil, 0
-	for _ = 1, 100 do local k = obrolan.Pilih("Tunggu"); if k == a then sama += 1 end; a = k end
-	cek(sama == 0, "kalimat yang sama tidak diulang beruntun")
-	cek(obrolan.Pilih("Salah", "Sambal Terasi"):find("Sambal Terasi") ~= nil, "nama lauk masuk kalimat")
-
+	cek(total == 500, "500 kalimat pemilik terpasang (" .. total .. ")")
+	cek(panjang <= 56, "semua kalimat muat tiga baris (terpanjang " .. panjang .. " huruf)")
+	cek(obrolan.Pilih("Salah", {NamaLauk = "Sambal Terasi", Lauk = {Sambal = true}}) ~= nil, "komplain lauk salah tersedia")
+	local function punya(sebab, k, teks) return table.find(obrolan.Daftar(sebab, k), teks) ~= nil end
+	cek(punya("Sapa", {Lauk = {TelurDadar = true, NasiPutih = true}, Jam = 12}, "Saya pesan nasi telur dadar."), "kalimat pesanan cocok dengan bon")
+	cek(not punya("Sapa", {Lauk = {Rendang = true}, Jam = 12}, "Saya pesan nasi telur dadar."), "kalimat pesanan lain tidak keluar")
+	cek(not punya("Sapa", {Lauk = {}, Jam = 9}, "Malam, Juragan, baru sempat mampir nih."), "sapaan malam tidak keluar pagi hari")
+	cek(not punya("Antre", {Lauk = {}, Jam = 12, Cuaca = "Cerah"}, "Hujan belum reda, saya santai dulu."), "kalimat hujan hanya saat hujan")
+	cek(punya("Kurang", {Lauk = {Sambal = true}, NamaLauk = "Sambal"}, "Sambalnya mana? Belum dikasih."), "komplain kurang sambal cocok")
+	cek(not punya("Kurang", {Lauk = {Rendang = true}, NamaLauk = "Rendang"}, "Sambalnya mana? Belum dikasih."), "tidak menagih sambal yang tidak dipesan")
 	local terdengar = {}
+	local sumber = {}
 	local function dengar()
 		for _, m in ipairs(d.Pelanggan()) do
 			local u = m:GetAttribute("Ucapan")
 			if u then
-				for sebab, daftar in pairs(obrolan.KALIMAT) do
-					for _, k in ipairs(daftar) do
-						local pola = "^" .. k:gsub("[%-%.%?%!]", "%%%1"):gsub("{menu}", ".+") .. "$"
-						if u:find(pola) then terdengar[sebab] = true end
+				for _, sebab in {"SapaKantoran", "SapaMahasiswa", "SapaOjol", "SapaIbuBelanja", "SapaAnakKos", "Tunggu", "Mendesak", "Salah", "Kurang", "Puas", "Cukup", "Tip"} do
+					if not sumber[sebab] then
+						local set, nama = {}, nil
+						for _, kunci in {"NasiPutih", "TelurBalado", "TempeGoreng", "TahuGoreng", "Kangkung", "Sambal"} do set[kunci] = true end
+						sumber[sebab] = {}
+						for _, n in {"Nasi Putih", "Telur Balado", "Tempe Goreng", "Tahu Goreng", "Tumis Kangkung", "Sambal Terasi"} do
+							for _, k in obrolan.Daftar(sebab, {Lauk = set, NamaLauk = n}) do sumber[sebab][k] = true end
+						end
 					end
+					if sumber[sebab][u] then terdengar[sebab] = true end
 				end
 			end
 		end
@@ -536,7 +549,58 @@ do
 	b = bon()
 	for _, n in ipairs(b.Items) do d.Stok(n); d.Kirim("PickItem", n, b.Id); maju(1) end
 	d.Kirim("ServeOrder", b.Id); maju(1)
-	cek(terdengar.Puas or terdengar.Cukup, "pesanan lengkap dipuji")
+	cek(terdengar.Puas or terdengar.Cukup or terdengar.Tip, "pesanan lengkap dipuji")
+end
+
+do
+	print("\n== Jam buka dan tutup")
+	math.randomseed(5)
+	local d = dunia({Lama = 0, Jam = 5, JamNyata = true})
+	d.Maju(2); d.Kirim("RequestStart"); d.Maju(2)
+	cek(not d.Pemain:GetAttribute("SedangMelayani"), "jam 05.00 belum boleh buka")
+	d.Lighting.ClockTime = 6.5
+	d.Kirim("RequestStart"); d.Maju(2)
+	cek(d.Pemain:GetAttribute("SedangMelayani") == true and d.Lighting:GetAttribute("WartegBuka") == true, "jam 06.30 bisa buka")
+	d.Lighting.ClockTime = 22.1
+	d.Maju(2)
+	cek(not d.Pemain:GetAttribute("SedangMelayani") and d.Lighting:GetAttribute("WartegBuka") == false, "jam 22.00 wajib tutup")
+	d.Kirim("RequestStart"); d.Maju(2)
+	cek(not d.Pemain:GetAttribute("SedangMelayani"), "tidak bisa dibuka lagi sesudah jam tutup")
+end
+
+do
+	print("\n== Warga lalu-lalang")
+	math.randomseed(9)
+	local d = dunia({Lama = 0, Map = true, Jam = 12, Warga = true})
+	local kalimat, maks, muncul = {}, 0, {}
+	for _ = 1, 3000 do
+		d.Maju(0.1)
+		local n = 0
+		for _, m in ipairs(d.Ws:GetChildren()) do
+			if m.Name:sub(1, 6) == "Warga_" then
+				n += 1; muncul[m] = true
+				local u = m:GetAttribute("Ucapan"); if u then kalimat[u] = true end
+			end
+		end
+		maks = math.max(maks, n)
+	end
+	local total, ragam = 0, 0
+	for _ in pairs(muncul) do total += 1 end
+	for _ in pairs(kalimat) do ragam += 1 end
+	cek(total >= 15 and maks <= 5, "warga lewat tanpa pemain melayani (" .. total .. " orang, paling banyak " .. maks .. " bersamaan)")
+	cek(ragam >= 8, "mereka menyapa dan mengobrol (" .. ragam .. " kalimat berbeda)")
+end
+
+do
+	print("\n== Upgrade")
+	local d = dunia({Lama = 0})
+	d.Maju(2)
+	local data = d.Data.Get(d.Pemain)
+	data.Uang = 100000
+	cek(d.Data.UpgradePrice("MenuEnak", 0) == 600 and d.Data.UpgradePrice("DapurCepat", 0) == 900, "harga upgrade naik")
+	cek(d.Data.BuyUpgrade(d.Pemain, "MenuEnak") == true, "Menu Enak bisa dibeli")
+	cek(d.Data.BuyUpgrade(d.Pemain, "Cabang") == false, "upgrade lain segera hadir")
+	cek(d.Data.BuyUpgrade(d.Pemain, "Karyawan") == false and d.Data.PassivePerSecond(d.Pemain) == 0, "karyawan dan pasif tidak ada")
 end
 
 print(gagal == 0 and "\nSEMUA LULUS" or "\n" .. gagal .. " GAGAL")

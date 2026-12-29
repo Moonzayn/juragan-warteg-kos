@@ -23,6 +23,8 @@ local CONFIG = {
 	BUSY_HOURS = {{11, 14}, {17, 20}},
 	JAM_SEPI = {{0, 6}, {22, 24}},
 	LAJU_ANTRE = 5, -- sama untuk semua di lajur antre supaya tidak saling susul
+	JAM_BUKA = 6, -- warung boleh melayani mulai jam ini
+	JAM_TUTUP = 22, -- dan wajib tutup jam ini
 	JEDA_OBROLAN = 3.5, -- jarak antar celoteh santai (antre, makan)
 	JEDA_MAJU = 0.15, -- jeda reaksi sebelum maju selangkah
 	TUNGGU_SLOT_DETIK = 5, -- paling lama menunggu slot depan kosong
@@ -551,18 +553,33 @@ end
 local Obrolan = require(ServerScriptService:WaitForChild("Obrolan", 10))
 local obrolanSantai = 0 -- celoteh tidak penting diberi jarak agar gelembung tidak menumpuk
 
+local function konteksUcapan(customer, menu)
+	local lauk = {}
+	if menu then
+		lauk[menu] = true
+	else
+		for _, nama in ipairs(customer.Dimakan or customer.Order) do lauk[nama] = true end
+		if customer.Minum then lauk[customer.Minum] = true end
+	end
+	local info = menu and CONFIG.MENU[menu]
+	return {Lauk = lauk, NamaLauk = info and info.Nama, Jam = Lighting.ClockTime, Cuaca = cuacaSaatIni()}
+end
+
 local function ngobrol(customer, sebab, menu, santai)
 	if santai then
 		if os.clock() - obrolanSantai < CONFIG.JEDA_OBROLAN then return end
 		obrolanSantai = os.clock()
 	end
-	local info = menu and CONFIG.MENU[menu]
-	ucap(customer, Obrolan.Pilih(sebab, info and info.Nama))
+	ucap(customer, Obrolan.Pilih(sebab, konteksUcapan(customer, menu)))
 end
 
 local function ucapAlasan(customer, sebab)
 	local pilihan = Tipe.ALASAN_PERGI[sebab]
-	ucap(customer, pilihan[math.random(1, #pilihan)])
+	local teks = pilihan[math.random(1, #pilihan)]
+	if sebab ~= "Tutup" and math.random() < 0.4 then
+		teks = Obrolan.Pilih("PergiLama", konteksUcapan(customer)) or teks
+	end
+	ucap(customer, teks)
 end
 
 local function mulaiDilayani(customer)
@@ -628,10 +645,6 @@ end
 meja = require(ServerScriptService:WaitForChild("MejaWarteg", 10)).baru({
 	Titik = eatPoints, MejaKursi = mejaKursi, Induk = workspace,
 	Aset = game:GetService("ServerStorage"):FindFirstChild("AsetWarteg3D2"),
-	Karyawan = function()
-		local d = pemilik and pemilik.Parent and DataService.Get(pemilik)
-		return d and d.Upgrades.Karyawan or 0
-	end,
 })
 
 local catatMejaKotor -- diisi setelah kejadianPelanggan dibuat
@@ -701,13 +714,13 @@ local function leaveNPC(customer, eatFirst)
 					task.wait(0.5)
 					if komentar and os.clock() >= komentar and model.Parent then
 						komentar = nil
-						local menu = customer.Dimakan and customer.Dimakan[1]
 						local pedas = table.find(customer.Dimakan or {}, "Sambal")
-						ngobrol(customer, pedas and "MakanSambal" or "Makan", menu, true)
+						ngobrol(customer, pedas and "MakanSambal" or "Makan", nil, true)
 					end
 					meja:Progres(nomor, (os.clock() - awal) / lama)
 				until os.clock() - awal >= lama or not model.Parent
 				meja:Selesai(nomor)
+				ngobrol(customer, "Pamit", nil, true)
 				model:SetAttribute("Duduk", false)
 				model:SetAttribute("Pulang", true) -- client memudarkan di ujung rute
 				local putar = tempat.Memutar(tuju, pulang)
@@ -878,9 +891,20 @@ local function spawnCustomer()
 	task.spawn(berangkat, customer)
 end
 
+local function jamBuka()
+	if Lighting:GetAttribute("SelaluBuka") then return true end -- khusus tes
+	local jam = Lighting.ClockTime
+	return jam >= CONFIG.JAM_BUKA and jam < CONFIG.JAM_TUTUP
+end
+local TEKS_JAM = string.format("%02d.00–%02d.00", CONFIG.JAM_BUKA, CONFIG.JAM_TUTUP)
+
 local function beginService(player)
 	if not cooldownReady(player, "Start", 1) then return end
 	commitCooldown(player, "Start")
+	if not jamBuka() then
+		notify(player, "Warung tutup. Buka jam " .. TEKS_JAM .. ".", "Info")
+		return
+	end
 	if not DataService.IsLoaded(player) then
 		if not isInsideZone(player) then
 			notify(player, "Dekati area belakang etalase terlebih dahulu.", "Error")
@@ -1119,7 +1143,7 @@ ServeOrder.OnServerEvent:Connect(function(player, customerId)
 	local speedRatio = math.clamp(1 - elapsed / (customer.Patience or CONFIG.PATIENCE_SECONDS), 0, 1)
 	local tip = 0
 	if sempurna then
-		local tipBonus = 1 + (data.Upgrades.Parkiran or 0) * 0.10 + (data.Upgrades.DapurCepat or 0) * 0.05
+		local tipBonus = 1 + (data.Upgrades.DapurCepat or 0) * 0.05
 		tip = math.floor(subtotal * 0.35 * speedRatio * tipBonus * (player:GetAttribute("PengaliTip") or 1))
 	end
 	local dasar = math.max(0, subtotal - potongan)
@@ -1160,6 +1184,7 @@ ServeOrder.OnServerEvent:Connect(function(player, customerId)
 		end
 		if hilang then ngobrol(customer, "Kurang", hilang)
 		elseif customer.Wrong > 0 then ngobrol(customer, "SalahBayar")
+		elseif tip > 0 and math.random() < 0.5 then ngobrol(customer, "Tip")
 		else ngobrol(customer, speedRatio >= 0.4 and "Puas" or "Cukup") end
 	end
 	leaveNPC(customer, true)
@@ -1268,3 +1293,52 @@ task.spawn(function()
 		spawnCustomer()
 	end
 end)
+
+-- Jam buka: client membaca atribut ini; lewat jam tutup sesi diakhiri.
+task.spawn(function()
+	local diingatkan = false
+	while true do
+		local buka = jamBuka()
+		Lighting:SetAttribute("WartegBuka", buka)
+		Lighting:SetAttribute("JamWarteg", TEKS_JAM)
+		if activeServer then
+			if not buka then
+				local player = activeServer
+				endService(player)
+				notify(player, "Sudah jam tutup. Warung buka lagi jam " .. CONFIG.JAM_BUKA .. ".00.", "Info")
+			elseif not diingatkan and Lighting.ClockTime >= CONFIG.JAM_TUTUP - 1 then
+				diingatkan = true
+				notify(activeServer, "Sejam lagi warung tutup.", "Info")
+			end
+		end
+		if Lighting.ClockTime < CONFIG.JAM_TUTUP - 1 then diingatkan = false end
+		task.wait(1)
+	end
+end)
+
+-- Orang lalu-lalang di depan warteg.
+if not Lighting:GetAttribute("TanpaWarga") then
+	require(ServerScriptService:WaitForChild("Warga", 10)).Mulai({
+		Tempat = tempat,
+		Animasi = setAnimation,
+		Buat = function()
+			local template = npcFolder:FindFirstChild(string.format("NPC%02d", math.random(1, 30)))
+			if not template then return nil end
+			local model = template:Clone()
+			ensurePrimary(model)
+			return model
+		end,
+		Keadaan = function()
+			local sajian, kotor = workspace:FindFirstChild("SajianMeja"), false
+			for _, t in ipairs(sajian and sajian:GetChildren() or {}) do
+				local p = t:FindFirstChild("ProximityPrompt")
+				kotor = kotor or (p ~= nil and p.Enabled)
+			end
+			return {
+				Buka = jamBuka(), Melayani = activeServer ~= nil, MejaKotor = kotor,
+				RatingJelek = pemilik ~= nil and (pemilik:GetAttribute("RatingWarteg") or 5) < 3,
+				Jam = Lighting.ClockTime, Cuaca = cuacaSaatIni(),
+			}
+		end,
+	})
+end

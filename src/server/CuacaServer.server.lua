@@ -153,7 +153,9 @@ task.spawn(function()
 	local faseTerakhir = faseDariJam(jam)
 	while true do
 		task.wait(0.25)
-		local jamBaru = jam + 24 * 0.25 / DETIK_PER_HARI
+		-- Jam warung tutup (22.00-06.00) berjalan 3x lebih cepat supaya tidak lama menunggu.
+		local cepat = (jam >= 22 or jam < 6) and 3 or 1
+		local jamBaru = jam + cepat * 24 * 0.25 / DETIK_PER_HARI
 		if jamBaru >= 24 then
 			hari += 1
 			state:SetAttribute("Hari", hari)

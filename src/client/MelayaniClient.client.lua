@@ -5,6 +5,7 @@ GUI, highlight, kamera FPS, input mouse, input sentuh, dan panel stok dibuat oto
 ]]
 
 local Players = game:GetService("Players")
+local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local ContextActionService = game:GetService("ContextActionService")
@@ -1265,9 +1266,12 @@ end, false, Enum.KeyCode.Q, Enum.KeyCode.Escape)
 local function updateStartButton()
 	local ready = player:GetAttribute("DataLoaded") == true
 	local failed = player:GetAttribute("DataLoadFailed") == true
-	startButton.Text = ready and "Mulai melayani" or (failed and "Coba muat ulang" or "Memuat data…")
-	startButton.Active = ready or failed
+	local tutup = Lighting:GetAttribute("WartegBuka") == false
+	startButton.Text = ready and (tutup and ("Tutup · buka " .. tostring(Lighting:GetAttribute("JamWarteg"))) or "Mulai melayani")
+		or (failed and "Coba muat ulang" or "Memuat data…")
+	startButton.Active = (ready and not tutup) or failed
 end
+Lighting:GetAttributeChangedSignal("WartegBuka"):Connect(updateStartButton)
 player:GetAttributeChangedSignal("DataLoaded"):Connect(updateStartButton)
 player:GetAttributeChangedSignal("DataLoadFailed"):Connect(updateStartButton)
 updateStartButton()
@@ -1461,7 +1465,7 @@ RunService:BindToRenderStep("MelayaniCamera", Enum.RenderPriority.Camera.Value +
 				outsideZoneSince = outsideZoneSince or os.clock()
 				if os.clock() - outsideZoneSince >= 0.35 then suppressAutoStart = false end
 			end
-			if startButton.Visible and player:GetAttribute("DataLoaded") and not suppressAutoStart and os.clock() - lastZoneRequest > 3 then
+			if startButton.Visible and player:GetAttribute("DataLoaded") and not suppressAutoStart and Lighting:GetAttribute("WartegBuka") ~= false and os.clock() - lastZoneRequest > 3 then
 				lastZoneRequest = os.clock()
 				RequestStart:FireServer()
 			end

@@ -25,8 +25,8 @@ local function buatUcapan(model, data)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "UcapanPelanggan"
 	gui.Adornee = model
-	gui.Size = UDim2.fromOffset(190, 40)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, model:GetExtentsSize().Y / 2 + 0.9, 0)
+	gui.Size = UDim2.fromOffset(220, 54)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, model:GetExtentsSize().Y / 2 + 0.5, 0)
 	gui.MaxDistance = 60
 	gui.LightInfluence = 0
 	gui.Active = false -- tidak pernah menangkap klik lauk
@@ -38,7 +38,7 @@ local function buatUcapan(model, data)
 	label.BackgroundColor3 = C.Kertas
 	label.TextColor3 = C.Tinta
 	label.FontFace = Tema.Font.Tebal
-	label.TextSize = 15
+	label.TextSize = 14
 	label.TextWrapped = true
 	label.Text = teks
 	label.Parent = gui
