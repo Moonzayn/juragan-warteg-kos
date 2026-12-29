@@ -63,11 +63,18 @@ function HUD.bon(atas, h, desktop, s, jumlah, salah, batas, barH)
 		kepala, kaki = maks < 80 and 22 or 26, 0
 		kolom = w >= 248 and 2 or 1
 		if maks < 90 and w >= 270 and n >= 5 then kolom = 3 end
+		if maks < 66 and w >= 270 and n >= 3 then kolom = 3 end
 		tinggi = math.min(math.max(54, maks), kepala + 8 + math.ceil(n/kolom)*24)
 	end
 	local baris = math.ceil(n/kolom)
-	local ruang = tinggi - kepala - kaki - 8
-	local tinggiBaris = math.max(ringkas and 17 or 20, math.floor((ruang - (baris-1)*2)/baris))
+	-- HP layar pendek: dua baris harus muat tanpa digulir, jadi kepala dan sela dirapatkan.
+	local sela, minimal = 8, ringkas and 17 or 20
+	if ringkas and maks < 66 and baris >= 2 then
+		kepala, sela, minimal = 20, 4, 14
+		tinggi = math.max(54, maks)
+	end
+	local ruang = tinggi - kepala - kaki - sela
+	local tinggiBaris = math.max(minimal, math.floor((ruang - (baris-1)*2)/baris))
 	local kanvas = baris * (tinggiBaris+2) - 2
 	return {
 		y=y, w=w, h=tinggi, diBar=diBar, kepala=kepala, kaki=kaki, ringkas=ringkas,
