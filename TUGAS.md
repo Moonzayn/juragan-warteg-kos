@@ -427,7 +427,7 @@ Tangkapan layar: `docs/uji-meja/`.
 
 ## Pelanggan hidup, tahap 2: ngobrol dan komplain (29 Des 2026)
 
-Status: lulus tes luring. **Belum diuji di Roblox Studio**, jadi masih di branch `obrolan-pelanggan`, belum di `main`.
+Status: lulus tes luring dan sebagian sudah diuji di Roblox Studio (29 Des, 09:16). Masih di branch `obrolan-pelanggan`, menunggu persetujuan pemilik untuk digabung ke `main`.
 
 ### Perubahan
 - `src/server/Obrolan.lua`: kalimat pelanggan menurut kejadian. Gelembung muncul saat menyapa, menunggu (50% dan 80% kesabaran), antre, lauk salah atau habis, sesudah bayar, saat makan, dan meja kotor. Uang, stok, dan reputasi tidak diubah.
@@ -435,9 +435,22 @@ Status: lulus tes luring. **Belum diuji di Roblox Studio**, jadi masih di branch
 - Klik salah (laporan pemilik): klik baki yang stoknya habis sekarang dijawab "Stok habis", dan klik beruntun yang cepat ditahan sebentar lalu dikirim, tidak dibuang.
 - Cahaya silau (laporan pemilik): kecerahan per cuaca, pantulan, bloom, dan lampu malam diturunkan (`CuacaServer`).
 
+### Hasil tes di Studio
+Skrip di place dicocokkan dengan repo (hash sama). Dimainkan lewat klik di layar.
+
+| Tes | Hasil |
+|---|---|
+| Gelembung antre, menunggu, lauk salah, pergi | tampil; tidak menutupi baki |
+| Klik lauk yang tidak dipesan (mode LOCK) | tercatat di bon, pelanggan komplain |
+| Dua klik cepat (mode KURSOR) | keduanya diproses |
+| Klik baki berstok habis | muncul "Stok habis!" |
+| Cahaya siang cerah, jam 08-10 | tidak ada pantulan menyilaukan di tangkapan layar |
+| Error Output | hanya error izin aset dan `ProjectPlugin` yang sudah ada sebelumnya |
+
+Tangkapan layar: `docs/uji-tahap2/`.
+
 ### Belum diverifikasi
-- Tampilan gelembung di game, termasuk apakah menutupi baki.
-- Apakah dua perbaikan klik itu memang penyebab yang dialami pemilik.
-- Tingkat cahaya sesudah diredam (belum dilihat di layar).
+- Di Studio: ucapan sapaan, sesudah bayar, saat makan, dan meja kotor (hanya tes luring).
+- Gelembung pelanggan antrean belakang kadang terpotong tepi atas layar.
+- Cahaya menurut pemilik, serta malam, panas, dan hujan.
 - Tes jarak antrean (min 1,8 stud) gagal pada sebagian benih acak: 4 dari 12 di kode sebelum tahap ini, 6 dari 12 sesudahnya. Benih bawaan lulus.
-- Place Studio mungkin masih berisi skrip uji sementara `StarterPlayerScripts/ZZ_UjiObrol`. Hapus sebelum bermain.
