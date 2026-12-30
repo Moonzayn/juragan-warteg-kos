@@ -308,6 +308,7 @@ local orderTitle = Tema.Label(orderHeader, "Judul", "📋 Bon Pesanan", UDim2.ne
 orderTitle.FontFace = Tema.Font.Logo
 orderTitle.TextColor3 = C.BonJudul
 orderTitle.TextXAlignment = Enum.TextXAlignment.Left
+Tema.Muat(orderTitle) -- judul bon panjang ("+Teh Hangat") mengecil, tidak dipotong
 local rowsFrame = Instance.new("ScrollingFrame")
 rowsFrame.Name = "BarisPesanan"
 rowsFrame.Size = UDim2.new(1, -20, 1, -116)
