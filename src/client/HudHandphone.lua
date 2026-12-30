@@ -883,6 +883,13 @@ ukur = function()
 	s.panel.AnchorPoint = Vector2.new(kiri and 0 or 0.5, 0.5)
 	s.panel.Position = kiri and UKURAN(0,12,0.5,0) or UDim2.fromScale(0.5,0.5)
 	s.panel.Size = OFFSET(w,h)
+	-- Sudut layar mengikuti tinggi navigasi supaya tidak menyembul ke bingkai.
+	local r = tinggiNav/2
+	local sudut = UDim.new(0, r)
+	s.layar.Sudut.CornerRadius, s.nav.Sudut.CornerRadius = sudut, sudut
+	s.tirai.Sudut.CornerRadius, s.laci.Sudut.CornerRadius = sudut, sudut
+	s.bodi.Sudut.CornerRadius = UDim.new(0, r+BEZEL)
+	s.navAtas.Size = UKURAN(1,0,0,r)
 
 	-- Tombol fisik: volume di kiri, daya di kanan.
 	local tt = math.floor(h*0.075)
@@ -901,8 +908,9 @@ ukur = function()
 	local yk = math.floor((kepala-d)/2)
 	s.logo.Position, s.logo.Size = OFFSET(16,yk), OFFSET(d,d)
 	s.logoIkon.Position = OFFSET(math.floor((d-22)/2), math.floor((d-22)/2))
-	s.merek.Position, s.merek.Size = OFFSET(24+d, yk), OFFSET(lw-d-124, 22)
-	s.moto.Position, s.moto.Size = OFFSET(24+d, yk+d-17), OFFSET(lw-d-124, 17)
+	s.merek.TextSize, s.moto.TextSize = pendek and 16 or 19, pendek and 11 or 12
+	s.merek.Position, s.merek.Size = OFFSET(24+d, yk), OFFSET(lw-d-124, pendek and 19 or 22)
+	s.moto.Position, s.moto.Size = OFFSET(24+d, yk+(pendek and 19 or 23)), OFFSET(lw-d-124, pendek and 15 or 17)
 	s.lonceng.Position = OFFSET(lw-96, math.floor((kepala-38)/2))
 	s.tutup.Position = OFFSET(lw-52, math.floor((kepala-38)/2))
 	-- Kabar muncul sebagai notifikasi di atas judul; lonceng dan tombol tutup tetap bebas.
@@ -1090,6 +1098,7 @@ local function rangka()
 	bodi.ZIndex = 1
 	garis(bodi, C.logam, 0, 2)
 	local layar = kotak(bodi, "Layar", C.kertas, 44, UKURAN(1,-2*BEZEL,1,-2*BEZEL), OFFSET(BEZEL,BEZEL))
+	s.bodi, s.layar = bodi, layar
 
 	-- Bar status: jam, lubang kamera, sinyal, wifi, baterai
 	s.status = kotak(layar, "BarStatus")
@@ -1157,7 +1166,7 @@ local function rangka()
 
 	-- Navigasi bawah
 	s.nav = kotak(layar, "Navigasi", C.putih, 44)
-	kotak(s.nav, "SudutAtas", C.putih, nil, UKURAN(1,0,0,44))
+	s.navAtas = kotak(s.nav, "SudutAtas", C.putih, nil, UKURAN(1,0,0,42))
 	kotak(s.nav, "GarisAtas", C.garis, nil, UKURAN(1,0,0,1))
 	local gambarTab = {Stok="stok", Pesanan="pesanan", Review="review", Akun="akun"}
 	for _, nama in ipairs(TAB) do

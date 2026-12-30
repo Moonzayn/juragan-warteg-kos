@@ -705,3 +705,23 @@ Badge STOK RENDAH tetap Frame + TextLabel. `panel-handphone` tidak diupload ulan
 Catatan kecil: kartu langganan yang hanya terlihat separuh di tepi bawah daftar tampil tanpa latar putih sampai digulir.
 
 Catatan data: playtest menurunkan reputasi akun tes dan menambah beberapa review bintang 1.
+
+## Laporan 30 Des 2026: tampilan HP dibuat seperti smartphone asli
+
+Pemilik menilai tampilan HP sebelumnya jelek dan minta tampilan HP sungguhan. Yang berubah hanya tampilan (`src/client/HudHandphone.lua`); callback, RemoteEvent, dan validasi server tidak diubah.
+
+- Bodi HP hitam dengan tombol samping, lubang kamera, bar status (jam permainan, sinyal, wifi, baterai), dan garis beranda.
+- Judul aplikasi, kartu saldo hijau, baris Daftar Langganan, kotak cari, kartu bahan bergambar emoji, navigasi bawah dengan ikon garis, daftar langganan berupa lembar bawah, kabar berupa notifikasi.
+- Di dalam HP seluruh huruf memakai Gotham (termasuk judul dan tombol, yang sebelumnya FredokaOne sesuai SPESIFIKASI-FONT.md) supaya terasa seperti aplikasi sungguhan.
+- Gambar lama (header, kartu, tombol) tidak dipakai lagi; asetnya tetap ada di repo dan di Roblox.
+
+ID ikon baru (Lucide, lisensi ISC, berkas di `aset/hud-hp/hp2`): stok 110835320467762, pesanan 78833959637882, review 119921437098234, akun 138837377083865, lonceng 81030098938532, tutup 120525555565039, cari 125289434640428, uang 103102750351900, langganan 122971420878695, panah 125776594265279, wifi 103091492344567, keranjang 125568491360844.
+
+Hasil tes (place versi 76):
+- Studio desktop: buka HP saat melayani, Stok, tambah ke keranjang, Keranjang, Bayar dan konfirmasi, Batalkan dalam 15 detik (uang kembali), Terima Barang di dekat kurir, Review, Akun, buka dan tutup Daftar Langganan, tutup HP: berjalan.
+- Ukuran 390x750 dan 750x360 (disimulasikan dengan mengecilkan area HUD di Studio): tidak ada tulisan tertimpa tombol.
+- `tests/hp.py` lulus di 5 ukuran layar.
+
+Belum terverifikasi:
+- HP asli atau emulator perangkat.
+- Kartu yang terpotong separuh di ujung daftar kadang tampil tanpa latar putih (juga terjadi pada tampilan lama).
