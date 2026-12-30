@@ -86,7 +86,7 @@ local standby, skalaStandby = wadah("Standby", 340, TINGGI_STANDBY, IVORY)
 garis(standby, HIJAU_TUA, 3)
 local kepala = kotak(standby, 0, 0, 340, 48, HIJAU_TUA, 16)
 local judulStandby = teks(kepala, 16, 0, 190, 48, "Misi Hari 1", 21, IVORY, nil, true)
-judulStandby.FontFace = Tema.Font.Judul
+judulStandby.FontFace = Tema.Font.EkstraTebal
 local pilJam = kotak(kepala, 232, 10, 94, 28, IVORY, 14)
 local jamStandby = teks(pilJam, 0, 0, 94, 28, "07.00", 15, HIJAU_TUA, Enum.TextXAlignment.Center, true)
 local hadiahStandby = teks(standby, 16, 54, 308, 20, "", 13, HIJAU, Enum.TextXAlignment.Center, true)
@@ -102,7 +102,7 @@ end
 local reviewKemarin = teks(standby, 16, 235, 308, 17, "", 12, HIJAU, Enum.TextXAlignment.Center)
 local tombolCek = tombol(standby, 10, 256, 320, 32, "📱 Cek HP: stok, belanja, harga", IVORY_GELAP, TINTA, 14)
 local tombolBuka = tombol(standby, 10, 294, 320, 42, "BUKA WARUNG", ABU, TINTA, 19)
-tombolBuka.FontFace = Tema.Font.Judul
+tombolBuka.FontFace = Tema.Font.EkstraTebal
 tombolCek.Activated:Connect(function()
 	local buka = ReplicatedStorage:FindFirstChild("BukaHPPasok")
 	if buka then buka:Fire() end
