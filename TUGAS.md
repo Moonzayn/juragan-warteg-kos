@@ -783,3 +783,44 @@ Belum terverifikasi:
 - 7 barang lain hanya diuji luring dan lewat pratinjau; posisinya di warung belum dilihat di Studio.
 - Impor model FBX asli (belum ada filenya).
 - HP asli / emulator perangkat.
+
+## Laporan 30 Des 2026: papan nama, kurir motor, kardus perabot, Atur Warung, harga pasar
+
+Yang dibuat (atas permintaan 30 Des, 13.24):
+- Logo tidak lagi menutupi layar; jadi papan nama di bawah lis depan warung, bisa dipindah ke dinding lain.
+- Kartu "Misi Hari" baru dengan tiga target bergambar, progres saat melayani, dan teks ajakan buka warung.
+- Panel Dapur baru: kartu tungku, hitung mundur, tombol ANGKAT, kartu di atas kompor saat matang.
+- Kurir Pasok W datang naik motor, menunggu di trotoar depan, tidak masuk dapur.
+- Lapak Perabot: diantar mobil bak, diturunkan sebagai kardus bertuliskan nama barang.
+- Mode "Atur Warung" (sebelum buka): pasang kardus, pindahkan dan putar meja, kompor, gerobak, kulkas,
+  papan, pot, dan perabot belian. Server menolak posisi yang menghalangi etalase, kasir, antrean, atau kurir.
+- Harga bahan naik turun tiap hari; harga jual tiap menu diatur di HP (aplikasi Harga Jual).
+  Terlalu mahal: pelanggan bisa batal beli. Murah: tip dan reputasi naik.
+- Gerobak depan: hanya hiasan bertulisan "NASI • LAUK", tidak punya fungsi main. Sekarang bisa dipindah.
+
+Hasil tes:
+- Luring: 281 lulus, 3 gagal lama (jarak dan putaran antrean NPC). Uji HP (116) dan 153 kombinasi layout lulus.
+- Studio (21 skrip dipasang dan dicocokkan hash, place tersimpan, belum dipublish):
+  - Tiga kardus berlabel muncul di depan warung; Kipas, TV, dan Meja Teras dipasang dari kardus.
+  - Kompor (titik masak ikut), gerobak, dan Meja 1 (diputar) dipindah; posisi terlarang ditolak;
+    posisi tersimpan setelah Play diulang; tombol Awal mengembalikan.
+  - Warung dibuka dan 4 pelanggan dilayani setelah meja dipindah; satu pelanggan berjalan ke kursi Meja Teras.
+  - Kurir motor datang, paket diterima, motor pergi.
+  - Aplikasi Harga Jual dan kabar pasar tampil; harga di luar batas ditolak.
+  - Nasi dimasak, muncul MATANG dan ANGKAT, stok 48 -> 98.
+
+Diperbaiki saat tes: ikon tombol tampil kotak kosong, label barang di Atur Warung tertutup, label kardus
+bertumpuk, kamera atur menutupi gerobak, kartu misi menimpa jam saat melayani.
+
+Catatan data tes:
+- Perintah tes di Studio sempat memuat salinan kedua DataService, yang menimpa simpanan dengan data awal.
+  Itu akibat cara tes, bukan bug game. Simpanan kembali seperti sebelum tes: Rp151.097, tiga barang masih
+  dalam kardus, tata letak bawaan. Saat menguji lagi, jangan require DataService dari command bar.
+
+Belum terverifikasi:
+- HP asli / emulator sentuh: geser barang dengan jari dan ukuran layar Atur Warung.
+- Pelanggan batal beli karena kemahalan dan reaksi harga murah (baru diuji luring).
+- Animasi mobil pengantar saat berjalan (yang dilihat hasilnya: kardus sudah turun).
+- Tombol "Buka Kardus & Pasang" (T) di kardus; pemasangan diuji lewat tombol di mode Atur Warung.
+- Duduk di Meja 1 yang diputar; memindahkan kulkas, papan menu, pot, dan papan nama di Studio.
+- Lima barang belian lain (Dispenser, Rice Cooker, Toples, Wastafel, Tanaman) belum dipasang di Studio.
