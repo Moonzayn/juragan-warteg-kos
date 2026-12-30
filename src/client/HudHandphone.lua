@@ -648,6 +648,14 @@ local function jalankanPesanan(id, batal)
 	end)
 end
 
+-- Jam HP mengikuti jam permainan.
+local function jamGame()
+	local ok, t = pcall(function() return game:GetService("Lighting").ClockTime end)
+	if not ok or type(t) ~= "number" then return "08.00" end
+	local m = math.floor(t*60) % 1440
+	return string.format("%02d.%02d", math.floor(m/60), m % 60)
+end
+
 perbaruiJam = function()
 	if not s.terbuka then return end
 	if s.halaman == "Beranda" and s.jamBesar then s.jamBesar.Text = jamGame() end
@@ -861,14 +869,6 @@ end
 local function tutupLaci()
 	s.laciTerbuka = false
 	gambarLaci()
-end
-
--- Jam HP mengikuti jam permainan.
-local function jamGame()
-	local ok, t = pcall(function() return game:GetService("Lighting").ClockTime end)
-	if not ok or type(t) ~= "number" then return "08.00" end
-	local m = math.floor(t*60) % 1440
-	return string.format("%02d.%02d", math.floor(m/60), m % 60)
 end
 
 -- Ikon aplikasi di layar utama.
