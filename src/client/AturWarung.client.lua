@@ -136,6 +136,9 @@ local function label(part, teks, tinggi)
 	sudut(l, 8)
 end
 
+-- Barang tinggi: labelnya diangkat lebih tinggi supaya tidak tertutup badannya.
+local TINGGI_LABEL = {Gerobak = 10, Kulkas = 8, PotBesar = 6, Kompor = 6.8, PapanMenu = 6}
+
 local function gambarPenanda()
 	penanda:ClearAllChildren()
 	bayang = nil
@@ -146,7 +149,7 @@ local function gambarPenanda()
 				pilih and 0.85 or 0.6)
 			if not pilih then
 				local info = TL.OBJEK[kunci]
-				label(p, info.Nama, info.Dinding and 1.8 or (info.Atas and 2.6 or 4.6))
+				label(p, info.Nama, info.Dinding and 1.8 or (info.Atas and 2.6 or TINGGI_LABEL[kunci] or 4.6))
 			end
 		end
 	end
@@ -242,8 +245,8 @@ local function aturKamera()
 	if layar.Y <= 0 then return end
 	local setengah = math.tan(math.rad(kamera.FieldOfView) / 2)
 	local jarak = math.max(24 / (setengah * layar.X / layar.Y), 24 / setengah) * 1.16
-	-- Pusat digeser ke depan supaya gerobak tidak tertutup tombol bawah.
-	local pusat = Vector3.new(-17, 0, 5)
+	-- Di antara dinding belakang (kartu judul) dan gerobak (tombol bawah).
+	local pusat = Vector3.new(-17, 0, 1.5)
 	kamera.CameraType = Enum.CameraType.Scriptable
 	kamera.CFrame = CFrame.lookAt(pusat + Vector3.new(0, 48, 22).Unit * jarak, pusat)
 end
