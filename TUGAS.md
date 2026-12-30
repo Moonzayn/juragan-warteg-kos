@@ -620,7 +620,7 @@ Tes luring: aturan dapur dan buku langganan (termasuk hadiah ke-5) lulus. 3 cek 
 
 ## Laporan 30 Des 2026: HUD handphone, drawer langganan, font
 
-Sudah dipasang di place Studio **"Antzyns's Place: 12282026_1"**, diuji di playtest, dan disimpan ke Roblox (versi 71). **Belum dipublish.**
+Sudah dipasang di place Studio **"Antzyns's Place: 12282026_1"**, dan diuji di playtest (tersimpan di Roblox sebagai versi 71). Pemasangan gambar asset dilakukan sesudahnya dan **belum diuji tampilannya dan belum disimpan** (Studio sedang dipakai playtest). **Belum dipublish.**
 
 ### Sudah dikerjakan
 
@@ -630,7 +630,7 @@ Sudah dipasang di place Studio **"Antzyns's Place: 12282026_1"**, diuji di playt
 | HUD handphone | `HudHandphone` mengikuti mockup 480×820: header, kartu saldo, button Daftar Langganan baris sendiri, cari bahan, kartu stok, badge STOK RENDAH (Frame + TextLabel), 4 tab, drawer langganan dengan overlay dan Tutup Daftar. |
 | Pengendali | `PasokHP` menyambung HUD ke `PasokRemotes`. Panel buku langganan lama dipindah (dinonaktifkan) ke `ServerStorage.Arsip`. |
 | Font | `FontWarteg`: isi Gotham, judul/tombol/bubble FredokaOne, logo dan gerobak LuckiestGuy, bon Caveat (min. 18px). |
-| Gerobak | Font tulisan diganti LuckiestGuy, tulisan `NASI • LAUK` dipasang tepat di panelnya. Bentuk gerobak dan environment tidak diubah. |
+| Gerobak | `NASI • LAUK` diganti Decal `papan-nasi-lauk-hijau` pada part tulisan yang sudah ada (teks lama dinonaktifkan sebagai cadangan). `JURAGAN WARTEG` tetap teks LuckiestGuy. Bentuk gerobak dan environment tidak diubah. |
 | Demo | `PasokW-Demo` tidak ada di place. |
 
 Penyesuaian dari mockup: kartu stok menampilkan **bahan** (yang memang dibeli), beserta sisa lauk yang dihasilkannya. Di layar pendek header dan navigasi dipadatkan.
@@ -667,15 +667,35 @@ Roblox tidak menerima upload TTF, jadi Plus Jakarta Sans, Fredoka, dan Baloo 2 m
 
 ### ID asset gambar
 
-**Belum ada.** Upload ditolak Studio karena folder gambar belum diizinkan (`upload_directories` masih kosong). HUD menggambar panel dan ikon dengan Frame/emoji sampai ID diisi di tabel `GAMBAR` pada `src/client/PasokHP.client.lua`.
+Diupload ke akun 8640052735 sebagai `Image`, semua lolos moderasi. Enam ID sudah dicek termuat di playtest.
 
-Cara membuka: di Studio, Assistant Settings → MCP Permissions → Local file access, tambahkan `C:\Users\antsz\Downloads\juragan-hud-aset`. Atau Bulk Import lewat Asset Manager.
+| Berkas | ID | Dipakai |
+| --- | --- | --- |
+| header-480x132 | 83766280339663 | kepala HP |
+| kartu-stok-416x104 | 89027820005315 | kartu bahan |
+| kartu-langganan-416x104 | 104159723628480 | kartu drawer |
+| panel-drawer-langganan-440x560 | 135786649030659 | drawer |
+| tab-aktif-112x84 | 134268427381108 | tab terpilih |
+| button-utama-hijau-400x94 | 77615888219746 | Lihat keranjang, Tutup Daftar, dll. |
+| button-merah-400x94 | 89478207625560 | Daftar Langganan |
+| ikon-tutup | 75929938868970 | tombol tutup |
+| ikon-stok / -krem | 87899791605817 / 113788514965544 | tab Stok |
+| ikon-pesanan / -krem | 116670335385376 / 87271167627884 | tab Pesanan |
+| ikon-review / -krem | 118008367326219 / 93644755993530 | tab Review |
+| ikon-akun / -krem | 110962713318245 / 107298139110200 | tab Akun |
+| ikon-uang | 82642806838886 | kartu saldo |
+| ikon-langganan | 71945513960633 | button langganan |
+| ikon-cari | 100108589757024 | kotak cari |
+| ikon-notifikasi | 117455377254847 | tidak dipakai: titik merah bawaannya terlihat seperti selalu ada kabar |
+| papan-nasi-lauk-hijau-2560x640 | 80969603321993 | Decal gerobak |
+
+Badge STOK RENDAH tetap Frame + TextLabel. `panel-handphone` tidak diupload ulang karena bingkai dari Frame sudah sama.
 
 ### Belum terverifikasi / belum selesai
 
 1. HP asli atau emulator perangkat: sentuhan, safe area, keyboard HP.
-2. Tampilan dengan gambar `ikon/` dan `ui/` asli, dan kemiripan akhirnya dengan mockup.
-3. Papan gerobak masih teks SurfaceGui, **belum Decal** dari `gerobak/` (menunggu ID gambar).
+2. Tampilan HUD dengan gambar asset (posisi ikon, potongan 9-slice, tulisan) dan kemiripan dengan mockup.
+3. Decal `NASI • LAUK` dilihat dari posisi melayani.
 4. Baris pesan di judul HP pada landscape pendek belum dilihat.
 5. Batas 15 detik diperiksa server di kode (`KatalogPasok.BATAL_DETIK`), tetapi penolakannya baru diuji di tes luring untuk keadaan kurir sudah berangkat, belum di Studio.
 
