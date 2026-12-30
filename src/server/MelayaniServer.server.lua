@@ -1032,7 +1032,7 @@ local function beginService(player)
 	if not cooldownReady(player, "Start", 1) then return end
 	commitCooldown(player, "Start")
 	if not jamBuka() then
-		notify(player, fase == "Standby" and "Tekan BUKA WARUNG dulu (mulai jam 09.00)." or "Warung sudah tutup hari ini.", "Info")
+		notify(player, fase == "Standby" and "Warung masih tutup! Tekan BUKA WARUNG (bisa mulai jam 09.00), pelanggan sudah lapar 🍛" or "Sudah tutup, Juragan. Sampai besok! 🌙", "Info")
 		return
 	end
 	if not DataService.IsLoaded(player) then
@@ -1523,6 +1523,7 @@ do
 					Dilayani = statHari.Dilayani, Uang = statHari.Pendapatan,
 					PergiAda = statHari.PergiAntre + statHari.PergiMeja + statHari.SalahSaji,
 					Kemarin = d.Hari and d.Hari.Kemarin,
+					Nomor = nomor, Bonus = Hari.bonus(t).Uang,
 				})
 				player:SetAttribute("TargetHari", teks)
 			end

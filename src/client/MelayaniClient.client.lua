@@ -592,7 +592,7 @@ local function updateLayout()
 	serveReason.Position = UDim2.new(0,bar.hintX,.5,20)
 	tataBon()
 
-	startButton.Size = UDim2.fromOffset(220, 54)
+	startButton.Size = UDim2.fromOffset(300, 54)
 	startButton.TextSize = 19
 	startButton.Position = UDim2.new(.5, 0, 1, -20)
 	local edge = layout.Tepi
@@ -1339,13 +1339,15 @@ local function updateStartButton()
 	local ready = player:GetAttribute("DataLoaded") == true
 	local failed = player:GetAttribute("DataLoadFailed") == true
 	local tutup = Lighting:GetAttribute("WartegBuka") == false
-	local belum = Lighting:GetAttribute("FaseWarung") == "Standby" and "Tekan BUKA WARUNG dulu" or "Warung sudah tutup"
+	local belum = Lighting:GetAttribute("FaseWarung") ~= "Standby" and "🌙 Tutup dulu, sampai besok!"
+		or (Lighting.ClockTime < 9 and "🌅 Siapkan lauk, buka jam 09.00" or "🍛 Yuk buka warungmu, Juragan!")
 	startButton.Text = ready and (tutup and belum or "Mulai melayani")
 		or (failed and "Coba muat ulang" or "Memuat data…")
 	startButton.Active = (ready and not tutup) or failed
 end
 Lighting:GetAttributeChangedSignal("WartegBuka"):Connect(updateStartButton)
 Lighting:GetAttributeChangedSignal("FaseWarung"):Connect(updateStartButton)
+Lighting:GetPropertyChangedSignal("ClockTime"):Connect(updateStartButton)
 player:GetAttributeChangedSignal("DataLoaded"):Connect(updateStartButton)
 player:GetAttributeChangedSignal("DataLoadFailed"):Connect(updateStartButton)
 updateStartButton()
