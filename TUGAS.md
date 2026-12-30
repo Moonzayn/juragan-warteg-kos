@@ -620,39 +620,63 @@ Tes luring: aturan dapur dan buku langganan (termasuk hadiah ke-5) lulus. 3 cek 
 
 ## Laporan 30 Des 2026: HUD handphone, drawer langganan, font
 
-**Penting: semua perubahan di bawah baru ada di repo (`main`). Belum disalin ke place Roblox Studio** karena komputer pemilik terputus dari sesi. Game di Studio masih memakai HUD lama.
+Sudah dipasang di place Studio **"Antzyns's Place: 12282026_1"**, diuji di playtest, dan disimpan ke Roblox (versi 71). **Belum dipublish.**
 
 ### Sudah dikerjakan
 
 | Bagian | Isi |
 | --- | --- |
 | Server | Aksi `terima` lewat HP (server cek kurir, jarak, id, status, tidak bisa dua kali), daftar langganan dan `TerakhirDatang`, waktu pesanan `Bayar`/`Tiba`. |
-| HUD handphone | `src/client/HudHandphone.lua` mengikuti mockup 480×820: header, kartu saldo, button Daftar Langganan baris sendiri, cari bahan, kartu stok, badge STOK RENDAH (Frame + TextLabel), navigasi 4 tab, drawer langganan dengan overlay dan Tutup Daftar. |
-| Pengendali | `PasokHP.client.lua` menyambung HUD ke `PasokRemotes`; toast, suara, dan info bahan mentah dipertahankan. Panel buku langganan lama dihapus (`BukuLangganan.client.lua`). |
-| Font | `src/shared/FontWarteg.lua`: isi Gotham, judul/tombol/bubble FredokaOne, logo LuckiestGuy, bon Caveat (min. 18px, hanya bila barisnya cukup besar). Bubble NPC mengikuti panjang kalimat. |
-| Saldo terpotong | Pill saldo (`Rp154.0...`) sekarang mengecil bila tidak muat. |
+| HUD handphone | `HudHandphone` mengikuti mockup 480×820: header, kartu saldo, button Daftar Langganan baris sendiri, cari bahan, kartu stok, badge STOK RENDAH (Frame + TextLabel), 4 tab, drawer langganan dengan overlay dan Tutup Daftar. |
+| Pengendali | `PasokHP` menyambung HUD ke `PasokRemotes`. Panel buku langganan lama dipindah (dinonaktifkan) ke `ServerStorage.Arsip`. |
+| Font | `FontWarteg`: isi Gotham, judul/tombol/bubble FredokaOne, logo dan gerobak LuckiestGuy, bon Caveat (min. 18px). |
+| Gerobak | Font tulisan diganti LuckiestGuy, tulisan `NASI • LAUK` dipasang tepat di panelnya. Bentuk gerobak dan environment tidak diubah. |
+| Demo | `PasokW-Demo` tidak ada di place. |
 
-Penyesuaian dari mockup: kartu stok menampilkan **bahan** (yang memang dibeli), bukan lauk, beserta sisa lauk yang dihasilkannya. Di layar pendek (HP landscape) header dan navigasi dipadatkan supaya tulisan tidak ikut mengecil.
+Penyesuaian dari mockup: kartu stok menampilkan **bahan** (yang memang dibeli), beserta sisa lauk yang dihasilkannya. Di layar pendek header dan navigasi dipadatkan.
+
+### Diperbaiki saat tes Studio
+
+| Masalah | Perbaikan |
+| --- | --- |
+| Notifikasi menimpa judul HP | Pesan server tampil di baris judul HP selama 5 detik |
+| Ikon koin 🪙 jadi kotak | Diganti 💰 |
+| "Bakwan Jagung" dan judul bon "+Teh Hangat" terpotong | Teks mengecil agar muat |
+| `NASI • LAUK` melayang di atas roda, lalu terpotong tepi plang | Posisi tulisan digeser, sekarang terbaca utuh dari kamera melayani |
+
+### Hasil tes Studio
+
+Desktop 1891×804 (asli). HP portrait 390×750 dan landscape 750×360 **disimulasikan** dengan mengubah ukuran area HUD, bukan emulator perangkat.
+
+| Tes | Hasil |
+| --- | --- |
+| Buka HP saat melayani (tombol dan tombol B) | Lulus |
+| Buka dan tutup daftar langganan | Lulus |
+| Tab Stok, Pesanan, Review, Akun | Lulus |
+| Tambah bahan ke keranjang dan checkout | Lulus, saldo terpotong sesuai total |
+| Batal dalam 15 detik | Lulus, uang kembali |
+| Terima Barang | Lulus: ditolak saat jauh, diterima saat dekat kurir |
+| Tutup HP, bon tetap terbaca | Lulus |
+| Portrait dan landscape | Lulus di simulasi; di landscape area daftar pesanan sempit, perlu digulir |
+
+Tes luring: GUI HP dan layout (153 kombinasi) lulus. Tes server lulus kecuali 3 kegagalan lama (antrean pelanggan menembus/berputar).
 
 ### Font
 
-Roblox tidak menerima upload TTF, jadi Plus Jakarta Sans, Fredoka, dan Baloo 2 memakai cadangan dari `SPESIFIKASI-FONT.md`. Caveat diambil dari Creator Store: `rbxassetid://12187369802`.
+Roblox tidak menerima upload TTF, jadi Plus Jakarta Sans, Fredoka, dan Baloo 2 memakai cadangan dari `SPESIFIKASI-FONT.md`. Caveat dari Creator Store: `rbxassetid://12187369802`.
 
 ### ID asset gambar
 
-**Belum ada yang berhasil diupload.** HUD menggambar ikon dan panel dengan Frame sampai ID diisi di tabel `GAMBAR` pada `src/client/PasokHP.client.lua`. Upload satu gambar (ikon-akun) sempat timeout, jadi cek dulu di inventaris sebelum mengulang.
+**Belum ada.** Upload ditolak Studio karena folder gambar belum diizinkan (`upload_directories` masih kosong). HUD menggambar panel dan ikon dengan Frame/emoji sampai ID diisi di tabel `GAMBAR` pada `src/client/PasokHP.client.lua`.
 
-### Hasil tes
+Cara membuka: di Studio, Assistant Settings → MCP Permissions → Local file access, tambahkan `C:\Users\antsz\Downloads\juragan-hud-aset`. Atau Bulk Import lewat Asset Manager.
 
-- Tes luring server: semua lulus kecuali 3 kegagalan lama (antrean pelanggan menembus/berputar), termasuk tes baru terima lewat HP dan daftar langganan.
-- `python3 tests/hp.py <luau>` (GUI tiruan): buka, drawer, overlay, tambah bahan, checkout, batal, terima, tab, tutup, pada 1280×720, 370×780, 750×360, 1920×1080, 300×500. Ini menangkap galat skrip, **bukan tampilan**.
-- `tests/HudLayout.luau`: 153 kombinasi lulus.
+### Belum terverifikasi / belum selesai
 
-### Belum terverifikasi
+1. HP asli atau emulator perangkat: sentuhan, safe area, keyboard HP.
+2. Tampilan dengan gambar `ikon/` dan `ui/` asli, dan kemiripan akhirnya dengan mockup.
+3. Papan gerobak masih teks SurfaceGui, **belum Decal** dari `gerobak/` (menunggu ID gambar).
+4. Baris pesan di judul HP pada landscape pendek belum dilihat.
+5. Penolakan batal setelah kurir berangkat hanya diuji di tes luring.
 
-1. Belum ada satu pun tes di Roblox Studio untuk perubahan ini (desktop, HP portrait, HP landscape).
-2. Tampilan HUD terhadap mockup, tulisan terpotong, dan tombol menimpa tulisan.
-3. Font tampil benar, termasuk Caveat di bon dan lebar FredokaOne pada tombol lama.
-4. Upload gambar dan ID-nya.
-5. **Papan NASI • LAUK di gerobak belum dikerjakan**: butuh Studio untuk menemukan part papannya dan ID gambar untuk Decal.
-
+Catatan: playtest menurunkan reputasi akun tes dan menambah beberapa review bintang 1.
