@@ -395,8 +395,42 @@ local function perbaruiIkon()
 	end
 	s.adaPaket = sampai > 0
 	s.titik.Visible = sampai > 0
-	s.peluncur.Text = "📱 " .. (sampai > 0 and ("Paket · " .. sampai) or (rendah > 0 and ("Stok · " .. rendah) or "HP"))
-	s.peluncur.BackgroundColor3 = sampai > 0 and C.hijau or C.bodi
+	-- Ponsel mini: layarnya menunjukkan apa yang perlu dilihat.
+	local m = s.mini
+	local jumlah = sampai > 0 and sampai or rendah
+	m.judul.Text = sampai > 0 and "PAKET!" or (rendah > 0 and "STOK" or "HP")
+	m.aplikasi.Visible, m.paket.Visible = sampai == 0, sampai > 0
+	m.lencana.Visible = jumlah > 0
+	m.angka.Text = tostring(jumlah)
+	m.layar.BackgroundColor3 = sampai > 0 and C.hijau or BIRU_JUAL
+end
+
+-- Tombol pembuka berbentuk smartphone kecil (bukan kotak bertuliskan "HP").
+local function ponselMini(aksi)
+	local t = tetap(tombol(s.aman, "BukaHP", "", C.bodi, C.putih, aksi), OFFSET(76,128))
+	t.AnchorPoint = Vector2.new(0,1)
+	t.Sudut.CornerRadius = UDim.new(0,18)
+	garis(t, C.logam, 0, 2)
+	local m = {skala = buat("UIScale", t, "Skala")}
+	kotak(t, "TombolSamping", C.logam, 2, OFFSET(4,26), OFFSET(75,32))
+	m.layar = kotak(t, "Layar", BIRU_JUAL, 13, UKURAN(1,-10,1,-10), OFFSET(5,5))
+	kotak(m.layar, "Pulau", C.bodi, 4, OFFSET(26,7), UKURAN(0.5,-13,0,4))
+	m.aplikasi = kotak(m.layar, "Aplikasi", nil, nil, OFFSET(48,48), OFFSET(9,20))
+	for i, warna in ipairs({C.hijau, JINGGA, C.merah, C.madu}) do
+		local x, y = (i-1) % 2, math.floor((i-1) / 2)
+		local ubin = kotak(m.aplikasi, "Ubin" .. i, warna, 7, OFFSET(21,21), OFFSET(x*27, y*27))
+		garis(ubin, C.putih, 0.25, 1)
+	end
+	m.paket = label(m.layar, "Paket", "📦", 36, C.putih, TEBAL, UKURAN(1,0,0,48), OFFSET(0,20), Enum.TextXAlignment.Center)
+	m.paket.Visible = false
+	m.judul = label(m.layar, "Judul", "HP", 16, C.putih, TEBAL, UKURAN(1,0,0,22), OFFSET(0,78), Enum.TextXAlignment.Center)
+	kotak(m.layar, "Garis", C.putih, 2, OFFSET(30,4), UKURAN(0.5,-15,1,-9))
+	m.lencana = kotak(t, "Lencana", C.merah, 15, OFFSET(30,30), OFFSET(58,-11))
+	garis(m.lencana, C.putih, 0, 2)
+	m.angka = label(m.lencana, "Angka", "", 17, C.putih, TEBAL, UKURAN(1,0,1,0), nil, Enum.TextXAlignment.Center)
+	m.lencana.Visible = false
+	s.mini = m
+	return t
 end
 
 local function stokRendah(b)
@@ -1159,6 +1193,7 @@ ukur = function()
 	s.laciTutup.Position = UKURAN(0,16,1,-tombolTinggi-ruangBawah-4)
 	s.laciTutup.Size = UKURAN(1,-32,0,tombolTinggi)
 
+	s.mini.skala.Scale = u.Y < 520 and 0.7 or 1
 	if s.opsi.PosisiIkon then
 		s.peluncur.Position = s.opsi.PosisiIkon
 	elseif UserInputService.TouchEnabled then
@@ -1267,13 +1302,10 @@ local function rangka()
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling, AutoLocalize = false,
 	})
 	s.aman = kotak(s.gui, "AreaAman", nil, nil, UDim2.fromScale(1,1))
-	s.peluncur = tetap(tombol(s.aman, "BukaHP", "📱 HP", C.bodi, C.putih, function()
+	s.peluncur = ponselMini(function()
 		HP.Buka(s.adaPaket and "Pesanan" or "Beranda")
-	end, 16), OFFSET(128,48))
-	s.peluncur.Sudut.CornerRadius = UDim.new(0,16)
-	s.peluncur.AnchorPoint = Vector2.new(0,1)
+	end)
 	s.peluncur.Visible = s.ikonAktif
-	garis(s.peluncur, C.logam, 0, 2)
 
 	s.panel = kotak(s.aman, "PanelHP", nil, nil, OFFSET(LEBAR_PENUH, TINGGI_PENUH))
 	s.panel.Visible, s.panel.Active = false, true

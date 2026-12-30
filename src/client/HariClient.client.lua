@@ -237,7 +237,8 @@ local function perbarui()
 	progres.Visible = (fase == "Buka" or fase == "Tutup") and t ~= nil and not panelBuka
 		and not (panelHP and panelHP.Visible) -- jangan tergambar di atas HP
 	skalaProgres.Scale = math.min(1, ukuran.X / 900 + .25)
-	progres.Position = UDim2.new(0, 10, melayani and .36 or .5, 0)
+	-- Layar pendek: naikkan sedikit supaya tidak tertimpa tombol HP di kiri bawah.
+	progres.Position = UDim2.new(0, 10, melayani and .36 or (ukuran.Y < 520 and .3 or .5), 0)
 	-- Saat melayani di layar lebar, pill hari dan jam pindah ke kiri: kartu di bawahnya.
 	local cuaca = player.PlayerGui:FindFirstChild("CuacaGui")
 	local pill = melayani and cuaca and cuaca:FindFirstChild("PillJam")
