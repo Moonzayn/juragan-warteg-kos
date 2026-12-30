@@ -824,3 +824,23 @@ Belum terverifikasi:
 - Tombol "Buka Kardus & Pasang" (T) di kardus; pemasangan diuji lewat tombol di mode Atur Warung.
 - Duduk di Meja 1 yang diputar; memindahkan kulkas, papan menu, pot, dan papan nama di Studio.
 - Lima barang belian lain (Dispenser, Rice Cooker, Toples, Wastafel, Tanaman) belum dipasang di Studio.
+
+## Laporan 30 Des 2026 (sore): tombol HP, Kabar Pasar, Harga Jual
+
+Yang dibuat (atas permintaan 30 Des, 14.22):
+- Tombol "Stok · n" jadi ponsel mini: layar berisi ikon aplikasi, tulisan STOK/PAKET/HP, lencana jumlah.
+- "Pasar hari ini" jadi kartu Kabar Pasar: satu kotak per bahan, panah merah (naik) atau hijau (turun),
+  dan tombol ke Harga Jual.
+- Harga Jual jadi kartu makanan besar berwajah pelanggan. Diketuk: lembar dengan tombol − / + besar,
+  meteran empat warna, tombol cepat Murah / Pas / Mahal, dan untung per porsi.
+
+Hasil tes:
+- Luring: simulasi server 281 lulus + 3 gagal lama; uji HP 166 lulus (termasuk Harga Jual baru);
+  153 kombinasi layout lulus.
+- Studio: tiga skrip (HudHandphone, PasokServer, HariClient) terpasang dan hash cocok.
+
+Belum terverifikasi:
+- Tampilan dan ketukan di Play Studio (playtest milik pemain sedang berjalan saat dipasang).
+- 9 perabot 3D belum masuk place: unggah butuh folder
+  `C:\Users\antsz\Downloads\Juragan-Perabot` diizinkan di Assistant Settings -> MCP Permissions ->
+  Local file access. File sudah disalin ke folder itu.
