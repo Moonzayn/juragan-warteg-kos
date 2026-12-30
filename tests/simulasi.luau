@@ -163,6 +163,11 @@ local function dunia(opsi)
 		local kos = baru("Model", "KosModul1", ws); local b = baru("Part", "Body", kos); b.CFrame = CFrame.new(45, 0, 25); b.Size = v3(16, 10, 16)
 	end
 
+	-- DataStore tiruan, dipakai bila PlaceId bukan 0.
+	local gudang = {isi = opsi.Tersimpan}
+	rawset(L("DataStoreService"), "GetDataStore", function()
+		return {GetAsync = function() return gudang.isi end, UpdateAsync = function(_, _, f) gudang.isi = f(gudang.isi) end}
+	end)
 	local remotes = {}
 	local pesan = {}
 	local lingkungan
@@ -190,7 +195,7 @@ local function dunia(opsi)
 			local benih = 1
 			return {NextInteger = function(_, x, y) benih = (benih * 1103515245 + 12345) % 2147483648; return x + math.floor(benih / 65536) % (y - x + 1) end}
 		end}, Vector3 = Vector3, Color3 = {fromRGB = function() return {} end}, CFrame = CFrame, Instance = tiruanInstance, Enum = enum, os = jam, workspace = ws,
-		game = {PlaceId = 0, GetService = function(_, n) return L(n) end, BindToClose = function() end},
+		game = {PlaceId = opsi.PlaceId or 0, GetService = function(_, n) return L(n) end, BindToClose = function() end},
 		warn = function(...) if not opsi.RuteGagal then print("WARN", ...) end end,
 		print = function() end,
 		require = function(m) if simpan[m.Name] == nil then simpan[m.Name] = muat(m.Name)() end; return simpan[m.Name] end,
@@ -199,6 +204,7 @@ local function dunia(opsi)
 	local R = rs.MelayaniRemotes
 	return {
 		Modul = function(n) if simpan[n] == nil then simpan[n] = muat(n)() end return simpan[n] end,
+		Tersimpan = function() return gudang.isi end,
 		Sss = sss, Jalur = simpan.JalurNPC, Data = simpan.DataService, Pemain = pemain, Pesan = pesan, Ws = ws, Tipe = simpan.TipePelanggan, Cuaca = cuaca, Lighting = L("Lighting"),
 		Stok = function(n) sss.StokWarteg:Invoke("tambah", {[n] = 10}) end,
 		BacaStok = function() return sss.StokWarteg:Invoke("baca") end,
@@ -906,6 +912,26 @@ do
 	local p = {Mentah = {Beras = 2}, Tungku = {}}
 	Dapur.masak(p, "NasiPutih", 100, 0.5)
 	cek(select(1, Dapur.keadaan(p.Tungku.T1, 116)) == "Matang" and select(1, Dapur.keadaan(p.Tungku.T1, 114)) == "Masak", "rice cooker: nasi matang 15 dtk")
+end
+
+do
+	print("\n== Simpanan data")
+	local d = dunia({Lama = 0, Map = true, PlaceId = 1})
+	local beli = d.Perabot()
+	d.Maju(2)
+	local data = d.Data.Get(d.Pemain)
+	data.Uang = 5000
+	cek(beli("beli", "Kipas") == true, "beli kipas pada data yang disimpan")
+	d.Data.Save(d.Pemain)
+	local isi = d.Tersimpan()
+	local hilang = {}
+	for kunci in data do if isi[kunci] == nil then table.insert(hilang, kunci) end end
+	cek(#hilang == 0, "semua kolom data pemain ikut disimpan " .. table.concat(hilang, ","))
+	local e = dunia({Lama = 0, Map = true, PlaceId = 1, Tersimpan = isi})
+	e.Perabot()
+	e.Maju(50)
+	cek(e.Data.Get(e.Pemain).Perabot.Kipas ~= nil and e.Data.Get(e.Pemain).Uang == 4650, "masuk lagi: perabot dan saldo tetap")
+	cek(e.Ws.PerabotWarteg.Kipas ~= nil, "masuk lagi: kipas terpasang kembali")
 end
 
 print(gagal == 0 and "\nSEMUA LULUS" or "\n" .. gagal .. " GAGAL")

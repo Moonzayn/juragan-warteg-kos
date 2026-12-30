@@ -449,6 +449,7 @@ local function snapshot(d)
 		Reputasi = d.Reputasi, Upgrades = table.clone(d.Upgrades),
 		TotalEarned = d.TotalEarned, LastDaily = d.LastDaily, HutangStok = d.HutangStok,
 		Pasok = d.Pasok, Hari = d.Hari, Langganan = d.Langganan, Tutorial = d.Tutorial,
+		Perabot = d.Perabot,
 	}
 end
 
