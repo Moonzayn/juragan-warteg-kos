@@ -262,13 +262,14 @@ local function posisiDapur()
 	local titik = workspace:FindFirstChild("WartegPoints")
 	local khusus = titik and titik:FindFirstChild("Dapur")
 	if khusus then return khusus.Position end
-	local kompor = workspace:FindFirstChild("JW_Kompor", true)
-	if kompor then
-		local pos = kompor:IsA("Model") and kompor:GetPivot().Position or kompor.Position
-		return pos + Vector3.new(0, 1, 0)
+	-- Kompor dua tungku di dapur belakang warung, bukan kompor hiasan di gerobak.
+	for _, benda in workspace:GetDescendants() do
+		if benda.Name:match("^KomporPanci") and (benda:IsA("Model") or benda:IsA("BasePart")) then
+			return benda:GetPivot().Position
+		end
 	end
 	local zona = titik and titik:FindFirstChild("ZoneMelayani")
-	return zona and zona.Position + Vector3.new(-6, 1, 0) or Vector3.new(0, 4, 0)
+	return zona and zona.Position + Vector3.new(10, 2, -2.5) or Vector3.new(0, 4, 0)
 end
 
 local titikDapur = Instance.new("Part")

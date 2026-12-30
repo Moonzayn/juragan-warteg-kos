@@ -145,7 +145,7 @@ local LANGKAH = {
 	{Judul = "Masak di dapur",
 		Isi = function()
 			if prompt("Terima Barang") then return "Kurir sudah sampai. Terima barangnya (" .. tekan("R") .. ")." end
-			return "Ke kompor, " .. tekan("G") .. ", pilih lauk. Angkat saat matang supaya tidak gosong."
+			return "Ke kompor di dapur belakang, " .. tekan("G") .. ", pilih lauk. Angkat saat matang supaya tidak gosong."
 		end,
 		Selesai = function() return masak end,
 		Tempat = function() return prompt("Terima Barang") or prompt("Masak") end},
