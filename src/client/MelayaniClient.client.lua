@@ -129,7 +129,7 @@ logoScale.Parent = logo
 
 -- Pill uang mockup: koin + saldo + tombol + (membuka panel stok).
 local moneyFrame = Tema.Pill(layoutRoot, "SaldoMelayani", UDim2.fromOffset(246, 54), UDim2.new())
-local coinLabel = Tema.Label(moneyFrame, "Koin", "🪙", UDim2.fromOffset(44, 44), UDim2.fromOffset(8, 5), 30, true)
+local coinLabel = Tema.Label(moneyFrame, "Koin", "💰", UDim2.fromOffset(44, 44), UDim2.fromOffset(8, 5), 30, true)
 local moneyLabel = Tema.Label(moneyFrame, "Saldo", "Rp0", UDim2.new(1, -104, 1, 0), UDim2.fromOffset(54, 0), 28, true)
 moneyLabel.FontFace = Tema.Font.EkstraTebal
 moneyLabel.TextColor3 = C.TeksTerang
@@ -952,7 +952,7 @@ if levelValue then levelValue.Changed:Connect(refreshShop) end
 local moneyValue = leaderstats and leaderstats:WaitForChild("Uang", 10)
 local function refreshBalance()
 	moneyLabel.Text = Tema.Rupiah(moneyValue and moneyValue.Value or 0)
-	stockBalance.Text = "🪙 "..moneyLabel.Text.."  ·  KURSOR  ·  B / Esc tutup"
+	stockBalance.Text = "💰 "..moneyLabel.Text.."  ·  KURSOR  ·  B / Esc tutup"
 end
 if moneyValue then moneyValue.Changed:Connect(refreshBalance) end
 refreshBalance()

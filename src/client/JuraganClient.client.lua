@@ -35,7 +35,7 @@ logo.Position = UDim2.new(.5, 0, 0, 2)
 local logoScale = Instance.new("UIScale")
 logoScale.Parent = logo
 local money = Tema.Pill(hud,"UangPasif",UDim2.fromOffset(246,54),UDim2.fromOffset(16,16))
-local coinText = Tema.Label(money,"Koin","🪙",UDim2.fromOffset(44,44),UDim2.fromOffset(8,5),30,true)
+local coinText = Tema.Label(money,"Koin","💰",UDim2.fromOffset(44,44),UDim2.fromOffset(8,5),30,true)
 local cashText = Tema.Label(money,"Uang","Rp0",UDim2.new(1,-62,1,0),UDim2.fromOffset(54,0),28,true)
 cashText.FontFace = Tema.Font.EkstraTebal
 cashText.TextColor3 = C.TeksTerang
@@ -388,7 +388,7 @@ task.defer(resize)
 local function refresh(data)
 	state = data
 	local cash = Tema.Rupiah(data.Uang)
-	cashText.Text, panelMoney.Text = cash, "🪙 " .. cash
+	cashText.Text, panelMoney.Text = cash, "💰 " .. cash
 	passiveText.Visible = false -- penghasilan pasif dihapus
 	hudLevel.Text = string.format("Level %d  ·  %d/%d XP",data.Level,data.XP,data.XPNeeded)
 	reputationText.Text = string.format("Reputasi %d  ·  Rebirth %d",data.Reputasi,data.Rebirth)
