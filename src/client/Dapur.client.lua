@@ -77,7 +77,7 @@ sesuaikan()
 local kepala = kotak(panel, 0, 0, LEBAR, 58, HIJAU_TUA, 22)
 teks(kepala, 18, 6, 300, 28, "🍳 Dapur Juragan", 24, GADING, nil, true)
 teks(kepala, 20, 34, 340, 18, "Pilih menu, tunggu matang, lalu angkat", 13, hex("BFD8C6"))
-tombol(kepala, LEBAR - 52, 8, 42, 42, "✕", MERAH, PUTIH, function() panel.Visible = false end)
+tombol(kepala, LEBAR - 52, 8, 42, 42, "×", MERAH, PUTIH, function() panel.Visible = false end)
 local tungku = kotak(panel, 10, 66, LEBAR - 20, 164, GADING)
 tungku.BackgroundTransparency = 1
 local pesanDapur = teks(panel, 12, 232, LEBAR - 24, 24, "", 14, MERAH, Enum.TextXAlignment.Center)

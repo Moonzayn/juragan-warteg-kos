@@ -74,7 +74,8 @@ local function buatKardus(player, b, nomor)
 	Kendaraan.tulisan(p, Enum.NormalId.Front, "📦\n" .. b.Nama, Color3.fromRGB(56, 32, 14))
 	local bb = Instance.new("BillboardGui")
 	bb.Name, bb.Size, bb.StudsOffsetWorldSpace = "Nama", UDim2.fromOffset(170, 26), Vector3.new(0, sisi / 2 + 0.8, 0)
-	bb.MaxDistance, bb.LightInfluence = 60, 0
+	bb.MaxDistance, bb.LightInfluence = 28, 0
+	if nomor % 2 == 0 then bb.StudsOffsetWorldSpace += Vector3.new(0, 1.3, 0) end -- label bersebelahan tidak bertumpuk
 	local l = Instance.new("TextLabel")
 	l.Size, l.BackgroundColor3, l.TextColor3 = UDim2.fromScale(1, 1), Color3.fromRGB(255, 247, 230), Color3.fromRGB(43, 27, 16)
 	l.Text, l.Font, l.TextSize = "📦 " .. b.Nama, Enum.Font.GothamBold, 14

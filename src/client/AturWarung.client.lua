@@ -76,10 +76,10 @@ local aksi = buat("Frame", bawah, {Name = "Aksi", BackgroundTransparency = 1, Po
 buat("UIListLayout", aksi, {FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8),
 	HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder})
 local seperempat = UDim2.new(.25, -6, 1, 0)
-local tPutar = tombol(aksi, "Putar", "⟲ Putar", BIRU, seperempat)
+local tPutar = tombol(aksi, "Putar", "🔄 Putar", BIRU, seperempat)
 local tPasang = tombol(aksi, "Pasang", "✓ Pasang", HIJAU, seperempat)
-local tBatal = tombol(aksi, "Batal", "✕ Batal", MERAH, seperempat)
-local tBawaan = tombol(aksi, "Bawaan", "↺ Awal", hex("8A6A4A"), seperempat)
+local tBatal = tombol(aksi, "Batal", "× Batal", MERAH, seperempat)
+local tBawaan = tombol(aksi, "Bawaan", "🏠 Awal", hex("8A6A4A"), seperempat)
 local tSelesai = tombol(aksi, "Selesai", "Selesai", hex("7A4A24"), seperempat)
 tPutar.LayoutOrder, tPasang.LayoutOrder, tBatal.LayoutOrder, tBawaan.LayoutOrder, tSelesai.LayoutOrder = 1, 2, 3, 4, 5
 
@@ -121,14 +121,15 @@ end
 local function ukuranKotak(kunci, r)
 	local w, d = TL.ukuran(kunci, r)
 	if TL.OBJEK[kunci].Dinding then
-		-- Penanda dinding: balok tegak setinggi papan.
-		return Vector3.new(math.max(w, 0.6), 1.6, math.max(d, 0.6))
+		-- Penanda dinding: balok tegak, sedikit lebih tebal dari papannya supaya terlihat.
+		return Vector3.new(math.max(w, 1.4), 1.6, math.max(d, 1.4))
 	end
 	return Vector3.new(w - 0.1, 0.2, d - 0.1)
 end
 
 local function label(part, teks, tinggi)
-	local bb = buat("BillboardGui", part, {Name = "Nama", Size = UDim2.fromOffset(150, 22), AlwaysOnTop = true,
+	-- Label diangkat di atas barangnya (atap sedang disembunyikan).
+	local bb = buat("BillboardGui", part, {Name = "Nama", Size = UDim2.fromOffset(150, 22), LightInfluence = 0,
 		StudsOffsetWorldSpace = Vector3.new(0, tinggi, 0), MaxDistance = 300})
 	local l = buat("TextLabel", bb, {Size = UDim2.fromScale(1, 1), BackgroundColor3 = hex("2B1B10"),
 		BackgroundTransparency = 0.25, TextColor3 = hex("FFF7E6"), FontFace = Tema.Font.Tebal, TextSize = 12, Text = teks})
@@ -143,13 +144,16 @@ local function gambarPenanda()
 		if o.Status == "Terpasang" and kunci ~= pilih then
 			local p = kotakPenanda(kunci, ukuranKotak(kunci, o.r), Vector3.new(o.x, tinggiDari(kunci, o), o.z), KUNING,
 				pilih and 0.85 or 0.6)
-			if not pilih then label(p, TL.OBJEK[kunci].Nama, 1.2) end
+			if not pilih then
+				local info = TL.OBJEK[kunci]
+				label(p, info.Nama, info.Dinding and 1.8 or (info.Atas and 2.6 or 4.6))
+			end
 		end
 	end
 	if not pilih then return end
 	local alas = kotakPenanda("Usulan", ukuranKotak(pilih, posisi.r), Vector3.zero, HIJAU, 0.45)
 	alas.CanQuery = false
-	label(alas, TL.OBJEK[pilih].Nama, 2)
+	label(alas, TL.OBJEK[pilih].Nama, 5.6)
 	local model
 	local folder = ReplicatedStorage:FindFirstChild("PratinjauPerabot")
 	local sumber = folder and folder:FindFirstChild(pilih)
@@ -237,8 +241,9 @@ local function aturKamera()
 	local layar = kamera.ViewportSize
 	if layar.Y <= 0 then return end
 	local setengah = math.tan(math.rad(kamera.FieldOfView) / 2)
-	local jarak = math.max(24 / (setengah * layar.X / layar.Y), 24 / setengah) * 1.08
-	local pusat = Vector3.new(-17, 0, 2.5)
+	local jarak = math.max(24 / (setengah * layar.X / layar.Y), 24 / setengah) * 1.16
+	-- Pusat digeser ke depan supaya gerobak tidak tertutup tombol bawah.
+	local pusat = Vector3.new(-17, 0, 5)
 	kamera.CameraType = Enum.CameraType.Scriptable
 	kamera.CFrame = CFrame.lookAt(pusat + Vector3.new(0, 48, 22).Unit * jarak, pusat)
 end
@@ -416,7 +421,7 @@ local yakinBawaan = 0
 tBawaan.Activated:Connect(function()
 	if os.clock() - yakinBawaan > 3 then
 		yakinBawaan = os.clock()
-		petunjuk.Text = "Ketuk ↺ Awal sekali lagi: semua barang bawaan kembali ke tempat semula."
+		petunjuk.Text = "Ketuk 🏠 Awal sekali lagi: semua barang bawaan kembali ke tempat semula."
 		return
 	end
 	yakinBawaan = 0

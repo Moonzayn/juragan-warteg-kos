@@ -173,7 +173,7 @@ local function gambar()
 			b.F.BackgroundColor3 = latarBaris
 		end
 		b.Cek.BackgroundColor3 = item.Status == "selesai" and CERAH or item.Status == "salah" and MERAH or GADING
-		b.Tanda.Text = item.Status == "selesai" and "✓" or item.Status == "salah" and "✕" or ""
+		b.Tanda.Text = item.Status == "selesai" and "✓" or item.Status == "salah" and "×" or ""
 		local w = WARNA_LAUK[item.Kunci]
 		if w then
 			b.Gradasi.Color = ColorSequence.new(hex(w[1]), hex(w[2]))

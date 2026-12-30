@@ -238,6 +238,13 @@ local function perbarui()
 		and not (panelHP and panelHP.Visible) -- jangan tergambar di atas HP
 	skalaProgres.Scale = math.min(1, ukuran.X / 900 + .25)
 	progres.Position = UDim2.new(0, 10, melayani and .36 or .5, 0)
+	-- Saat melayani di layar lebar, pill hari dan jam pindah ke kiri: kartu di bawahnya.
+	local cuaca = player.PlayerGui:FindFirstChild("CuacaGui")
+	local pill = melayani and cuaca and cuaca:FindFirstChild("PillJam")
+	if pill and pill.Position.X.Scale == 0 then
+		local bawahPill = pill.AbsolutePosition.Y + pill.AbsoluteSize.Y + 10 - progres.Parent.AbsolutePosition.Y
+		progres.Position = UDim2.fromOffset(10, math.max(ukuran.Y * .36, bawahPill))
+	end
 	-- Layar pendek saat melayani: satu baris di bawah uang, supaya baki tidak tertutup.
 	local satuBaris = melayani and ukuran.Y < 450
 	progres.Size = satuBaris and UDim2.fromOffset(340, 28) or UDim2.fromOffset(240, 142)
