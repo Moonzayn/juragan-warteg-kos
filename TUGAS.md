@@ -725,3 +725,33 @@ Hasil tes (place versi 76):
 Belum terverifikasi:
 - HP asli atau emulator perangkat.
 - Kartu yang terpotong separuh di ujung daftar kadang tampil tanpa latar putih (juga terjadi pada tampilan lama).
+
+## Laporan 30 Des 2026: uang diperketat dan masak pindah ke dapur belakang
+
+Masak:
+- Prompt "Masak" (tombol G) sekarang di kompor dua tungku dapur belakang (KomporPanci di atas Meja Dapur), bukan di gerobak.
+- Penyebabnya: server mengambil JW_Kompor pertama yang ditemukan, yaitu kompor hiasan gerobak.
+- Bentuk gerobak dan tata letak warung tidak diubah; jalur ke kompor belakang sudah lega.
+
+Uang (lama -> baru):
+- Modal awal Rp500 -> Rp200.
+- Harga bahan naik kira-kira 2x (modal 40-66% dari harga jual).
+- Ongkir: Grosir 5 -> 10 (gratis mulai 400), Pasar 8 -> 15 (gratis mulai 500), Kilat 16 -> 30.
+- Tip 35% -> 20%.
+- Biaya harian baru "Sewa, Gas & Listrik" = Rp40 + Rp10 x level, ditagih saat tutup buku hanya bila warung dibuka.
+  Saldo kurang: sisanya jadi utang yang dipotong dari pendapatan berikutnya.
+- Bonus naik level 250 x level -> 20 x level. Hadiah harian 500 + 150 x level -> 20 + 10 x level.
+- Hadiah langganan 100 / 250 -> 30 / 60. Bonus target 25% -> 10%.
+- Harga jual menu dan harga upgrade tidak diubah.
+
+Hasil tes:
+- Luring: 228 lulus, 3 gagal lama (jarak dan putaran antrean NPC, sudah gagal sebelum perubahan ini).
+  Uji HP dan 153 kombinasi layout lulus.
+- Studio: prompt di kompor belakang membuka panel Dapur; Tumis Kangkung dimasak dan diangkat (stok 0 -> 12);
+  pesanan Tempe memotong Rp88; tutup buku menagih Rp80 (level 4) dan tampil di ringkasan.
+
+Belum terverifikasi:
+- Rasa "susah cari uang" selama beberapa hari main penuh. Angka baru hanya dihitung dan diuji otomatis.
+- Kasus utang hanya diuji luring.
+- HP asli / emulator untuk baris ringkasan yang baru.
+- Saldo tes lama (sekitar Rp153.900) belum di-reset.
