@@ -677,6 +677,6 @@ Cara membuka: di Studio, Assistant Settings → MCP Permissions → Local file a
 2. Tampilan dengan gambar `ikon/` dan `ui/` asli, dan kemiripan akhirnya dengan mockup.
 3. Papan gerobak masih teks SurfaceGui, **belum Decal** dari `gerobak/` (menunggu ID gambar).
 4. Baris pesan di judul HP pada landscape pendek belum dilihat.
-5. Penolakan batal setelah kurir berangkat hanya diuji di tes luring.
+5. Batas 15 detik diperiksa server di kode (`KatalogPasok.BATAL_DETIK`), tetapi penolakannya baru diuji di tes luring untuk keadaan kurir sudah berangkat, belum di Studio.
 
 Catatan: playtest menurunkan reputasi akun tes dan menambah beberapa review bintang 1.
