@@ -256,6 +256,7 @@ local pemilik = nil -- pelayan terakhir: meja kotor tetap tanggungannya setelah 
 local queue = {}
 local perjalanan = {} -- pelanggan yang masih berjalan menuju antrean
 local Perabot = require(game:GetService("ReplicatedStorage"):WaitForChild("KatalogPerabot"))
+local Harga = require(ServerScriptService:WaitForChild("HargaWarung"))
 -- Efek perabot milik pemilik warung (satu warung satu pemain).
 local function efekPerabot()
 	local p = Players:GetPlayers()[1]
@@ -460,6 +461,8 @@ local MINUMAN = {
 	TehHangat = {Nama = "Teh Hangat", Harga = 2, Bahan = {"Teh", "Gula"}},
 	Kopi = {Nama = "Kopi", Harga = 4, Bahan = {"Gula"}},
 }
+for id, info in CONFIG.MENU do Harga.daftar(id, info.Nama, info.Harga, nil, info.Level) end
+for id, info in MINUMAN do Harga.daftar(id, info.Nama, info.Harga, info.Bahan) end
 
 local function gudang(player)
 	local d = player and DataService.Get(player)
@@ -489,19 +492,19 @@ local function buatBon(customer)
 	local items, nilai = {}, 0
 	local function tambah(nama, status)
 		table.insert(items, {Kunci = nama, Nama = CONFIG.MENU[nama].Nama, Jumlah = 1,
-			Harga = hargaJual(data, CONFIG.MENU[nama].Harga), Status = status})
+			Harga = hargaJual(data, Harga.harga(data, nama)), Status = status})
 	end
 	for _, nama in ipairs(customer.Order) do
 		local selesai = customer.Taken[nama]
 		tambah(nama, selesai and "selesai" or ((stocks[nama] or 0) <= 0 and "habis" or "belum"))
-		nilai += CONFIG.MENU[nama].Harga
+		nilai += Harga.harga(data, nama)
 	end
 	for _, nama in ipairs(customer.WrongItems) do tambah(nama, "salah") end
 	local minum = customer.Minum and MINUMAN[customer.Minum]
 	if minum then
 		table.insert(items, {Kunci = "Minum", Nama = minum.Nama, Jumlah = 1,
-			Harga = hargaJual(data, minum.Harga), Status = "selesai"})
-		nilai += minum.Harga
+			Harga = hargaJual(data, Harga.harga(data, customer.Minum)), Status = "selesai"})
+		nilai += Harga.harga(data, customer.Minum)
 	end
 	local subtotal = hargaJual(data, nilai)
 	local pengali = pemilik and DataService.MoneyMultiplier(pemilik) or 1
@@ -617,11 +620,14 @@ local function aturBar(customer, fase, lama)
 end
 
 local tolakMejaPenuh -- diisi setelah leaveNPC ada
+local tolakKemahalan -- idem
+local KEMAHALAN = {"Waduh, kemahalan. Nggak jadi deh.", "Harganya segitu? Saya cari warteg lain aja.", "Mahal amat, Juragan. Batal ya."}
 
 local function mulaiDilayani(customer)
 	if customer.FrontSince or customer.Done then return end
 	-- Makan di tempat: harus ada meja kosong bersih sebelum memesan.
 	if not customer.Bungkus and not customer.Kursi and tolakMejaPenuh(customer) then return end
+	if tolakKemahalan(customer) then return end
 	-- Kesabaran & tip dihitung sejak pelanggan sampai di depan etalase.
 	-- Hujan: pelanggan lebih sabar (+30%).
 	local sabar = CONFIG.PATIENCE_SECONDS * Tipe.DAFTAR[customer.Tipe].Sabar
@@ -1183,7 +1189,7 @@ function catatMejaPenuh(customer, adaKotor)
 end
 
 -- Satu kejadian nyata per pelanggan, dipakai PasokServer untuk membuat ulasan.
-local function catatKejadian(player, customer, lama, pergi)
+local function catatKejadian(player, customer, lama, pergi, mahal)
 	if not player then return end
 	local menuNama, kurang, habis = {}, 0, false
 	for _, name in ipairs(customer.Order) do
@@ -1199,7 +1205,30 @@ local function catatKejadian(player, customer, lama, pergi)
 		Rasio = math.clamp(lama / (customer.Patience or CONFIG.PATIENCE_SECONDS), 0, 1),
 		LambatKasir = not pergi and customer.LengkapSejak ~= nil and os.clock() - customer.LengkapSejak > 6,
 		MejaKotor = false, -- dicatat terpisah oleh catatMejaPenuh
+		Mahal = mahal == true,
 	})
+end
+
+-- Harga dibandingkan dengan harga wajar hari itu; kemahalan bisa batal beli.
+function tolakKemahalan(customer)
+	local data = pemilik and pemilik.Parent and DataService.Get(pemilik)
+	if not data then return false end
+	local pesanan = table.clone(customer.Order)
+	if customer.Minum then table.insert(pesanan, customer.Minum) end
+	local reaksi = Harga.reaksi(Harga.rasio(data, pesanan, data.HariPasar))
+	customer.PengaliHarga = reaksi.Tip
+	if reaksi.Pergi <= 0 or math.random() >= reaksi.Pergi then return false end
+	ucap(customer, KEMAHALAN[math.random(1, #KEMAHALAN)])
+	statHari.PergiAntre += 1
+	DataService.AddReputation(pemilik, -1)
+	notify(pemilik, "Pelanggan batal beli: harganya kemahalan. Cek HP > Harga Jual.", "Error")
+	catatKejadian(pemilik, customer, 0, true, true)
+	if customer.Kursi then meja:Selesai(customer.Kursi) customer.Kursi = nil end
+	leaveNPC(customer, false)
+	local index = table.find(queue, customer)
+	if index then table.remove(queue, index) end
+	shiftQueue()
+	return true
 end
 
 PickItem.OnServerEvent:Connect(function(player, itemName, customerId)
@@ -1267,7 +1296,7 @@ ServeOrder.OnServerEvent:Connect(function(player, customerId)
 	local nilaiSesuai, jumlahSesuai, jumlahKurang = 0, 0, 0
 	for _, itemName in ipairs(customer.Order) do
 		if customer.Taken[itemName] then
-			nilaiSesuai += CONFIG.MENU[itemName].Harga
+			nilaiSesuai += Harga.harga(data, itemName)
 			jumlahSesuai += 1
 		else
 			jumlahKurang += 1
@@ -1276,7 +1305,7 @@ ServeOrder.OnServerEvent:Connect(function(player, customerId)
 	-- Minuman yang bahannya habis sebelum disajikan dicoret dari bon.
 	if customer.Minum and not bahanCukup(player, customer.Minum) then customer.Minum = nil end
 	if customer.Minum then
-		nilaiSesuai += MINUMAN[customer.Minum].Harga
+		nilaiSesuai += Harga.harga(data, customer.Minum)
 		local g = gudang(player)
 		if g then
 			for _, b in ipairs(MINUMAN[customer.Minum].Bahan) do g[b] = math.max(0, (g[b] or 0) - 1) end
@@ -1290,7 +1319,7 @@ ServeOrder.OnServerEvent:Connect(function(player, customerId)
 	-- Potongan: item salah = harga item + denda tetap; item kurang = denda kurang.
 	local potongan = jumlahKurang * CONFIG.DENDA_ITEM_KURANG
 	for _, itemName in ipairs(customer.WrongItems) do
-		potongan += CONFIG.MENU[itemName].Harga + CONFIG.DENDA_ITEM_SALAH
+		potongan += Harga.harga(data, itemName) + CONFIG.DENDA_ITEM_SALAH
 	end
 	local sempurna = jumlahKurang == 0 and customer.Wrong == 0
 	local speedRatio = math.clamp(1 - elapsed / (customer.Patience or CONFIG.PATIENCE_SECONDS), 0, 1)
@@ -1301,7 +1330,7 @@ ServeOrder.OnServerEvent:Connect(function(player, customerId)
 		tip = math.floor(subtotal * 0.2 * speedRatio * tipBonus * (player:GetAttribute("PengaliTip") or 1) * setia)
 	end
 	local perabot = Perabot.efek(data.Perabot, nil, data.TataLetak)
-	tip = math.floor(tip * (1 + perabot.Tip))
+	tip = math.floor(tip * (1 + perabot.Tip) * (customer.PengaliHarga or 1))
 	-- Kerupuk ikut terjual bila pesanan sempurna.
 	local dasar = math.max(0, subtotal - potongan) + (sempurna and perabot.Kerupuk or 0)
 	local payment = math.floor((dasar + tip) * DataService.MoneyMultiplier(player) + 0.5)
@@ -1310,6 +1339,7 @@ ServeOrder.OnServerEvent:Connect(function(player, customerId)
 	local bersih = DataService.AddMoney(player, payment)
 	DataService.AddXP(player, xpGain)
 	DataService.AddReputation(player, sempurna and 1 or -1)
+	if sempurna and customer.PengaliHarga and customer.PengaliHarga > 1 then DataService.AddReputation(player, 1) end -- murah hati
 	if customer.Langganan then
 		local kali = Langganan.CatatDilayani(data, customer.Langganan.Id)
 		notify(player, string.format("%s (langganan), kunjungan ke-%d", customer.Langganan.Nama, kali), "Success")
@@ -1599,6 +1629,7 @@ do
 				Tingkat = Hari.tingkatBaru(d.Hari and d.Hari.Tingkat, hasil.Semua),
 				Kemarin = {Dilayani = statHari.Dilayani, Berhasil = hasil.Semua, Review = bintang, JumlahUlasan = jumlahUlasan},
 			}
+			d.HariPasar += 1
 			task.spawn(DataService.Save, juragan)
 		end
 		local teks = HttpService:JSONEncode(data)

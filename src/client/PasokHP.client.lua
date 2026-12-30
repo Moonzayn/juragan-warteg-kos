@@ -176,7 +176,9 @@ local function daftarStok(d)
 		local info = b.Satuan .. ": " .. table.concat(porsi, " / ")
 		if dikirim[b.Id] then info ..= "\nSedang dikirim: " .. dikirim[b.Id] end
 		local mentah = b.Hasil and d.Mentah and d.Mentah[b.Id] or 0
-		table.insert(daftar, {Id = b.Id, Nama = b.Nama, Harga = b.Harga, Satuan = b.Satuan,
+		local faktor = K.pasar(d.Hari)[b.Id] or 1
+		table.insert(daftar, {Id = b.Id, Nama = b.Nama, Harga = K.hargaSatuan(b.Id, d.Hari), Satuan = b.Satuan,
+			Ubah = math.floor((faktor - 1) * 100 + 0.5),
 			Jumlah = terkecil, BatasRendah = K.MENIPIS, StokTeks = stokTeks, Info = info,
 			Mentah = mentah > 0 and (mentah .. " bahan mentah siap dimasak di kompor") or nil,
 			Cari = table.concat(porsi, " ")})
@@ -218,6 +220,7 @@ local function pasang(d)
 	end
 	cekMenipis(d)
 	HP.SetSaldo(d.Uang)
+	HP.SetHarga(d.Harga, d.KabarPasar, d.Hari)
 	HP.SetStok(daftar, total)
 	HP.SetPesanan(d.Pesanan or {})
 	HP.SetReview(d.Ulasan or {}, d.Rating)
@@ -328,6 +331,7 @@ HP.Init({
 	OnBatalPesanan = function(id) return kirim("batal", id) end,
 	OnBeliPerabot = function(id) return beliPerabot(id) end,
 	OnAturPerabot = function(id) aturPerabot(id) end,
+	OnAturHarga = function(id, harga) return Aksi:InvokeServer("harga", id, harga) end, -- tanpa kunci transaksi: boleh ditekan beruntun
 	Pratinjau = function(id) return pratinjauPerabot(id) end,
 	OnTerimaBarang = function(id) return kirim("terima", id) end,
 })

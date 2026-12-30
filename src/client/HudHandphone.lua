@@ -27,7 +27,8 @@ local C = {
 local FONT, SEDANG, TEBAL, JUDUL = F.Isi, F.Sedang, F.Tebal, F.Tebal
 local OFFSET, UKURAN = UDim2.fromOffset, UDim2.new
 local TAB = {"Stok", "Pesanan", "Review", "Akun"}
-local DI_LUAR_PASOK = {Beranda = true, Toko = true} -- halaman tanpa navigasi Pasok W
+local BIRU_JUAL = Color3.fromRGB(46, 116, 196)
+local DI_LUAR_PASOK = {Beranda = true, Toko = true, Harga = true} -- halaman tanpa navigasi Pasok W
 local JINGGA = hex("E9782F")
 local LEBAR_PENUH, TINGGI_PENUH, BEZEL = 400, 820, 10
 local EMOJI = {
@@ -271,7 +272,7 @@ end
 
 local function hitung()
 	if not next(s.tas) then return nil, "Keranjang masih kosong." end
-	if s.k then return s.k.hitung(table.clone(s.tas), s.pemasok) end
+	if s.k then return s.k.hitung(table.clone(s.tas), s.pemasok, s.hariPasar) end
 	local h = {Baris = {}, Subtotal = 0, Ongkir = 0, Diskon = 0}
 	for _, b in ipairs(s.stok) do
 		local n = s.tas[b.Id]
@@ -491,6 +492,11 @@ local function kartuBahan(b, faktor)
 	if info then teks(kiri, "Info", info, 12, C.abu) end
 	if b.Mentah then teks(kiri, "Mentah", b.Mentah, 12, C.hijau, true) end
 
+	local ubah_ = b.Ubah or 0
+	if ubah_ ~= 0 then
+		teks(kiri, "Pasar", ubah_ > 0 and ("▲ Harga naik " .. ubah_ .. "% hari ini") or ("▼ Lagi murah " .. -ubah_ .. "%"), 12,
+			ubah_ > 0 and C.rubi or C.hijau, true)
+	end
 	local aksi = kotak(kiri, "Aksi", nil, nil, UKURAN(1,0,0,34))
 	local harga = math.floor(b.Harga * faktor + 0.5)
 	label(aksi, "Harga", rupiah(harga), 17, C.gelap, TEBAL, UKURAN(1,-112,1,0))
@@ -890,10 +896,16 @@ local function halamanBeranda()
 		Enum.TextXAlignment.Center)
 	kartuSaldo()
 	local rak = kotak(s.isi, "Aplikasi", nil, nil, UKURAN(1,0,0,108))
-	local pasok = ikonAplikasi(rak, "AppPasok", "Pasok W", C.hijau, 0.28, function() pindah("Stok", true) end)
+	local pasok = ikonAplikasi(rak, "AppPasok", "Pasok W", C.hijau, 0.18, function() pindah("Stok", true) end)
 	ikon(pasok, "keranjang", 38, C.putih, 17, 17)
-	local toko = ikonAplikasi(rak, "AppToko", "Lapak Perabot", JINGGA, 0.72, function() pindah("Toko", true) end)
+	local toko = ikonAplikasi(rak, "AppToko", "Lapak Perabot", JINGGA, 0.5, function() pindah("Toko", true) end)
 	label(toko, "Gambar", "🪑", 38, C.putih, TEBAL, UKURAN(1,0,1,0), nil, Enum.TextXAlignment.Center)
+	local jual = ikonAplikasi(rak, "AppHarga", "Harga Jual", BIRU_JUAL, 0.82, function() pindah("Harga", true) end)
+	label(jual, "Gambar", "🏷️", 38, C.putih, TEBAL, UKURAN(1,0,1,0), nil, Enum.TextXAlignment.Center)
+	if s.kabarPasar and s.kabarPasar ~= "" then
+		local k = kartu("KabarPasar", C.pucat)
+		teks(k, "Isi", "📈 Pasar hari ini: " .. s.kabarPasar, 14, C.tinta, true)
+	end
 	local paket, diantar = 0, 0
 	for _, o in ipairs(s.pesanan) do if o.Status == "Sampai" then paket += 1 end end
 	for _, b in ipairs(s.toko) do if b.Status == "Diantar" or b.Status == "Kardus" then diantar += 1 end end
@@ -993,7 +1005,43 @@ local function halamanToko()
 	end
 end
 
+local TINGKAT = {
+	Murah = {"Murah: tip & reputasi naik", "hijau"}, Wajar = {"Harga wajar", "hijau"},
+	Mahal = {"Agak mahal: sebagian batal", "rubi"}, Kemahalan = {"Kemahalan: banyak yang batal!", "rubi"},
+}
+
+local function halamanHarga()
+	local k = kartu("Panduan", C.mint)
+	teks(k, "Isi", "Atur harga tiap menu. Kalau harga bahan naik, harga wajar ikut naik.", 13, C.hijau, true)
+	if s.kabarPasar and s.kabarPasar ~= "" then
+		local p = kartu("KabarPasar", C.pucat)
+		teks(p, "Isi", "📈 Pasar hari ini: " .. s.kabarPasar, 14, C.tinta, true)
+	end
+	if #s.harga == 0 then teks(s.isi, "Kosong", "Memuat harga…", 14, C.abu) end
+	for _, m in ipairs(s.harga) do
+		local kiri, kanan = duaKolom(kartu("Menu_" .. m.Id), 128)
+		teks(kiri, "Nama", m.Nama, 15, C.tinta, true)
+		teks(kiri, "Modal", (m.Modal and ("Modal ±Rp" .. m.Modal .. " · ") or "") .. "wajar Rp" .. m.Wajar, 12, C.abu)
+		local t = TINGKAT[m.Tingkat] or TINGKAT.Wajar
+		teks(kiri, "Tingkat", t[1], 12, C[t[2]], true)
+		local baris = kotak(kanan, "Atur", nil, nil, UKURAN(1,0,0,34))
+		local function geser(d)
+			local baru = math.clamp(m.Harga + d, m.Min, m.Max)
+			if baru == m.Harga or not HP.OnAturHarga then return end
+			m.Harga = baru -- tampil langsung; server mengirim ulang angka yang sah
+			jadwalkan()
+			task.spawn(function() pcall(HP.OnAturHarga, m.Id, baru) end)
+		end
+		local kurang = tetap(tombol(baris, "Turun", "−", C.mint, C.hijau, function() geser(-1) end, 19), OFFSET(34,34))
+		local naik = tetap(tombol(baris, "Naik", "+", C.hijau, C.putih, function() geser(1) end, 19),
+			OFFSET(34,34), UKURAN(1,-34,0,0))
+		kurang.Sudut.CornerRadius, naik.Sudut.CornerRadius = UDim.new(1,0), UDim.new(1,0)
+		label(baris, "Harga", "Rp" .. m.Harga, 17, C.gelap, TEBAL, UKURAN(1,-68,1,0), OFFSET(34,0), Enum.TextXAlignment.Center)
+	end
+end
+
 local HALAMAN = {
+	Harga = halamanHarga,
 	Beranda = halamanBeranda, Toko = halamanToko,
 	Stok = halamanStok, Keranjang = halamanKeranjang, Pesanan = halamanPesanan,
 	Review = halamanReview, Akun = halamanAkun,
@@ -1154,6 +1202,7 @@ gambar = function()
 	s.tautan, s.tidakAda, s.kotakCari, s.saldoTeks, s.jamBesar = nil, nil, nil, nil, nil
 	table.clear(s.antar)
 	local app = s.halaman == "Toko" and {"Lapak Perabot", "Perabot untuk warteg", JINGGA, "🪑"}
+		or (s.halaman == "Harga" and {"Harga Jual", "Atur harga menumu", BIRU_JUAL, "🏷️"})
 		or (s.halaman == "Beranda" and {"HP Juragan", "Layar utama", C.gelap, "🏠"})
 		or {"Pasok W", "Belanja bahan warteg", C.hijau, ""}
 	s.merek.Text, s.moto.Text, s.logo.BackgroundColor3, s.logoEmoji.Text = app[1], app[2], app[3], app[4]
@@ -1370,7 +1419,7 @@ function HP.Init(opsi)
 	s = {
 		opsi = opsi, k = k, pemasok = opsi.Pemasok or "Pasar",
 		maks = math.clamp(angka(k and k.MAKS_JUMLAH or opsi.MaksJumlah or 99),1,99),
-		terbuka = false, halaman = "Beranda", toko = {}, antar = {}, utang = 0, posisi = {}, versi = 0, nomorKabar = 0, lebar = LEBAR_PENUH,
+		terbuka = false, halaman = "Beranda", toko = {}, harga = {}, antar = {}, utang = 0, posisi = {}, versi = 0, nomorKabar = 0, lebar = LEBAR_PENUH,
 		ikonAktif = opsi.TampilkanIkon ~= false, saldo = 0, tas = {}, stok = {}, indeks = {},
 		pesanan = {}, petaPesanan = {}, tuntas = {}, akun = {}, langganan = {},
 		review = {}, bintang = 0, navTombol = {}, pengatur = {}, jam = {}, kartuStok = {}, cari = "",
@@ -1378,6 +1427,7 @@ function HP.Init(opsi)
 	HP.OnCheckout, HP.OnTerimaBarang = opsi.OnCheckout, opsi.OnTerimaBarang
 	HP.OnBatalPesanan, HP.OnTampil = opsi.OnBatalPesanan, opsi.OnTampil
 	HP.OnBeliPerabot, HP.OnAturPerabot = opsi.OnBeliPerabot, opsi.OnAturPerabot
+	HP.OnAturHarga = opsi.OnAturHarga
 	rangka()
 	local waktu = 0
 	s.koneksi = RunService.Heartbeat:Connect(function(dt)
@@ -1509,6 +1559,15 @@ function HP.SetLangganan(daftar)
 	if s.laciTerbuka then gambarLaci() end
 end
 
+-- Harga jual per menu: {Id, Nama, Harga, Wajar, Min, Max, Modal, Tingkat}; kabar = perubahan harga bahan.
+function HP.SetHarga(daftar, kabar, hari)
+	s.hariPasar = hari
+	daftar = daftar or {}
+	if sama(s.harga, daftar) and s.kabarPasar == kabar then return end
+	s.harga, s.kabarPasar = salin(daftar), kabar
+	if s.halaman == "Harga" or s.halaman == "Beranda" then jadwalkan() end
+end
+
 -- Daftar barang Lapak Perabot: {Id, Nama, Harga, Efek, Ikon, Status = "Jual"|"Diantar"|"Kardus"|"Terpasang", Sisa}.
 function HP.SetToko(daftar, utang)
 	utang = angka(utang)
@@ -1529,6 +1588,7 @@ function HP.Hancurkan()
 	s.gui:Destroy()
 	s = nil
 	HP.OnTampil, HP.OnCheckout, HP.OnTerimaBarang, HP.OnBatalPesanan, HP.OnAturPerabot = nil, nil, nil, nil, nil
+	HP.OnAturHarga = nil
 end
 
 return HP

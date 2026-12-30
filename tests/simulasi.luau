@@ -379,6 +379,52 @@ do
 	end
 	print(string.format("  300 dtk game: total %.0f ms, puncak satu langkah %.1f ms (termasuk biaya API tiruan)", total * 1000, puncak * 1000))
 end
+print("\n== Harga pasar dan harga jual")
+do
+	math.randomseed(3)
+	local d = dunia({Jam = 12})
+	local aksi = d.Pasok()
+	d.Maju(3)
+	local K, H = d.Modul("KatalogPasok"), d.Modul("HargaWarung")
+	local data = d.Data.Get(d.Pemain)
+	data.Level = 6
+	cek(next(K.pasar(1)) == nil, "hari pertama harga normal")
+	local naik, turun, sama = 0, 0, true
+	for id, f in K.pasar(5) do
+		if f > 1 then naik += 1 else turun += 1 end
+		sama = sama and K.pasar(5)[id] == f
+	end
+	cek(naik >= 2 and naik <= 3 and turun >= 1 and turun <= 2 and sama, "hari lain: beberapa naik (" .. naik .. ") dan turun (" .. turun .. "), tetap dalam sehari")
+	data.HariPasar = 5
+	local mahal
+	for id, f in K.pasar(5) do if f > 1 then mahal = id end end
+	local h = K.hitung({[mahal] = 1}, "Pasar", 5)
+	cek(h.Subtotal == math.floor(K.PerId[mahal].Harga * K.pasar(5)[mahal] + 0.5) and h.Subtotal > K.PerId[mahal].Harga, "belanja memakai harga hari itu (" .. mahal .. " Rp" .. h.Subtotal .. ")")
+	local lauk
+	for nama in K.PerId[mahal].Hasil or {} do lauk = nama end
+	if lauk then cek(H.wajar(lauk, 5) > H.PerId[lauk].Dasar, "harga wajar ikut naik saat bahan naik") end
+	cek(aksi("harga", "AyamGoreng", 20) == true and data.HargaJual.AyamGoreng == 20, "harga jual disimpan server")
+	cek(aksi("harga", "AyamGoreng", 99) == false and aksi("harga", "AyamGoreng", 14.5) == false and aksi("harga", "Emas", 5) == false
+		and aksi("harga", "AyamGoreng", -1) == false and data.HargaJual.AyamGoreng == 20, "harga di luar batas atau aneh ditolak")
+	local ayam
+	for _, m in aksi("keadaan").Harga do if m.Id == "AyamGoreng" then ayam = m end end
+	cek(ayam and ayam.Harga == 20 and ayam.Wajar > 0 and ayam.Modal > 0 and ayam.Tingkat ~= "Wajar", "HP menerima harga, wajar, modal (" .. tostring(ayam and ayam.Tingkat) .. ")")
+	cek(H.reaksi(0.8).Tingkat == "Murah" and H.reaksi(1).Pergi == 0 and H.reaksi(1.3).Pergi > 0 and H.reaksi(1.6).Pergi > 0.6 and H.reaksi(1.6).Tip == 0, "kemahalan membuat batal, murah menambah tip")
+	-- Semua menu dipasang termahal: sebagian besar pelanggan batal begitu sampai depan.
+	data.HariPasar = 1
+	for _, m in H.DAFTAR do local _, atas = H.batas(m.Id); data.HargaJual[m.Id] = atas end
+	local rep, batal, lihat = data.Reputasi, 0, {}
+	d.Kirim("RequestStart")
+	for _ = 1, 1500 do
+		d.Maju(0.1)
+		for _, m in d.Pelanggan() do
+			local u = m:GetAttribute("Ucapan")
+			if u and not lihat[m] and (u:find("kemahalan") or u:find("warteg lain") or u:find("Mahal amat")) then lihat[m] = true; batal += 1 end
+		end
+		if not d.Pemain:GetAttribute("SedangMelayani") then d.Kirim("RequestStart") end
+	end
+	cek(batal >= 3 and data.Reputasi < rep, "harga termahal: " .. batal .. " pelanggan batal, reputasi turun")
+end
 print("\n== Pasok W")
 do
 	local d = dunia({Jam = 12})

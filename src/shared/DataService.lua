@@ -81,6 +81,8 @@ local function defaultData()
 		Langganan = {}, -- [id] = {Kunjungan, Absen, TerakhirDatang}, diisi MelayaniServer
 		Perabot = {}, -- [id barang] = waktu sampai, diisi PerabotServer
 		TataLetak = {}, -- [kunci] = {x, z, r}, diisi TataLetakServer
+		HargaJual = {}, -- [menu] = harga pilihan pemain, diisi HargaWarung
+		HariPasar = 1, -- menentukan harga bahan di pasar
 		Tutorial = false, -- true setelah petunjuk hari pertama selesai atau dilewati
 	}
 end
@@ -115,6 +117,17 @@ local function sanitize(raw)
 			end
 		end
 	end
+	if type(raw.HargaJual) == "table" then
+		local n = 0
+		for menu, harga in pairs(raw.HargaJual) do
+			harga = tonumber(harga)
+			if n < 40 and type(menu) == "string" and #menu <= 30 and harga and harga == harga then
+				result.HargaJual[menu] = math.clamp(math.floor(harga), 1, 100)
+				n += 1
+			end
+		end
+	end
+	result.HariPasar = math.clamp(math.floor(tonumber(raw.HariPasar) or 1), 1, 100000)
 	if type(raw.Pasok) == "table" then
 		local p = raw.Pasok
 		for i, pesanan in ipairs(type(p.Pesanan) == "table" and p.Pesanan or {}) do
@@ -460,7 +473,7 @@ local function snapshot(d)
 		Reputasi = d.Reputasi, Upgrades = table.clone(d.Upgrades),
 		TotalEarned = d.TotalEarned, LastDaily = d.LastDaily, HutangStok = d.HutangStok,
 		Pasok = d.Pasok, Hari = d.Hari, Langganan = d.Langganan, Tutorial = d.Tutorial,
-		Perabot = d.Perabot, TataLetak = d.TataLetak,
+		Perabot = d.Perabot, TataLetak = d.TataLetak, HargaJual = d.HargaJual, HariPasar = d.HariPasar,
 	}
 end
 

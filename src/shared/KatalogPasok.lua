@@ -40,8 +40,35 @@ K.PerId, K.PemasokId = {}, {}
 for _, b in K.BAHAN do K.PerId[b.Id] = b end
 for _, p in K.PEMASOK do K.PemasokId[p.Id] = p end
 
+-- ===== Harga pasar =====
+-- Tiap hari beberapa bahan naik atau turun. Ditentukan dari nomor hari saja,
+-- supaya server dan pratinjau client menghitung angka yang sama. Hari 1 normal.
+local NAIK = {1.2, 1.3, 1.45}
+local TURUN = {0.85, 0.9}
+function K.pasar(hari)
+	local faktor = {}
+	hari = math.floor(tonumber(hari) or 1)
+	if hari <= 1 then return faktor end
+	local urut = {}
+	for i, b in K.BAHAN do
+		local v = (hari * 1009 + i * 7919) % 2147483647
+		for _ = 1, 3 do v = (v * 48271) % 2147483647 end
+		urut[i] = {Id = b.Id, Acak = v}
+	end
+	table.sort(urut, function(a, b) return a.Acak < b.Acak end)
+	local naik, turun = 2 + urut[1].Acak % 2, 1 + urut[2].Acak % 2
+	for i = 1, naik do faktor[urut[i].Id] = NAIK[1 + urut[i].Acak % #NAIK] end
+	for i = naik + 1, naik + turun do faktor[urut[i].Id] = TURUN[1 + urut[i].Acak % #TURUN] end
+	return faktor
+end
+
+function K.hargaSatuan(idBahan, hari)
+	local b = K.PerId[idBahan]
+	return math.floor(b.Harga * (K.pasar(hari)[idBahan] or 1) + 0.5)
+end
+
 -- keranjang = {[idBahan] = jumlah}. Kembali nil, alasan bila tidak sah.
-function K.hitung(keranjang, idPemasok)
+function K.hitung(keranjang, idPemasok, hari)
 	local pemasok = type(idPemasok) == "string" and K.PemasokId[idPemasok]
 	if not pemasok or type(keranjang) ~= "table" then return nil, "Pesanan tidak sah." end
 	local jenis = 0
@@ -57,7 +84,7 @@ function K.hitung(keranjang, idPemasok)
 	for _, b in K.BAHAN do
 		local n = keranjang[b.Id]
 		if n then
-			local penuh = b.Harga * pemasok.Faktor * n
+			local penuh = K.hargaSatuan(b.Id, hari) * pemasok.Faktor * n
 			local potong = n >= 10 and 0.10 or (n >= 5 and 0.05 or 0)
 			local harga = math.floor(penuh * (1 - potong) + 0.5)
 			table.insert(baris, {Id = b.Id, Nama = b.Nama, Jumlah = n, Harga = harga})

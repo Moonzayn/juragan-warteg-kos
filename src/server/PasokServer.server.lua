@@ -68,6 +68,30 @@ local function terapkanRating(player, p)
 	return rating
 end
 
+local Harga = require(ServerScriptService:WaitForChild("HargaWarung"))
+
+-- Harga jual tiap menu yang sudah terbuka, dan kabar bahan yang naik/turun.
+local function daftarHarga(d)
+	local daftar, kabar = {}, {}
+	for _, m in Harga.DAFTAR do
+		if d.Level >= m.Level then
+			local bawah, atas = Harga.batas(m.Id)
+			local modal = Harga.modalPerPorsi(m.Id, d.HariPasar)
+			table.insert(daftar, {Id = m.Id, Nama = m.Nama, Harga = Harga.harga(d, m.Id), Min = bawah, Max = atas,
+				Wajar = math.floor(Harga.wajar(m.Id, d.HariPasar) + 0.5), Modal = modal and math.max(1, math.floor(modal + 0.5)),
+				Tingkat = Harga.reaksi(Harga.rasio(d, {m.Id}, d.HariPasar)).Tingkat})
+		end
+	end
+	local pasar = K.pasar(d.HariPasar)
+	for _, b in K.BAHAN do
+		local f = pasar[b.Id]
+		if f then
+			table.insert(kabar, b.Nama .. (f > 1 and " ▲" or " ▼") .. math.floor(math.abs(f - 1) * 100 + 0.5) .. "%")
+		end
+	end
+	return daftar, table.concat(kabar, ", ")
+end
+
 local function keadaan(player)
 	local p, d = pasokData(player)
 	if not p then return nil end
@@ -79,7 +103,9 @@ local function keadaan(player)
 			BisaBatal = o.Status == "Dikemas" and sekarang - o.Bayar < K.BATAL_DETIK})
 	end
 	local stok = stokWarteg:Invoke("baca")
+	local harga, kabarPasar = daftarHarga(d)
 	return {Uang = d.Uang, Pesanan = pesanan, Stok = stok, Bahan = p.Bahan,
+		Harga = harga, KabarPasar = kabarPasar, Hari = d.HariPasar,
 		Langganan = Langganan.Buku(d, stok, d.Level, sekarang),
 		Ulasan = p.Ulasan, Jumlah = p.Jumlah, Rating = terapkanRating(player, p), Aktif = aktif(p),
 		Mentah = p.Mentah, Tungku = p.Tungku, Sekarang = sekarang, Level = d.Level}
@@ -98,7 +124,7 @@ local function pesan(player, keranjang, idPemasok, idTx)
 	if s.tx[idTx] then return false, "Pesanan ini sudah diproses." end
 	if s.pesan and os.clock() - s.pesan < 2 then return false, "Tunggu sebentar." end
 	s.pesan = os.clock()
-	local hasil, alasan = K.hitung(keranjang, idPemasok)
+	local hasil, alasan = K.hitung(keranjang, idPemasok, d.HariPasar)
 	if not hasil then return false, alasan end
 	if aktif(p) >= K.MAKS_AKTIF then return false, "Maksimal " .. K.MAKS_AKTIF .. " pesanan aktif." end
 
@@ -462,6 +488,13 @@ Aksi.OnServerInvoke = function(player, aksi, a, b, c)
 	if aksi == "masak" then return masak(player, a) end
 	if aksi == "angkat" then return angkat(player, a) end
 	if aksi == "hp" then aturHP(player, a == true) return true end
+	if aksi == "harga" then
+		local _, d = pasokData(player)
+		if not d then return false, "Data belum termuat." end
+		local ok, alasan = Harga.atur(d, a, b)
+		kirim(player)
+		return ok, alasan
+	end
 	return false, "Aksi tidak dikenal."
 end
 

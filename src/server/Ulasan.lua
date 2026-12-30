@@ -6,9 +6,9 @@ Kejadian: {Nama, Menu={..}, Salah=n, Kurang=n, Rasio=0..1 (lama/kesabaran),
 ]]
 local U = {}
 -- Bobot penyebab menurut spesifikasi; yang terbesar menjadi label ulasan.
-local BOBOT = {Salah=24, Lama=22, Kurang=16, Habis=14, Meja=10, Kasir=7}
+local BOBOT = {Salah=24, Lama=22, Kurang=16, Habis=14, Meja=10, Kasir=7, Mahal=20}
 U.LABEL = {Salah="Salah ambil makanan", Lama="Lama antre/pelayanan", Kurang="Item kurang",
-	Habis="Stok habis", Meja="Meja kotor", Kasir="Kasir lambat", Bagus="Pelayanan bagus"}
+	Habis="Stok habis", Meja="Meja kotor", Kasir="Kasir lambat", Mahal="Harga kemahalan", Bagus="Pelayanan bagus"}
 
 local KOMENTAR = {
 	Salah = {
@@ -43,6 +43,10 @@ local KOMENTAR = {
 		"Pesanan benar, tapi antrenya lumayan bikin kesal.",
 		"Lauknya pas, pelayanannya masih bisa lebih gesit.",
 	},
+	Mahal = {
+		"Harganya bikin dompet kaget. Warteg rasa restoran!",
+		"{menu} semahal itu? Turunin dikit, Juragan.",
+	},
 	Bagus = {
 		"Cepat banget, pesanan tepat. Langganan tetap!",
 		"Pelayanan ramah, {menu}-nya pas. Mantap, Juragan.",
@@ -58,9 +62,10 @@ local function sebabUtama(k)
 	if k.Habis then nilai.Habis = BOBOT.Habis * 2 end
 	if k.MejaKotor then nilai.Meja = BOBOT.Meja * 2 end
 	if k.LambatKasir then nilai.Kasir = BOBOT.Kasir * 2 end
-	if k.Pergi or k.Rasio > 0.7 then nilai.Lama = BOBOT.Lama * (k.Pergi and 3 or 1) end
+	if k.Mahal then nilai.Mahal = 100 end
+	if k.Pergi and not k.Mahal or k.Rasio > 0.7 then nilai.Lama = BOBOT.Lama * (k.Pergi and 3 or 1) end
 	local terbaik, skor = nil, 0
-	for _, sebab in {"Salah", "Lama", "Kurang", "Habis", "Meja", "Kasir"} do
+	for _, sebab in {"Salah", "Lama", "Kurang", "Habis", "Meja", "Kasir", "Mahal"} do
 		if (nilai[sebab] or 0) > skor then terbaik, skor = sebab, nilai[sebab] end
 	end
 	local total = 0
