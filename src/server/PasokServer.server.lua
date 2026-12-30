@@ -372,7 +372,11 @@ local function pantauDapur(player, p, sekarang)
 	for nomor = 1, K.TUNGKU do
 		local isi = p.Tungku["T" .. nomor]
 		local tahap, sisa = Dapur.keadaan(isi, sekarang)
-		if isi then table.insert(tampil, {Nomor = nomor, Menu = isi.Menu, Tahap = tahap, Sisa = sisa}) end
+		if isi then
+			local resep = K.RESEP[isi.Menu]
+			table.insert(tampil, {Nomor = nomor, Menu = isi.Menu, Tahap = tahap, Sisa = sisa,
+				Total = tahap == "Masak" and (isi.Detik or resep and resep.Detik) or K.MATANG_DETIK})
+		end
 		local tanda = isi and (isi.Menu .. ":" .. tahap) or ""
 		if tahapTungku[player][nomor] ~= tanda then
 			tahapTungku[player][nomor] = tanda

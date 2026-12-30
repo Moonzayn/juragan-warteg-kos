@@ -70,6 +70,12 @@ local function tampilToast(pesan, jenis)
 		HP.Kabar(pesan, jenis == "Gagal")
 		return
 	end
+	local dapur = player.PlayerGui:FindFirstChild("DapurGui")
+	local panelDapur = dapur and dapur:FindFirstChild("Dapur")
+	if panelDapur and panelDapur.Visible then -- panel dapur menampilkannya sendiri
+		toast.Visible = false
+		return
+	end
 	toast.Text, toast.Visible = pesan, true
 	toast.BackgroundColor3 = Color3.fromHex(jenis == "Gagal" and "D83A2C" or "145643")
 	task.delay(4, function() if n == nomorToast then toast.Visible = false end end)
