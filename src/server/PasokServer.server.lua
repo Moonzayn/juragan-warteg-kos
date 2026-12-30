@@ -16,6 +16,7 @@ local Ulasan = require(ServerScriptService:WaitForChild("Ulasan"))
 local Dapur = require(ServerScriptService:WaitForChild("Dapur"))
 local Langganan = require(ServerScriptService:WaitForChild("Langganan"))
 local K = require(ReplicatedStorage:WaitForChild("KatalogPasok"))
+local Perabot = require(ReplicatedStorage:WaitForChild("KatalogPerabot"))
 local stokWarteg = ServerScriptService:WaitForChild("StokWarteg", 30)
 local kejadian = ServerScriptService:WaitForChild("KejadianPelanggan", 30)
 if not stokWarteg or not kejadian then warn("[PasokServer] MelayaniServer belum siap; Pasok W mati."); return end
@@ -299,7 +300,8 @@ local function masak(player, menu)
 	if not diDapur(player) then return false, "Dekati kompor dulu." end
 	local stok = stokWarteg:Invoke("baca")
 	if type(menu) ~= "string" or not stok[menu] or d.Level < stok[menu].Level then return false, "Resep belum terbuka." end
-	local nomor, alasan = Dapur.masak(p, menu, os.time())
+	local faktor = menu == "NasiPutih" and Perabot.efek(d.Perabot).Nasi or 1
+	local nomor, alasan = Dapur.masak(p, menu, os.time(), faktor)
 	if not nomor then return false, alasan end
 	task.spawn(DataService.Save, player)
 	kirim(player, "Memasak " .. stok[menu].Nama .. " di tungku " .. nomor .. ".", "Info")

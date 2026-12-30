@@ -22,14 +22,15 @@ end
 function D.keadaan(isi, sekarang)
 	local resep = isi and K.RESEP[isi.Menu]
 	if not resep then return "Kosong", 0 end
-	local lewat = sekarang - isi.Mulai
-	if lewat < resep.Detik then return "Masak", resep.Detik - lewat end
-	if lewat < resep.Detik + K.MATANG_DETIK then return "Matang", resep.Detik + K.MATANG_DETIK - lewat end
+	local lewat, detik = sekarang - isi.Mulai, isi.Detik or resep.Detik
+	if lewat < detik then return "Masak", detik - lewat end
+	if lewat < detik + K.MATANG_DETIK then return "Matang", detik + K.MATANG_DETIK - lewat end
 	return "Gosong", 0
 end
 
 -- Kembali nomor tungku, atau nil, alasan.
-function D.masak(p, menu, sekarang)
+-- faktor: pengali lama masak (rice cooker).
+function D.masak(p, menu, sekarang, faktor)
 	siapkan(p)
 	local resep = K.RESEP[menu]
 	if not resep then return nil, "Resep tidak dikenal." end
@@ -39,7 +40,8 @@ function D.masak(p, menu, sekarang)
 	for nomor = 1, K.TUNGKU do
 		if not p.Tungku["T" .. nomor] then
 			p.Mentah[resep.Bahan] -= 1
-			p.Tungku["T" .. nomor] = {Menu = menu, Mulai = sekarang}
+			p.Tungku["T" .. nomor] = {Menu = menu, Mulai = sekarang,
+				Detik = faktor and faktor ~= 1 and math.ceil(resep.Detik * faktor) or nil}
 			return nomor
 		end
 	end

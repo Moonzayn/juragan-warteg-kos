@@ -79,6 +79,7 @@ local function defaultData()
 		Pasok = {Pesanan = {}, Ulasan = {}, Jumlah = {0, 0, 0, 0, 0}}, -- diisi PasokServer
 		Hari = {Tingkat = 0}, -- target harian, diisi MelayaniServer
 		Langganan = {}, -- [id] = {Kunjungan, Absen, TerakhirDatang}, diisi MelayaniServer
+		Perabot = {}, -- [id barang] = waktu sampai, diisi PerabotServer
 		Tutorial = false, -- true setelah petunjuk hari pertama selesai atau dilewati
 	}
 end
@@ -94,6 +95,15 @@ local function sanitize(raw)
 	result.TotalEarned = roundMoney(raw.TotalEarned)
 	result.LastDaily = math.clamp(math.floor(tonumber(raw.LastDaily) or 0), 0, os.time())
 	result.HutangStok = roundMoney(raw.HutangStok)
+	if type(raw.Perabot) == "table" then
+		local n = 0
+		for id, tiba in pairs(raw.Perabot) do
+			if n < 40 and type(id) == "string" and #id <= 30 and type(tiba) == "number" then
+				result.Perabot[id] = math.floor(tiba)
+				n += 1
+			end
+		end
+	end
 	if type(raw.Pasok) == "table" then
 		local p = raw.Pasok
 		for i, pesanan in ipairs(type(p.Pesanan) == "table" and p.Pesanan or {}) do

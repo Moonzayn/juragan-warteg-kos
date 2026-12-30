@@ -88,41 +88,52 @@ function M.baru(opsi)
 	wadah.Name, wadah.Parent = "SajianMeja", opsi.Induk
 	self.wadah = wadah
 
-	local papan = papanMeja(opsi.MejaKursi)
-	local perPapan = {}
-	for index, titik in opsi.Titik do
-		local p = titik.CFrame.Position
-		local dekat, jarak
-		for _, b in papan do
-			local d = b.CFrame.Position - p
-			local j = d.X * d.X + d.Z * d.Z
-			if not jarak or j < jarak then dekat, jarak = b, j end
-		end
-		if jarak and jarak > 36 then dekat = nil end -- titik makan tanpa meja di dekatnya
-		local meja = dekat and perPapan[dekat]
-		if not meja then
-			meja = {nomor = #self.meja + 1, papan = dekat, kursi = {}}
-			table.insert(self.meja, meja)
-			if dekat then perPapan[dekat] = meja end
-		end
-		local alas, hadap
-		if dekat then
-			local lokal = dekat.CFrame:PointToObjectSpace(p)
-			local x = math.clamp(lokal.X, -(dekat.Size.X / 2 - 1.2), dekat.Size.X / 2 - 1.2)
-			local arah = lokal.Z >= 0 and 1 or -1
-			alas = dekat.CFrame * Vector3.new(x, dekat.Size.Y / 2, arah * (dekat.Size.Z / 2 - 0.65))
-			local tengah = dekat.CFrame * Vector3.new(x, dekat.Size.Y / 2, 0)
-			hadap = CFrame.lookAt(alas, tengah)
-		else
-			alas = p + titik.CFrame.LookVector * 1.6 + Vector3.new(0, 2.7, 0)
-			hadap = CFrame.lookAt(alas, alas + titik.CFrame.LookVector)
-		end
-		local kursi = {meja = meja, alas = hadap, model = {}}
-		self.kursi[index] = kursi
-		table.insert(meja.kursi, kursi)
-	end
+	self.perPapan = {}
+	for index, titik in opsi.Titik do self:_daftar(index, titik) end
 	for _, meja in self.meja do self:_prompt(meja) end
 	return self
+end
+
+-- Daftarkan satu titik makan ke meja terdekat (dibuat bila belum ada).
+function M:_daftar(index, titik)
+	local papan, perPapan = papanMeja(self.opsi.MejaKursi), self.perPapan
+	local p = titik.CFrame.Position
+	local dekat, jarak
+	for _, b in papan do
+		local d = b.CFrame.Position - p
+		local j = d.X * d.X + d.Z * d.Z
+		if not jarak or j < jarak then dekat, jarak = b, j end
+	end
+	if jarak and jarak > 36 then dekat = nil end -- titik makan tanpa meja di dekatnya
+	local meja = dekat and perPapan[dekat]
+	if not meja then
+		meja = {nomor = #self.meja + 1, papan = dekat, kursi = {}}
+		table.insert(self.meja, meja)
+		if dekat then perPapan[dekat] = meja end
+	end
+	local alas, hadap
+	if dekat then
+		local lokal = dekat.CFrame:PointToObjectSpace(p)
+		local x = math.clamp(lokal.X, -(dekat.Size.X / 2 - 1.2), dekat.Size.X / 2 - 1.2)
+		local arah = lokal.Z >= 0 and 1 or -1
+		alas = dekat.CFrame * Vector3.new(x, dekat.Size.Y / 2, arah * (dekat.Size.Z / 2 - 0.65))
+		local tengah = dekat.CFrame * Vector3.new(x, dekat.Size.Y / 2, 0)
+		hadap = CFrame.lookAt(alas, tengah)
+	else
+		alas = p + titik.CFrame.LookVector * 1.6 + Vector3.new(0, 2.7, 0)
+		hadap = CFrame.lookAt(alas, alas + titik.CFrame.LookVector)
+	end
+	local kursi = {meja = meja, alas = hadap, model = {}}
+	self.kursi[index] = kursi
+	table.insert(meja.kursi, kursi)
+	return kursi.meja
+end
+
+-- Meja baru yang dibeli saat permainan berjalan.
+function M:Tambah(index, titik)
+	if self.kursi[index] then return end
+	local meja = self:_daftar(index, titik)
+	if not meja.prompt then self:_prompt(meja) end
 end
 
 function M:_prompt(meja)

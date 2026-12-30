@@ -255,6 +255,14 @@ local activeServer = nil
 local pemilik = nil -- pelayan terakhir: meja kotor tetap tanggungannya setelah berhenti melayani
 local queue = {}
 local perjalanan = {} -- pelanggan yang masih berjalan menuju antrean
+local Perabot = require(game:GetService("ReplicatedStorage"):WaitForChild("KatalogPerabot"))
+-- Efek perabot milik pemilik warung (satu warung satu pemain).
+local function efekPerabot()
+	local p = Players:GetPlayers()[1]
+	local d = p and DataService.Get(p)
+	return Perabot.efek(d and d.Perabot)
+end
+
 local meja -- MejaWarteg: satu state per meja (dibuat setelah activeServer ada)
 local cooldowns = {}
 local savedOriginals = {}
@@ -617,7 +625,8 @@ local function mulaiDilayani(customer)
 	-- Kesabaran & tip dihitung sejak pelanggan sampai di depan etalase.
 	-- Hujan: pelanggan lebih sabar (+30%).
 	local sabar = CONFIG.PATIENCE_SECONDS * Tipe.DAFTAR[customer.Tipe].Sabar
-	customer.Patience = math.min(CONFIG.PATIENCE_MAX, math.floor(cuacaSaatIni() == "Hujan" and sabar * 1.3 or sabar))
+	customer.Patience = math.min(CONFIG.PATIENCE_MAX,
+		math.floor(cuacaSaatIni() == "Hujan" and sabar * 1.3 or sabar) + efekPerabot().Sabar)
 	customer.FrontSince = os.clock()
 	customer.FrontSinceServerTime = workspace:GetServerTimeNow()
 	aturBar(customer, "DILAYANI", customer.Patience)
@@ -685,6 +694,16 @@ meja = require(ServerScriptService:WaitForChild("MejaWarteg", 10)).baru({
 	Titik = eatPoints, MejaKursi = mejaKursi, Induk = workspace,
 	Aset = game:GetService("ServerStorage"):FindFirstChild("AsetWarteg3D2"),
 })
+-- Meja yang dibeli di Lapak Perabot menambah titik Eat6 dan seterusnya.
+local function daftarkanKursi(titik)
+	local nomor = tonumber(titik.Name:match("^Eat(%d+)$"))
+	if nomor and nomor > 5 and not eatPoints[nomor] then
+		eatPoints[nomor] = titik
+		meja:Tambah(nomor, titik)
+	end
+end
+points.ChildAdded:Connect(daftarkanKursi)
+for _, titik in points:GetChildren() do daftarkanKursi(titik) end
 
 local catatMejaPenuh -- diisi setelah kejadianPelanggan dibuat
 local langgananHadir, langgananPulang = {}, {} -- [id] = true / os.time terakhir pulang
@@ -884,7 +903,7 @@ local function berangkat(customer)
 	nomorAntrean += 1
 	customer.Nomor = nomorAntrean
 	local sabar = CONFIG.ANTRE_SABAR * Tipe.DAFTAR[customer.Tipe].Sabar
-	customer.AntreLama = math.floor(cuacaSaatIni() == "Hujan" and sabar * 1.3 or sabar)
+	customer.AntreLama = math.floor(cuacaSaatIni() == "Hujan" and sabar * 1.3 or sabar) + efekPerabot().Sabar
 	customer.AntreSejak = os.clock()
 	aturBar(customer, "ANTRE", customer.AntreLama)
 	table.insert(queue, customer)
@@ -1273,7 +1292,10 @@ ServeOrder.OnServerEvent:Connect(function(player, customerId)
 		local setia = customer.Langganan and Langganan.PengaliTip(Langganan.Kunjungan(data, customer.Langganan.Id)) or 1
 		tip = math.floor(subtotal * 0.2 * speedRatio * tipBonus * (player:GetAttribute("PengaliTip") or 1) * setia)
 	end
-	local dasar = math.max(0, subtotal - potongan)
+	local perabot = Perabot.efek(data.Perabot)
+	tip = math.floor(tip * (1 + perabot.Tip))
+	-- Kerupuk ikut terjual bila pesanan sempurna.
+	local dasar = math.max(0, subtotal - potongan) + (sempurna and perabot.Kerupuk or 0)
 	local payment = math.floor((dasar + tip) * DataService.MoneyMultiplier(player) + 0.5)
 	local xpGain = sempurna and (12 + #customer.Order * 5 + math.floor(speedRatio * 8))
 		or (6 + jumlahSesuai * 3)
@@ -1551,6 +1573,8 @@ do
 				if tunai > 0 then DataService.SpendMoney(juragan, tunai) end
 				utang = biaya - tunai
 				if utang > 0 then DataService.AddStockDebt(juragan, utang) end
+				local reputasi = Perabot.efek(d.Perabot).Reputasi
+				if reputasi > 0 then DataService.AddReputation(juragan, reputasi) end
 			end
 			data = {
 				Nomor = nomor, Pendapatan = statHari.Pendapatan, Tip = statHari.Tip, Belanja = belanja,

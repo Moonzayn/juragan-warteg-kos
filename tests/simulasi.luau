@@ -72,7 +72,7 @@ end
 
 local I = {}
 local BAGIAN = {Part = true, MeshPart = true, BasePart = true}
-local SINYAL = {OnServerEvent = true, Triggered = true, PlayerAdded = true, PlayerRemoving = true, Heartbeat = true, PromptGamePassPurchaseFinished = true}
+local SINYAL = {OnServerEvent = true, Triggered = true, PlayerAdded = true, PlayerRemoving = true, ChildAdded = true, Heartbeat = true, PromptGamePassPurchaseFinished = true}
 local function baru(kelas, nama, induk)
 	local o = setmetatable({_p = {Name = nama or kelas, ClassName = kelas}, _anak = {}, _a = {}, _s = {}}, I)
 	if BAGIAN[kelas] then o.CFrame = CFrame.new(); o.Size = v3(1, 1, 1); o.Transparency = 0 end
@@ -91,7 +91,10 @@ I.__newindex = function(o, k, v)
 	if k == "Parent" then
 		local lama = o._p.Parent
 		if lama then table.remove(lama._anak, table.find(lama._anak, o)) end
-		if v then table.insert(v._anak, o) end
+		if v then
+			table.insert(v._anak, o)
+			if v._s.ChildAdded then v._s.ChildAdded:Fire(o) end
+		end
 	elseif k == "Position" then o._p.CFrame = cf(v, o._p.CFrame.R, o._p.CFrame.U, o._p.CFrame.B) return end
 	o._p[k] = v
 end
@@ -174,7 +177,7 @@ local function dunia(opsi)
 	local enum = setmetatable({}, {__index = function(_, k) return setmetatable({Success = "ok"}, {__index = function(_, j) return k .. j end}) end})
 	local jam = setmetatable({clock = function() return waktu end, time = function() return 1800000000 + math.floor(waktu) end}, {__index = os})
 	for nama in pairs(SUMBER) do
-		local lokasi = (nama == "SkalaWarteg" or nama == "JalurNPC" or nama == "KatalogPasok") and rs or sss
+		local lokasi = (nama == "SkalaWarteg" or nama == "JalurNPC" or nama == "KatalogPasok" or nama == "KatalogPerabot") and rs or sss
 		baru("ModuleScript", nama, lokasi)
 	end
 	local function muat(nama)
@@ -199,6 +202,10 @@ local function dunia(opsi)
 		Sss = sss, Jalur = simpan.JalurNPC, Data = simpan.DataService, Pemain = pemain, Pesan = pesan, Ws = ws, Tipe = simpan.TipePelanggan, Cuaca = cuaca, Lighting = L("Lighting"),
 		Stok = function(n) sss.StokWarteg:Invoke("tambah", {[n] = 10}) end,
 		BacaStok = function() return sss.StokWarteg:Invoke("baca") end,
+		Perabot = function()
+			muat("PerabotServer")()
+			return function(...) return rs.PerabotRemotes.Aksi.OnServerInvoke(pemain, ...) end
+		end,
 		Pasok = function()
 			muat("PasokServer")()
 			return function(...) return rs.PasokRemotes.Aksi.OnServerInvoke(pemain, ...) end
@@ -863,6 +870,42 @@ do
 	cek(d.Data.BuyUpgrade(d.Pemain, "MenuEnak") == true, "Menu Enak bisa dibeli")
 	cek(d.Data.BuyUpgrade(d.Pemain, "Cabang") == false, "upgrade lain segera hadir")
 	cek(d.Data.BuyUpgrade(d.Pemain, "Karyawan") == false and d.Data.PassivePerSecond(d.Pemain) == 0, "karyawan dan pasif tidak ada")
+end
+
+do
+	print("\n== Lapak Perabot")
+	local d = dunia({Lama = 0, Map = true})
+	local beli = d.Perabot()
+	d.Maju(2)
+	local data = d.Data.Get(d.Pemain)
+	local P = d.Modul("KatalogPerabot")
+	data.Uang = 100
+	cek(beli("beli", "Kipas") == false and data.Uang == 100, "uang kurang: ditolak")
+	d.Maju(1)
+	data.Uang, data.HutangStok = 5000, 20
+	cek(beli("beli", "Kipas") == false, "masih berutang: ditolak")
+	d.Maju(1)
+	data.HutangStok = 0
+	cek(beli("beli", "Kipas") == true and data.Uang == 5000 - 350, "beli kipas: saldo dipotong harga server")
+	d.Maju(1)
+	cek(beli("beli", "Kipas") == false and data.Uang == 4650, "tidak bisa beli dua kali")
+	d.Maju(1)
+	cek(beli("beli", "TidakAda") == false, "id asing ditolak")
+	cek(beli("keadaan").Barang.Kipas.Status == "Diantar" and P.efek(data.Perabot, 1800000000).Sabar == 0, "sebelum sampai belum berefek")
+	d.Maju(1)
+	cek(beli("beli", "MejaTeras") == true, "beli meja teras")
+	d.Maju(50)
+	cek(beli("keadaan").Barang.Kipas.Status == "Terpasang" and d.Ws.PerabotWarteg.Kipas ~= nil, "kipas terpasang setelah diantar")
+	cek(d.Ws.MejaKursi.Meja3 ~= nil and d.Ws.WartegPoints.Eat9 ~= nil, "meja teras terpasang dengan 4 titik makan")
+	local bersih = 0
+	for _, t in d.Ws.SajianMeja:GetChildren() do if t.Name:sub(1, 11) == "TitikBersih" then bersih += 1 end end
+	cek(bersih >= 2, "meja teras punya tombol bersihkan sendiri (" .. bersih .. " meja)")
+	local e = P.efek({Kipas = 0, TV = 0, Dispenser = 0, RiceCooker = 0, Toples = 0, Wastafel = 0, Tanaman = 0}, 10)
+	cek(e.Sabar == 3 and math.abs(e.Tip - 0.3) < 1e-6 and e.Nasi == 0.5 and e.Kerupuk == 1 and e.Reputasi == 3, "jumlah efek semua barang")
+	local Dapur = d.Modul("Dapur")
+	local p = {Mentah = {Beras = 2}, Tungku = {}}
+	Dapur.masak(p, "NasiPutih", 100, 0.5)
+	cek(select(1, Dapur.keadaan(p.Tungku.T1, 116)) == "Matang" and select(1, Dapur.keadaan(p.Tungku.T1, 114)) == "Masak", "rice cooker: nasi matang 15 dtk")
 end
 
 print(gagal == 0 and "\nSEMUA LULUS" or "\n" .. gagal .. " GAGAL")
