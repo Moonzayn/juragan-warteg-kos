@@ -371,7 +371,7 @@ do
 	local uang, sebelum = data.Uang, d.BacaStok().AyamGoreng.Sisa
 	local ok = aksi("pesan", {Ayam = 1}, "Kilat", "tx1")
 	cek(ok == true, "pesanan diterima server")
-	cek(data.Uang == uang - (101 + 16), "saldo dipotong sekali sebesar harga server + ongkir (" .. (uang - data.Uang) .. ")")
+	cek(data.Uang == uang - (125 + 30), "saldo dipotong sekali sebesar harga server + ongkir (" .. (uang - data.Uang) .. ")")
 	cek(d.BacaStok().AyamGoreng.Sisa == sebelum, "stok belum bertambah saat bayar")
 	d.Maju(3)
 	cek(aksi("pesan", {Ayam = 1}, "Kilat", "tx1") == false, "ID transaksi ganda ditolak")
@@ -433,6 +433,7 @@ do
 	local lengkap = true
 	for _, b in K.BAHAN do for lauk in pairs(b.Hasil or {}) do lengkap = lengkap and K.RESEP[lauk].Porsi == b.Hasil[lauk] end end
 	cek(lengkap, "semua lauk punya resep")
+	data.Uang = 1000
 	uang = data.Uang
 	aksi("pesan", {Tempe = 2}, "Grosir", "tx4")
 	local id = aksi("keadaan").Pesanan[1].Id
@@ -683,6 +684,7 @@ do
 		data2.Langganan = data2.Langganan or {}
 		data2.Langganan[o.Id] = {Kunjungan = 4, Absen = 0}
 	end
+	d.Modul("Langganan").HADIAH[5].Uang = 999983 -- angka unik agar tidak tertukar dengan bayaran biasa
 	local hadiah, asli = 0, d.Data.AddMoney
 	d.Data.AddMoney = function(pemain, n)
 		if n == d.Modul("Langganan").HADIAH[5].Uang then hadiah += 1 end
@@ -787,7 +789,7 @@ do
 	cek(puncak ~= 99, "tidak ada pelanggan baru masuk antrean")
 	cek(d.Lighting:GetAttribute("FaseWarung") == "Ringkasan" and not d.Pemain:GetAttribute("SedangMelayani"), "antrean habis: ringkasan hari")
 	local r = d.Json("RingkasanHari")
-	cek(r and r.Dilayani >= 8 and r.Pendapatan > 0 and r.PergiAntre > 0 and r.Laba == r.Pendapatan + r.Tip - r.Belanja, "isi ringkasan lengkap")
+	cek(r and r.Dilayani >= 8 and r.Pendapatan > 0 and r.PergiAntre > 0 and r.Biaya > 0 and r.Laba == r.Pendapatan + r.Tip - r.Belanja - r.Biaya, "isi ringkasan lengkap")
 	cek(r and r.Terlaris ~= "-" and r.Tersibuk ~= "-" and r.Hasil.Semua == false and r.Bonus == nil, "menu terlaris, jam tersibuk, target gagal tanpa bonus")
 	d.Kirim("HariBerikutnya"); d.Maju(2)
 	local t2 = d.Json("TargetHari")
@@ -797,6 +799,21 @@ do
 	d.Lighting.ClockTime = 17.2; d.Maju(2)
 	local r2 = d.Json("RingkasanHari")
 	cek(r2 and r2.Dilayani == 0 and r2.Hasil.Semua == false, "tidak dibuka sampai 17.00: tetap ada ringkasan")
+	cek(r2 and (r2.Biaya or 0) == 0, "warung tidak dibuka: tidak ditagih biaya harian")
+	-- Saldo kurang dari biaya harian: saldo habis, sisanya jadi utang.
+	d.Kirim("HariBerikutnya"); d.Maju(2)
+	d.Lighting.ClockTime = 9.5; d.Maju(2)
+	data.Uang, data.HutangStok = 10, 0
+	d.Kirim("RequestBuka"); d.Maju(2)
+	d.Lighting.ClockTime = 17.01
+	for _ = 1, 2000 do
+		d.Maju(0.1)
+		if d.Lighting:GetAttribute("FaseWarung") == "Ringkasan" then break end
+	end
+	d.Maju(1)
+	local r3 = d.Json("RingkasanHari")
+	local biaya = d.Modul("HariWarteg").biaya(data.Level)
+	cek(r3 and r3.Biaya == biaya and r3.Utang == biaya - 10 and data.Uang == 0 and data.HutangStok == biaya - 10, "saldo kurang: biaya harian jadi utang (" .. tostring(r3 and r3.Utang) .. ")")
 
 	print("\n== Bonus target")
 	local H = d.Modul("HariWarteg")
@@ -807,7 +824,7 @@ do
 	cek(H.nilai(target, stat).Semua == false, "pergi + salah saji melebihi batas = gagal")
 	cek(H.nilai(target, H.statBaru()).Pergi == false, "tidak melayani siapa pun tidak dihitung tercapai")
 	local b = H.bonus(target)
-	cek(b.Uang == 25 and b.XP > 0 and b.Reputasi == 3, "bonus uang, XP, reputasi")
+	cek(b.Uang == 10 and b.XP > 0 and b.Reputasi == 3, "bonus uang, XP, reputasi")
 	local ringan = H.target({Level = 1, Reputasi = 50})
 	local ramai = H.target({Level = 8, Reputasi = 300, Tingkat = 5, Kemarin = {Berhasil = true, Dilayani = 14}})
 	cek(ramai.Pelanggan > ringan.Pelanggan and ramai.Pendapatan > ringan.Pendapatan, "makin ramai makin tinggi (" .. ringan.Pelanggan .. " -> " .. ramai.Pelanggan .. ")")

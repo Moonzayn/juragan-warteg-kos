@@ -44,8 +44,13 @@ function H.nilai(target, stat)
 	return hasil
 end
 
+-- Sewa lapak, gas, dan listrik: ditagih sekali tiap tutup buku bila warung sempat dibuka.
+function H.biaya(level)
+	return 40 + 10 * math.max(1, level or 1)
+end
+
 function H.bonus(target)
-	return {Uang = math.floor(target.Pendapatan * 0.25 + 0.5), XP = 20 + target.Pelanggan * 4, Reputasi = 3}
+	return {Uang = math.floor(target.Pendapatan * 0.1 + 0.5), XP = 20 + target.Pelanggan * 4, Reputasi = 3}
 end
 
 function H.tingkatBaru(tingkat, semua)

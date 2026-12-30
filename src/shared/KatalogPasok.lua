@@ -1,36 +1,36 @@
 --[[
 ReplicatedStorage/KatalogPasok: tabel bahan dan pemasok Pasok W.
 Client memakainya untuk pratinjau; server selalu menghitung ulang dengan fungsi yang sama.
-Harga = harga spesifikasi dibagi 1000 agar sebanding dengan ekonomi game.
+Harga disetel agar modal sekitar 40-70% dari harga jual, supaya pemain harus mengatur uang.
 Pesanan datang sebagai BAHAN MENTAH (keputusan pemilik): satu "masakan" per lauk di
 "Hasil" (telur satu tray = dua masakan), lalu dimasak di dapur menjadi porsi.
 "Bahan" masuk gudang (minuman dan bumbu).
 ]]
 local K = {}
 K.BAHAN = {
-	{Id="Beras", Nama="Beras", Satuan="karung 5 kg", Harga=65, Ikon="🌾", Hasil={NasiPutih=50}},
-	{Id="Kangkung", Nama="Kangkung", Satuan="ikat 1 kg", Harga=12, Ikon="🥬", Hasil={Kangkung=12}},
-	{Id="Kentang", Nama="Kentang", Satuan="kantong 2 kg", Harga=24, Ikon="🥔", Hasil={Perkedel=20}},
-	{Id="Tempe", Nama="Tempe", Satuan="papan 1 kg", Harga=16, Ikon="🟫", Hasil={TempeGoreng=16}},
-	{Id="Ayam", Nama="Ayam", Satuan="paket 2 kg", Harga=84, Ikon="🍗", Hasil={AyamGoreng=12}},
-	{Id="Daging", Nama="Daging sapi", Satuan="paket 1 kg", Harga=88, Ikon="🥩", Hasil={Rendang=8}},
-	{Id="Telur", Nama="Telur", Satuan="tray 30 butir", Harga=54, Ikon="🥚", Hasil={TelurDadar=15, TelurBalado=15}},
-	{Id="SayurSop", Nama="Sayur sop", Satuan="paket 2 kg", Harga=28, Ikon="🥕", Hasil={SopSayur=20}},
-	{Id="Tahu", Nama="Tahu", Satuan="kotak 20", Harga=25, Ikon="⬜", Hasil={TahuGoreng=20}},
-	{Id="Ikan", Nama="Ikan kembung", Satuan="paket 2 kg", Harga=66, Ikon="🐟", Hasil={IkanKembung=12}},
-	{Id="Cabai", Nama="Cabai & bumbu balado", Satuan="paket 1 kg", Harga=32, Ikon="🌶", Hasil={Sambal=25}},
-	{Id="Usus", Nama="Usus ayam", Satuan="paket 1 kg", Harga=30, Ikon="🍢", Hasil={SateUsus=20}},
-	{Id="Terong", Nama="Terong", Satuan="keranjang 2 kg", Harga=22, Ikon="🍆", Hasil={TerongBalado=20}},
-	{Id="Jagung", Nama="Jagung", Satuan="keranjang 2 kg", Harga=26, Ikon="🌽", Hasil={BakwanJagung=20}},
+	{Id="Beras", Nama="Beras", Satuan="karung 5 kg", Harga=130, Ikon="🌾", Hasil={NasiPutih=50}},
+	{Id="Kangkung", Nama="Kangkung", Satuan="ikat 1 kg", Harga=40, Ikon="🥬", Hasil={Kangkung=12}},
+	{Id="Kentang", Nama="Kentang", Satuan="kantong 2 kg", Harga=70, Ikon="🥔", Hasil={Perkedel=20}},
+	{Id="Tempe", Nama="Tempe", Satuan="papan 1 kg", Harga=48, Ikon="🟫", Hasil={TempeGoreng=16}},
+	{Id="Ayam", Nama="Ayam", Satuan="paket 2 kg", Harga=104, Ikon="🍗", Hasil={AyamGoreng=12}},
+	{Id="Daging", Nama="Daging sapi", Satuan="paket 1 kg", Harga=96, Ikon="🥩", Hasil={Rendang=8}},
+	{Id="Telur", Nama="Telur", Satuan="tray 30 butir", Harga=110, Ikon="🥚", Hasil={TelurDadar=15, TelurBalado=15}},
+	{Id="SayurSop", Nama="Sayur sop", Satuan="paket 2 kg", Harga=80, Ikon="🥕", Hasil={SopSayur=20}},
+	{Id="Tahu", Nama="Tahu", Satuan="kotak 20", Harga=60, Ikon="⬜", Hasil={TahuGoreng=20}},
+	{Id="Ikan", Nama="Ikan kembung", Satuan="paket 2 kg", Harga=100, Ikon="🐟", Hasil={IkanKembung=12}},
+	{Id="Cabai", Nama="Cabai & bumbu balado", Satuan="paket 1 kg", Harga=48, Ikon="🌶", Hasil={Sambal=25}},
+	{Id="Usus", Nama="Usus ayam", Satuan="paket 1 kg", Harga=64, Ikon="🍢", Hasil={SateUsus=20}},
+	{Id="Terong", Nama="Terong", Satuan="keranjang 2 kg", Harga=68, Ikon="🍆", Hasil={TerongBalado=20}},
+	{Id="Jagung", Nama="Jagung", Satuan="keranjang 2 kg", Harga=44, Ikon="🌽", Hasil={BakwanJagung=20}},
 	{Id="Bumbu", Nama="Bumbu & minyak", Satuan="dus kecil", Harga=48, Ikon="🛢", Bahan={Bumbu=60}},
-	{Id="Teh", Nama="Teh", Satuan="dus 40 kantong", Harga=20, Ikon="🍵", Bahan={Teh=40}},
-	{Id="Jeruk", Nama="Jeruk", Satuan="keranjang 3 kg", Harga=42, Ikon="🍊", Bahan={Jeruk=24}},
-	{Id="Gula", Nama="Gula & es", Satuan="dus", Harga=35, Ikon="🧊", Bahan={Gula=50}},
+	{Id="Teh", Nama="Teh", Satuan="dus 40 kantong", Harga=35, Ikon="🍵", Bahan={Teh=40}},
+	{Id="Jeruk", Nama="Jeruk", Satuan="keranjang 3 kg", Harga=60, Ikon="🍊", Bahan={Jeruk=24}},
+	{Id="Gula", Nama="Gula & es", Satuan="dus", Harga=55, Ikon="🧊", Bahan={Gula=50}},
 }
 K.PEMASOK = {
-	{Id="Grosir", Nama="Grosir Hemat", Faktor=0.9, Ongkir=5, Gratis=150, Detik=180},
-	{Id="Pasar", Nama="Pasar Pagi", Faktor=1.0, Ongkir=8, Gratis=200, Detik=120},
-	{Id="Kilat", Nama="Kilat Dapur", Faktor=1.2, Ongkir=16, Detik=75},
+	{Id="Grosir", Nama="Grosir Hemat", Faktor=0.9, Ongkir=10, Gratis=400, Detik=180},
+	{Id="Pasar", Nama="Pasar Pagi", Faktor=1.0, Ongkir=15, Gratis=500, Detik=120},
+	{Id="Kilat", Nama="Kilat Dapur", Faktor=1.2, Ongkir=30, Detik=75},
 }
 K.BAHAN_AWAL = {Bumbu=60, Teh=40, Jeruk=24, Gula=50}
 K.MAKS_JUMLAH, K.MAKS_JENIS, K.MAKS_AKTIF = 20, 12, 3

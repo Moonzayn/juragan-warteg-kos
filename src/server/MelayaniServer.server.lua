@@ -1271,7 +1271,7 @@ ServeOrder.OnServerEvent:Connect(function(player, customerId)
 	if sempurna then
 		local tipBonus = 1 + (data.Upgrades.DapurCepat or 0) * 0.05
 		local setia = customer.Langganan and Langganan.PengaliTip(Langganan.Kunjungan(data, customer.Langganan.Id)) or 1
-		tip = math.floor(subtotal * 0.35 * speedRatio * tipBonus * (player:GetAttribute("PengaliTip") or 1) * setia)
+		tip = math.floor(subtotal * 0.2 * speedRatio * tipBonus * (player:GetAttribute("PengaliTip") or 1) * setia)
 	end
 	local dasar = math.max(0, subtotal - potongan)
 	local payment = math.floor((dasar + tip) * DataService.MoneyMultiplier(player) + 0.5)
@@ -1525,6 +1525,7 @@ do
 	end
 
 	local function akhiriHari()
+		local dibuka = fase ~= "Standby"
 		fase, ringkasanSejak = "Ringkasan", os.clock()
 		Lighting:SetAttribute("JamJeda", true)
 		if activeServer then endService(activeServer) end
@@ -1542,9 +1543,19 @@ do
 			end
 			local bintang, jumlahUlasan = Hari.reviewSejak(d.Pasok and d.Pasok.Ulasan, mulaiOs)
 			local belanja = math.max(0, (juragan:GetAttribute("BelanjaPasok") or 0) - (belanjaAwal[juragan] or 0))
+			-- Biaya harian: dibayar dari saldo, sisanya jadi utang yang dipotong dari pendapatan berikutnya.
+			local biaya, utang = 0, 0
+			if dibuka then
+				biaya = Hari.biaya(d.Level)
+				local tunai = math.min(d.Uang, biaya)
+				if tunai > 0 then DataService.SpendMoney(juragan, tunai) end
+				utang = biaya - tunai
+				if utang > 0 then DataService.AddStockDebt(juragan, utang) end
+			end
 			data = {
 				Nomor = nomor, Pendapatan = statHari.Pendapatan, Tip = statHari.Tip, Belanja = belanja,
-				Laba = statHari.Pendapatan + statHari.Tip - belanja, Dilayani = statHari.Dilayani,
+				Biaya = biaya, Utang = d.HutangStok,
+				Laba = statHari.Pendapatan + statHari.Tip - belanja - biaya, Dilayani = statHari.Dilayani,
 				PergiAntre = statHari.PergiAntre, PergiMeja = statHari.PergiMeja, SalahSaji = statHari.SalahSaji,
 				Reputasi = d.Reputasi, ReputasiUbah = d.Reputasi - (repAwal[juragan] or d.Reputasi),
 				Terlaris = Hari.terlaris(statHari), Tersibuk = Hari.tersibuk(statHari),

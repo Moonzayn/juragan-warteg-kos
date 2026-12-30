@@ -14,7 +14,7 @@ local REBIRTH_BONUS = 0.25
 
 DataService.CONFIG = {
 	DATASTORE_NAME = "JuraganWartegV2",
-	STARTING_MONEY = 500,
+	STARTING_MONEY = 200,
 	BASE_REPUTATION = 100,
 	REBIRTH_LEVEL = 10,
 	DAILY_COOLDOWN = 20 * 60 * 60,
@@ -332,7 +332,7 @@ function DataService.AddXP(player, amount)
 	syncLeaderstats(player)
 	fireChanged(player)
 	if gained > 0 then
-		DataService.AddMoney(player, roundMoney(250 * d.Level * DataService.MoneyMultiplier(player)))
+		DataService.AddMoney(player, roundMoney(20 * d.Level * DataService.MoneyMultiplier(player)))
 	end
 	return gained
 end
@@ -380,7 +380,7 @@ function DataService.Rebirth(player)
 end
 
 local function dailyReward(player, data)
-	return roundMoney((500 + data.Level * 150) * DataService.MoneyMultiplier(player))
+	return roundMoney((20 + data.Level * 10) * DataService.MoneyMultiplier(player))
 end
 
 function DataService.ClaimDaily(player)

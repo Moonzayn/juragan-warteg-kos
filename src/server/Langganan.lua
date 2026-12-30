@@ -12,7 +12,7 @@ local L = {
 	TIP_PER_KUNJUNGAN = 0.1,
 	TIP_MAKS_KUNJUNGAN = 10,
 	-- Hadiah sekali, saat kunjungan tepat mencapai angka ini.
-	HADIAH = {[5] = {Uang = 100, XP = 40}, [10] = {Uang = 250, XP = 100}},
+	HADIAH = {[5] = {Uang = 30, XP = 40}, [10] = {Uang = 60, XP = 100}},
 }
 
 -- Wajah = nomor template di ServerStorage.NPCVariants; dipakai khusus langganan.
