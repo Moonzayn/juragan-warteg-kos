@@ -778,6 +778,7 @@ sinkronLabel = function()
 				UDim2.new(1, -6, 0, 19), UDim2.fromOffset(3, 1), depan and 14 or 13, true)
 			namaLabel.TextColor3 = C.LabelBakiTeks
 			namaLabel.Active = false
+			Tema.Muat(namaLabel) -- "Bakwan Jagung" mengecil, tidak jadi "Bakwan..."
 			local hargaLabel = Tema.Label(frame, "Harga", Tema.Rupiah(info.Harga),
 				UDim2.new(1, -6, 0, 16), UDim2.fromOffset(3, depan and 19 or 16), 13, true)
 			hargaLabel.TextColor3 = C.LabelBakiTeks
