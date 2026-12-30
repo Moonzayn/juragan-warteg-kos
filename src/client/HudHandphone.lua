@@ -925,6 +925,43 @@ local function lencana(ubin, isi)
 	label(b, "Isi", isi, 13, C.putih, TEBAL, UKURAN(1,0,1,0), nil, Enum.TextXAlignment.Center)
 end
 
+-- Kartu "Kabar Pasar": satu kotak per bahan, panah merah naik, hijau turun.
+local function chipBahan(induk, b)
+	local naik = b.Persen > 0
+	local c = kotak(induk, "Bahan_" .. b.Id, C.putih, 14)
+	garis(c, naik and C.merah or C.hijau, 0.45, 2)
+	label(c, "Gambar", EMOJI[b.Id] or "📦", 26, C.tinta, TEBAL, OFFSET(34,56), OFFSET(6,0), Enum.TextXAlignment.Center)
+	local nama = label(c, "Nama", b.Nama, 13, C.tinta, TEBAL, UKURAN(1,-48,0,18), OFFSET(44,7))
+	nama.TextTruncate = Enum.TextTruncate.AtEnd
+	label(c, "Persen", (naik and "▲ " or "▼ ") .. math.abs(b.Persen) .. "%", 21, naik and C.rubi or C.hijau, TEBAL,
+		UKURAN(1,-48,0,24), OFFSET(44,27))
+end
+
+local function kartuPasar()
+	local daftar = s.daftarKabar
+	if not daftar or #daftar == 0 then return end
+	local k = kolom(s.isi, "KabarPasar", 10)
+	k.BackgroundColor3, k.BackgroundTransparency = C.putih, 0
+	ruang(k, 12, 12)
+	bulat(k, 18)
+	buat("UIGradient", k, "Gradasi", {Rotation = 90, Color = ColorSequence.new(hex("FFE9B8"), hex("FFF8E8"))})
+	garis(k, C.madu, 0.35, 2)
+	teks(k, "Judul", "📰 Kabar Pasar Hari Ini", 19, C.tinta, true)
+	local rak = kotak(k, "Daftar")
+	rak.AutomaticSize = Enum.AutomaticSize.Y
+	buat("UIGridLayout", rak, "Kisi", {SortOrder = Enum.SortOrder.LayoutOrder,
+		CellSize = UKURAN(0.5,-4,0,56), CellPadding = OFFSET(8,8)})
+	local adaNaik = false
+	for _, b in ipairs(daftar) do
+		chipBahan(rak, b)
+		if b.Persen > 0 then adaNaik = true end
+	end
+	teks(k, "Saran", adaNaik and "Bahan naik? Harga jualmu boleh ikut naik!" or "Bahan lagi murah, waktunya belanja!",
+		15, C.emas, true)
+	local t = tombol(k, "AturDariKabar", "🏷️ Atur harga jual  ›", BIRU_JUAL, C.putih, function() pindah("Harga", true) end, 17)
+	t.Size = UKURAN(1,0,0,46)
+end
+
 local function halamanBeranda()
 	s.jamBesar = label(s.isi, "JamBesar", jamGame(), 46, C.gelap, TEBAL, UKURAN(1,0,0,58), nil,
 		Enum.TextXAlignment.Center)
@@ -936,10 +973,7 @@ local function halamanBeranda()
 	label(toko, "Gambar", "🪑", 38, C.putih, TEBAL, UKURAN(1,0,1,0), nil, Enum.TextXAlignment.Center)
 	local jual = ikonAplikasi(rak, "AppHarga", "Harga Jual", BIRU_JUAL, 0.82, function() pindah("Harga", true) end)
 	label(jual, "Gambar", "🏷️", 38, C.putih, TEBAL, UKURAN(1,0,1,0), nil, Enum.TextXAlignment.Center)
-	if s.kabarPasar and s.kabarPasar ~= "" then
-		local k = kartu("KabarPasar", C.pucat)
-		teks(k, "Isi", "📈 Pasar hari ini: " .. s.kabarPasar, 14, C.tinta, true)
-	end
+	kartuPasar()
 	local paket, diantar = 0, 0
 	for _, o in ipairs(s.pesanan) do if o.Status == "Sampai" then paket += 1 end end
 	for _, b in ipairs(s.toko) do if b.Status == "Diantar" or b.Status == "Kardus" then diantar += 1 end end
@@ -1047,10 +1081,7 @@ local TINGKAT = {
 local function halamanHarga()
 	local k = kartu("Panduan", C.mint)
 	teks(k, "Isi", "Atur harga tiap menu. Kalau harga bahan naik, harga wajar ikut naik.", 13, C.hijau, true)
-	if s.kabarPasar and s.kabarPasar ~= "" then
-		local p = kartu("KabarPasar", C.pucat)
-		teks(p, "Isi", "📈 Pasar hari ini: " .. s.kabarPasar, 14, C.tinta, true)
-	end
+	kartuPasar()
 	if #s.harga == 0 then teks(s.isi, "Kosong", "Memuat harga…", 14, C.abu) end
 	for _, m in ipairs(s.harga) do
 		local kiri, kanan = duaKolom(kartu("Menu_" .. m.Id), 128)
@@ -1595,8 +1626,8 @@ end
 function HP.SetHarga(daftar, kabar, hari)
 	s.hariPasar = hari
 	daftar = daftar or {}
-	if sama(s.harga, daftar) and s.kabarPasar == kabar then return end
-	s.harga, s.kabarPasar = salin(daftar), kabar
+	if sama(s.harga, daftar) and sama(s.daftarKabar, kabar) then return end
+	s.harga, s.daftarKabar = salin(daftar), salin(kabar)
 	if s.halaman == "Harga" or s.halaman == "Beranda" then jadwalkan() end
 end
 

@@ -86,10 +86,11 @@ local function daftarHarga(d)
 	for _, b in K.BAHAN do
 		local f = pasar[b.Id]
 		if f then
-			table.insert(kabar, b.Nama .. (f > 1 and " ▲" or " ▼") .. math.floor(math.abs(f - 1) * 100 + 0.5) .. "%")
+			local persen = math.floor(math.abs(f - 1) * 100 + 0.5)
+			table.insert(kabar, {Id = b.Id, Nama = b.Nama, Persen = f > 1 and persen or -persen})
 		end
 	end
-	return daftar, table.concat(kabar, ", ")
+	return daftar, kabar
 end
 
 local function keadaan(player)
