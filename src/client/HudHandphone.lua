@@ -1193,11 +1193,11 @@ perbaruiLembar = function()
 	end
 	if m.Modal then
 		local untung = m.Harga - m.Modal
-		l.untung.Text = untung > 0 and ("🪙 Untung Rp" .. untung .. " tiap porsi")
+		l.untung.Text = untung > 0 and ("🤑 Untung Rp" .. untung .. " tiap porsi")
 			or (untung == 0 and "😐 Belum untung" or ("💸 Rugi Rp" .. -untung .. " tiap porsi!"))
 		l.untung.TextColor3 = untung > 0 and C.hijau or C.rubi
 	else
-		l.untung.Text = "🪙 Minuman, untungnya manis!"
+		l.untung.Text = "🤑 Minuman, untungnya manis!"
 		l.untung.TextColor3 = C.hijau
 	end
 	l.pasaran.Text = (m.Modal and ("Modal Rp" .. m.Modal .. "  ·  ") or "") .. "Harga pasar Rp" .. m.Wajar

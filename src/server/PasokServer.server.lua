@@ -85,7 +85,7 @@ local function daftarHarga(d)
 				Ambang = {Murah = math.floor(wajar * 0.9 + 1e-6), Wajar = math.floor(wajar * 1.15 + 1e-6),
 					Mahal = math.floor(wajar * 1.35 + 1e-6)},
 				Tren = wajar > m.Dasar * 1.02 and 1 or (wajar < m.Dasar * 0.98 and -1 or 0),
-				Minuman = #m.Bahan > 1})
+				Minuman = modal == nil}) -- minuman tidak punya resep masak
 		end
 	end
 	local pasar = K.pasar(d.HariPasar)
