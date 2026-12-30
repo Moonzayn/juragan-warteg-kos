@@ -157,7 +157,6 @@ local function teks(induk, nama, isi, px, warna, tebal)
 end
 
 -- Gambar opsional dari opsi.Gambar. Selama belum ada/termuat, bentuk dari Frame tetap terlihat.
-local termuat = {} -- id gambar yang sudah pernah termuat
 local function pasangGambar(induk, kunci, saatMuat, irisan, skalaIris)
 	local id = tostring(s.opsi.Gambar and s.opsi.Gambar[kunci] or "")
 	local angkaId = id:match("^rbxassetid://(%d+)$") or id:match("^(%d+)$")
@@ -169,8 +168,8 @@ local function pasangGambar(induk, kunci, saatMuat, irisan, skalaIris)
 	if irisan then g.SliceCenter, g.SliceScale = irisan, skalaIris or 1 end
 	local sudah = false
 	local function cek()
-		if not sudah and (g.IsLoaded or termuat[angkaId]) then
-			sudah, termuat[angkaId] = true, true
+		if not sudah and g.IsLoaded then
+			sudah = true
 			if saatMuat then saatMuat(g) end
 		end
 	end
@@ -1204,9 +1203,12 @@ local function rangka()
 	s.tirai.Activated:Connect(tutupLaci)
 	s.laci = kotak(s.panel, "Laci", C.kertas, 32)
 	s.laci.ZIndex, s.laci.Active, s.laci.Visible = 11, true, false
-	garis(s.laci, C.hijau, 0, 4)
-	pasangGambar(s.laci, "laci", function() s.laci.BackgroundTransparency = 1 end, Rect.new(40,40,400,520), 1)
+	local garisLaci = garis(s.laci, C.hijau, 0, 4)
 	s.laciPegangan = kotak(s.laci, "Pegangan", C.garis, 5, OFFSET(80,10), UKURAN(0.5,-40,0,10))
+	-- Gambar drawer sudah membawa bingkai dan pegangan; skala 0.6 supaya tidak menabrak judul.
+	pasangGambar(s.laci, "laci", function()
+		s.laci.BackgroundTransparency, garisLaci.Transparency, s.laciPegangan.BackgroundTransparency = 1, 1, 1
+	end, Rect.new(40,40,400,520), 0.6)
 	s.laciJudul = label(s.laci, "Judul", "Daftar Langganan", 26, C.gelap, JUDUL, UKURAN(1,-44,0,32), OFFSET(22,26))
 	s.laciSub = label(s.laci, "Penjelas", "", 14, C.abu, false, UKURAN(1,-44,0,20), OFFSET(22,62))
 	s.laciGulir = buat("ScrollingFrame", s.laci, "Daftar", {

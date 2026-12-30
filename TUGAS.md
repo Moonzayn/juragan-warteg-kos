@@ -620,7 +620,7 @@ Tes luring: aturan dapur dan buku langganan (termasuk hadiah ke-5) lulus. 3 cek 
 
 ## Laporan 30 Des 2026: HUD handphone, drawer langganan, font
 
-Sudah dipasang di place Studio **"Antzyns's Place: 12282026_1"**, dan diuji di playtest (tersimpan di Roblox sebagai versi 71). Pemasangan gambar asset dilakukan sesudahnya dan **belum diuji tampilannya dan belum disimpan** (Studio sedang dipakai playtest). **Belum dipublish.**
+Sudah dipasang di place Studio **"Antzyns's Place: 12282026_1"**, diuji di playtest termasuk dengan gambar asset, dan disimpan ke Roblox (versi 74). **Belum dipublish.**
 
 ### Sudah dikerjakan
 
@@ -643,6 +643,8 @@ Penyesuaian dari mockup: kartu stok menampilkan **bahan** (yang memang dibeli), 
 | Ikon koin 🪙 jadi kotak | Diganti 💰 |
 | "Bakwan Jagung" dan judul bon "+Teh Hangat" terpotong | Teks mengecil agar muat |
 | `NASI • LAUK` melayang di atas roda, lalu terpotong tepi plang | Posisi tulisan digeser, sekarang terbaca utuh dari kamera melayani |
+| Gambar tidak pernah menggantikan bentuk Frame (sinyal `IsLoaded` tidak andal) | Status muat ditengok berkala |
+| Pegangan bawaan gambar drawer menabrak judul, bingkai dobel | Gambar diskalakan 0,6 dan bingkai Frame disembunyikan |
 
 ### Hasil tes Studio
 
@@ -660,6 +662,8 @@ Desktop 1891×804 (asli). HP portrait 390×750 dan landscape 750×360 **disimula
 | Portrait dan landscape | Lulus di simulasi; di landscape area daftar pesanan sempit, perlu digulir |
 
 Tes luring: GUI HP dan layout (153 kombinasi) lulus. Tes server lulus kecuali 3 kegagalan lama (antrean pelanggan menembus/berputar).
+
+Dengan gambar asset (desktop, portrait 390×750, landscape 750×360 disimulasikan): header, kartu saldo, button Daftar Langganan, cari, kartu stok, button keranjang, 4 tab, drawer, tombol tutup, dan Decal `NASI • LAUK` dari kamera melayani tampil benar.
 
 ### Font
 
@@ -691,12 +695,13 @@ Diupload ke akun 8640052735 sebagai `Image`, semua lolos moderasi. Enam ID sudah
 
 Badge STOK RENDAH tetap Frame + TextLabel. `panel-handphone` tidak diupload ulang karena bingkai dari Frame sudah sama.
 
-### Belum terverifikasi / belum selesai
+### Belum terverifikasi
 
 1. HP asli atau emulator perangkat: sentuhan, safe area, keyboard HP.
-2. Tampilan HUD dengan gambar asset (posisi ikon, potongan 9-slice, tulisan) dan kemiripan dengan mockup.
-3. Decal `NASI • LAUK` dilihat dari posisi melayani.
-4. Baris pesan di judul HP pada landscape pendek belum dilihat.
-5. Batas 15 detik diperiksa server di kode (`KatalogPasok.BATAL_DETIK`), tetapi penolakannya baru diuji di tes luring untuk keadaan kurir sudah berangkat, belum di Studio.
+2. Kemiripan akhir dengan mockup dinilai dari tangkapan layar, belum disandingkan piksel per piksel.
+3. Baris pesan di judul HP pada landscape pendek belum dilihat.
+4. Batas 15 detik diperiksa server di kode (`KatalogPasok.BATAL_DETIK`), tetapi penolakannya baru diuji di tes luring untuk keadaan kurir sudah berangkat, belum di Studio.
 
-Catatan: playtest menurunkan reputasi akun tes dan menambah beberapa review bintang 1.
+Catatan kecil: kartu langganan yang hanya terlihat separuh di tepi bawah daftar tampil tanpa latar putih sampai digulir.
+
+Catatan data: playtest menurunkan reputasi akun tes dan menambah beberapa review bintang 1.
