@@ -293,6 +293,23 @@ local function beliPerabot(id)
 	return berhasil == true, info
 end
 
+-- Tutup HP lalu serahkan ke mode atur warung.
+local function aturPerabot(id)
+	local perintah = player.PlayerGui:FindFirstChild("AturWarungPerintah")
+	if not perintah then return end
+	HP.Tutup()
+	if player:GetAttribute("SedangMelayani") then
+		tampilToast("Atur warung setelah selesai melayani.", "Gagal")
+		return
+	end
+	local fase = game:GetService("Lighting"):GetAttribute("FaseWarung")
+	if fase ~= nil and fase ~= "Standby" then
+		tampilToast("Barang dipasang sebelum warung dibuka (atau besok).", "Gagal")
+		return
+	end
+	perintah:Fire(id)
+end
+
 local function pratinjauPerabot(id)
 	local f = ReplicatedStorage:FindFirstChild("PratinjauPerabot")
 	local m = f and f:FindFirstChild(id)
@@ -310,6 +327,7 @@ HP.Init({
 	end,
 	OnBatalPesanan = function(id) return kirim("batal", id) end,
 	OnBeliPerabot = function(id) return beliPerabot(id) end,
+	OnAturPerabot = function(id) aturPerabot(id) end,
 	Pratinjau = function(id) return pratinjauPerabot(id) end,
 	OnTerimaBarang = function(id) return kirim("terima", id) end,
 })
@@ -324,6 +342,7 @@ player:GetAttributeChangedSignal("TargetHari"):Connect(akun)
 player.CharacterRemoving:Connect(HP.Tutup)
 
 local function alih(inginBuka)
+	if player:GetAttribute("AturWarung") then return end
 	if inginBuka == false or (inginBuka == nil and HP.SedangBuka()) then
 		HP.Tutup()
 	elseif not HP.SedangBuka() then
@@ -337,6 +356,10 @@ task.spawn(function()
 	if not f then return end
 	AksiPerabot, KabarPerabot = f:WaitForChild("Aksi"), f:WaitForChild("Kabar")
 	KabarPerabot.OnClientEvent:Connect(function(isi)
+		if type(isi) == "table" then
+			if isi.Pasang then aturPerabot(isi.Pasang) end
+			return
+		end
 		tampilToast(isi, "Success")
 		mintaPerabot()
 	end)

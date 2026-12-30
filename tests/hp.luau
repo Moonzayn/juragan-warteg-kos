@@ -83,6 +83,7 @@ function Instance.new(kelas)
 		Destroy = function() o.Parent = nil for _, a in table.clone(anak) do a:Destroy() end end,
 		GetPropertyChangedSignal = function(_, n) sinyalProp[n] = sinyalProp[n] or sinyal() return sinyalProp[n] end,
 		GetAttribute = function(_, n) return atribut[n] end,
+		Fire = kelas == "BindableEvent" and function(_, ...) o.Event:Fire(...) end or nil,
 		SetAttribute = function(_, n, v)
 			atribut[n] = v
 			if sinyalProp["@" .. n] then sinyalProp["@" .. n]:Fire() end

@@ -95,7 +95,7 @@ I.__newindex = function(o, k, v)
 			table.insert(v._anak, o)
 			if v._s.ChildAdded then v._s.ChildAdded:Fire(o) end
 		end
-	elseif k == "Position" then o._p.CFrame = cf(v, o._p.CFrame.R, o._p.CFrame.U, o._p.CFrame.B) return end
+	elseif k == "Position" and o._p.CFrame then o._p.CFrame = cf(v, o._p.CFrame.R, o._p.CFrame.U, o._p.CFrame.B) return end
 	o._p[k] = v
 end
 function I.IsA(o, k) return o._p.ClassName == k or (k == "BasePart" and BAGIAN[o._p.ClassName] == true) end
@@ -182,7 +182,7 @@ local function dunia(opsi)
 	local enum = setmetatable({}, {__index = function(_, k) return setmetatable({Success = "ok"}, {__index = function(_, j) return k .. j end}) end})
 	local jam = setmetatable({clock = function() return waktu end, time = function() return 1800000000 + math.floor(waktu) end}, {__index = os})
 	for nama in pairs(SUMBER) do
-		local lokasi = (nama == "SkalaWarteg" or nama == "JalurNPC" or nama == "KatalogPasok" or nama == "KatalogPerabot") and rs or sss
+		local lokasi = (nama == "SkalaWarteg" or nama == "JalurNPC" or nama == "KatalogPasok" or nama == "KatalogPerabot" or nama == "TataLetak" or nama == "FontWarteg") and rs or sss
 		baru("ModuleScript", nama, lokasi)
 	end
 	local function muat(nama)
@@ -194,7 +194,7 @@ local function dunia(opsi)
 		task = task, Random = {new = function()
 			local benih = 1
 			return {NextInteger = function(_, x, y) benih = (benih * 1103515245 + 12345) % 2147483648; return x + math.floor(benih / 65536) % (y - x + 1) end}
-		end}, Vector3 = Vector3, Color3 = {fromRGB = function() return {} end, fromHex = function() return {} end}, UDim2 = {fromScale = function() return {} end, fromOffset = function() return {} end}, CFrame = CFrame, Instance = tiruanInstance, Enum = enum, os = jam, workspace = ws,
+		end}, Vector3 = Vector3, Color3 = {fromRGB = function() return {} end, fromHex = function() return {} end}, UDim2 = {fromScale = function() return {} end, fromOffset = function() return {} end}, Font = {new = function() return {} end, fromEnum = function() return {Family = ""} end}, CFrame = CFrame, Instance = tiruanInstance, Enum = enum, os = jam, workspace = ws,
 		game = {PlaceId = opsi.PlaceId or 0, GetService = function(_, n) return L(n) end, BindToClose = function() end},
 		warn = function(...) if not opsi.RuteGagal then print("WARN", ...) end end,
 		print = function() end,
@@ -211,6 +211,10 @@ local function dunia(opsi)
 		Perabot = function()
 			muat("PerabotServer")()
 			return function(...) return rs.PerabotRemotes.Aksi.OnServerInvoke(pemain, ...) end
+		end,
+		TataLetak = function()
+			muat("TataLetakServer")()
+			return function(...) return rs.TataLetakRemotes.Aksi.OnServerInvoke(pemain, ...) end
 		end,
 		Pasok = function()
 			muat("PasokServer")()
@@ -900,13 +904,53 @@ do
 	cek(beli("keadaan").Barang.Kipas.Status == "Diantar" and P.efek(data.Perabot, 1800000000).Sabar == 0, "sebelum sampai belum berefek")
 	d.Maju(1)
 	cek(beli("beli", "MejaTeras") == true, "beli meja teras")
-	d.Maju(50)
-	cek(beli("keadaan").Barang.Kipas.Status == "Terpasang" and d.Ws.PerabotWarteg.Kipas ~= nil, "kipas terpasang setelah diantar")
+	local aturMentah = d.TataLetak()
+	local TL = d.Modul("TataLetak")
+	local alasan
+	local function atur(...)
+		d.Lighting:SetAttribute("FaseWarung", "Standby")
+		local arg, ok, info = table.pack(...), nil, nil
+		task.spawn(function() ok, info = aturMentah(table.unpack(arg, 1, arg.n)) end)
+		d.Maju(1) -- pemasangan meja menunggu navmesh sebentar
+		if type(info) == "string" then alasan = info end
+		return ok
+	end
+	cek(atur("pindah", "Kipas", TL.OBJEK.Kipas.Asal) == false, "belum sampai: tidak bisa dipasang")
+	d.Maju(60)
+	cek(beli("keadaan").Barang.Kipas.Status == "Kardus" and d.Ws.KardusPerabot:FindFirstChild("Kipas") ~= nil, "mobil menurunkan kardus kipas")
+	cek(d.Ws.KardusPerabot:FindFirstChild("MejaTeras") ~= nil and d.Ws:FindFirstChild("MobilAntar") == nil, "kardus meja turun, mobil sudah pergi")
+	cek(d.Ws.PerabotWarteg:FindFirstChild("Kipas") == nil and P.efek(data.Perabot, nil, data.TataLetak).Sabar == 0, "masih di kardus: belum berefek")
+	cek(aturMentah("keadaan").Objek.Kipas.Status == "Kardus", "mode atur melihat kardus")
+	d.Maju(1)
+	cek(atur("pindah", "Toples", {x = -13.5, z = -1, r = 0}) == false and alasan:find("belum sampai") ~= nil, "barang yang tidak dibeli ditolak")
+	d.Maju(1)
+	cek(atur("pindah", "Kipas", {x = -24, z = -10, r = 0}) == false and alasan:find("melayani") ~= nil, "tempat melayani ditolak")
+	d.Maju(1)
+	cek(atur("pindah", "Kipas", {x = 200, z = 0, r = 0}) == false and alasan:find("lahan") ~= nil, "di luar lahan ditolak")
+	d.Maju(1)
+	cek(atur("pindah", "Kipas", {x = 0 / 0, z = 0, r = 0}) == false, "posisi rusak ditolak")
+	d.Maju(1)
+	d.Lighting:SetAttribute("FaseWarung", "Buka")
+	cek(aturMentah("pindah", "Kipas", {x = -30.5, z = 9, r = 0}) == false, "warung buka: tidak bisa diatur")
+	d.Maju(1)
+	cek(atur("pindah", "Kipas", {x = -2, z = 14, r = 1}) == true, "kipas dipasang di tempat pilihan pemain")
+	cek(d.Ws.PerabotWarteg.Kipas ~= nil and d.Ws.KardusPerabot:FindFirstChild("Kipas") == nil, "kardus hilang, kipas berdiri")
+	cek(math.abs(d.Ws.PerabotWarteg.Kipas.Alas.CFrame.Position.X + 2) < 0.01, "kipas ada di posisi yang dipilih")
+	cek(data.TataLetak.Kipas.x == -2 and data.TataLetak.Kipas.r == 1 and P.efek(data.Perabot, nil, data.TataLetak).Sabar == 3, "tersimpan dan berefek")
+	d.Maju(1)
+	cek(atur("pindah", "Kipas", {x = -5, z = 17, r = 0}) == true and math.abs(d.Ws.PerabotWarteg.Kipas.Alas.CFrame.Position.X + 5) < 0.01, "bisa dipindah lagi")
+	d.Maju(1)
+	cek(atur("pindah", "MejaTeras", {x = -5, z = 17, r = 0}) == false, "tidak boleh menimpa barang lain")
+	d.Maju(1)
+	cek(atur("pindah", "MejaTeras", TL.OBJEK.MejaTeras.Asal) == true, "meja teras dipasang")
+	d.Maju(1)
+	cek(beli("keadaan").Barang.Kipas.Status == "Terpasang", "toko menampilkan terpasang")
 	cek(d.Ws.MejaKursi.Meja3 ~= nil and d.Ws.WartegPoints.Eat9 ~= nil, "meja teras terpasang dengan 4 titik makan")
 	local bersih = 0
 	for _, t in d.Ws.SajianMeja:GetChildren() do if t.Name:sub(1, 11) == "TitikBersih" then bersih += 1 end end
 	cek(bersih >= 2, "meja teras punya tombol bersihkan sendiri (" .. bersih .. " meja)")
-	local e = P.efek({Kipas = 0, TV = 0, Dispenser = 0, RiceCooker = 0, Toples = 0, Wastafel = 0, Tanaman = 0}, 10)
+	local semua = {Kipas = 0, TV = 0, Dispenser = 0, RiceCooker = 0, Toples = 0, Wastafel = 0, Tanaman = 0}
+	local e = P.efek(semua, 10, semua)
 	cek(e.Sabar == 3 and math.abs(e.Tip - 0.3) < 1e-6 and e.Nasi == 0.5 and e.Kerupuk == 1 and e.Reputasi == 3, "jumlah efek semua barang")
 	local Dapur = d.Modul("Dapur")
 	local p = {Mentah = {Beras = 2}, Tungku = {}}
@@ -922,6 +966,12 @@ do
 	local data = d.Data.Get(d.Pemain)
 	data.Uang = 5000
 	cek(beli("beli", "Kipas") == true, "beli kipas pada data yang disimpan")
+	d.Maju(1)
+	cek(beli("beli", "Tanaman") == true, "beli tanaman (dibiarkan di kardus)")
+	local atur = d.TataLetak()
+	d.Maju(60)
+	d.Lighting:SetAttribute("FaseWarung", "Standby")
+	cek(atur("pindah", "Kipas", {x = -2, z = 14, r = 0}) == true, "kipas dipasang sebelum disimpan")
 	d.Data.Save(d.Pemain)
 	local isi = d.Tersimpan()
 	local hilang = {}
@@ -929,9 +979,33 @@ do
 	cek(#hilang == 0, "semua kolom data pemain ikut disimpan " .. table.concat(hilang, ","))
 	local e = dunia({Lama = 0, Map = true, PlaceId = 1, Tersimpan = isi})
 	e.Perabot()
-	e.Maju(50)
-	cek(e.Data.Get(e.Pemain).Perabot.Kipas ~= nil and e.Data.Get(e.Pemain).Uang == 4650, "masuk lagi: perabot dan saldo tetap")
-	cek(e.Ws.PerabotWarteg.Kipas ~= nil, "masuk lagi: kipas terpasang kembali")
+	e.TataLetak()
+	e.Maju(60)
+	cek(e.Data.Get(e.Pemain).Perabot.Kipas ~= nil and e.Data.Get(e.Pemain).Uang == 4450, "masuk lagi: perabot dan saldo tetap")
+	cek(e.Ws.PerabotWarteg.Kipas ~= nil and math.abs(e.Ws.PerabotWarteg.Kipas.Alas.CFrame.Position.X + 2) < 0.01, "masuk lagi: kipas di tempat yang dipilih")
+	cek(e.Ws.KardusPerabot:FindFirstChild("Tanaman") ~= nil and e.Ws.KardusPerabot:FindFirstChild("Kipas") == nil, "masuk lagi: yang belum dipasang tetap kardus")
+end
+
+do
+	print("\n== Tata letak")
+	local d = dunia({Lama = 0})
+	local T = d.Modul("TataLetak")
+	local semua = {}
+	for kunci, o in T.OBJEK do semua[kunci] = o.Asal end
+	local salah = {}
+	for kunci, o in T.OBJEK do
+		if not T.sah(kunci, o.Asal, semua) then table.insert(salah, kunci) end
+	end
+	cek(#salah == 0, "semua tempat bawaan sah " .. table.concat(salah, ","))
+	cek(T.sah("Gerobak", semua.Meja1, semua) == false, "gerobak tidak boleh menimpa meja")
+	cek(T.sah("Meja1", {x = -18, z = 3, r = 0}, semua) == false, "meja tidak boleh di jalur antrean")
+	cek(T.sah("Kulkas", {x = -23, z = -3.5, r = 0}, semua) == false, "kulkas tidak boleh di etalase")
+	cek(T.sah("TV", {x = -20, z = 0, r = 0}, semua) == false, "TV harus di dinding")
+	local tempel = T.tempelDinding("TV", -20, -12)
+	cek(tempel.z == -13.5 and T.sah("TV", tempel, {}) == true, "TV menempel ke dinding terdekat")
+	cek(T.sah("Toples", {x = 2, z = 16, r = 0}, semua) == false, "toples harus di atas meja")
+	cek(T.sah("Toples", {x = -8, z = 3, r = 0}, semua) == true, "toples boleh di meja makan")
+	cek(T.sah("Meja1", {x = 1, z = 9, r = 1}, semua) == true, "meja boleh dipindah ke teras")
 end
 
 print(gagal == 0 and "\nSEMUA LULUS" or "\n" .. gagal .. " GAGAL")

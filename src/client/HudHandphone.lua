@@ -896,7 +896,7 @@ local function halamanBeranda()
 	label(toko, "Gambar", "🪑", 38, C.putih, TEBAL, UKURAN(1,0,1,0), nil, Enum.TextXAlignment.Center)
 	local paket, diantar = 0, 0
 	for _, o in ipairs(s.pesanan) do if o.Status == "Sampai" then paket += 1 end end
-	for _, b in ipairs(s.toko) do if b.Status == "Diantar" then diantar += 1 end end
+	for _, b in ipairs(s.toko) do if b.Status == "Diantar" or b.Status == "Kardus" then diantar += 1 end end
 	if paket > 0 then lencana(pasok, tostring(paket)) end
 	if diantar > 0 then lencana(toko, tostring(diantar)) end
 	if paket > 0 then
@@ -971,7 +971,9 @@ local function halamanToko()
 		local kurang = b.Harga - s.saldo
 		local isi, warna, tinta, aktifkan = "Beli", C.hijau, C.putih, true
 		if b.Status == "Terpasang" then
-			isi, warna, tinta, aktifkan = "Sudah terpasang ✓", C.mint, C.hijau, false
+			isi, warna, tinta, aktifkan = "🛠 Pindahkan", C.mint, C.hijau, true
+		elseif b.Status == "Kardus" then
+			isi, warna, tinta, aktifkan = "📦 Buka kardus & pasang", JINGGA, C.putih, true
 		elseif b.Status == "Diantar" then
 			isi, warna, tinta, aktifkan = "Diantar · " .. b.Sisa .. " dtk", C.mint, C.hijau, false
 		elseif s.utang > 0 or kurang > 0 then
@@ -981,7 +983,9 @@ local function halamanToko()
 			isi, warna = "Ketuk lagi: bayar " .. rupiah(b.Harga), JINGGA
 		end
 		local t = tetap(tombol(k, "Beli", isi, warna, tinta, function()
-			if aktifkan then beliPerabot(b.Id) end
+			if b.Status == "Kardus" or b.Status == "Terpasang" then
+				if HP.OnAturPerabot then HP.OnAturPerabot(b.Id) end
+			elseif aktifkan then beliPerabot(b.Id) end
 		end, 14), UKURAN(1,-24,0,36), OFFSET(12,104))
 		t.Sudut.CornerRadius = UDim.new(0,12)
 		t.Active = aktifkan and not s.sibuk
@@ -1373,7 +1377,7 @@ function HP.Init(opsi)
 	}
 	HP.OnCheckout, HP.OnTerimaBarang = opsi.OnCheckout, opsi.OnTerimaBarang
 	HP.OnBatalPesanan, HP.OnTampil = opsi.OnBatalPesanan, opsi.OnTampil
-	HP.OnBeliPerabot = opsi.OnBeliPerabot
+	HP.OnBeliPerabot, HP.OnAturPerabot = opsi.OnBeliPerabot, opsi.OnAturPerabot
 	rangka()
 	local waktu = 0
 	s.koneksi = RunService.Heartbeat:Connect(function(dt)
@@ -1505,7 +1509,7 @@ function HP.SetLangganan(daftar)
 	if s.laciTerbuka then gambarLaci() end
 end
 
--- Daftar barang Lapak Perabot: {Id, Nama, Harga, Efek, Ikon, Status = "Jual"|"Diantar"|"Terpasang", Sisa}.
+-- Daftar barang Lapak Perabot: {Id, Nama, Harga, Efek, Ikon, Status = "Jual"|"Diantar"|"Kardus"|"Terpasang", Sisa}.
 function HP.SetToko(daftar, utang)
 	utang = angka(utang)
 	local beda = utang ~= s.utang or #(daftar or {}) ~= #s.toko
@@ -1524,7 +1528,7 @@ function HP.Hancurkan()
 	s.koneksi:Disconnect()
 	s.gui:Destroy()
 	s = nil
-	HP.OnTampil, HP.OnCheckout, HP.OnTerimaBarang, HP.OnBatalPesanan = nil, nil, nil, nil
+	HP.OnTampil, HP.OnCheckout, HP.OnTerimaBarang, HP.OnBatalPesanan, HP.OnAturPerabot = nil, nil, nil, nil, nil
 end
 
 return HP

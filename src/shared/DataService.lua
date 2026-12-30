@@ -80,6 +80,7 @@ local function defaultData()
 		Hari = {Tingkat = 0}, -- target harian, diisi MelayaniServer
 		Langganan = {}, -- [id] = {Kunjungan, Absen, TerakhirDatang}, diisi MelayaniServer
 		Perabot = {}, -- [id barang] = waktu sampai, diisi PerabotServer
+		TataLetak = {}, -- [kunci] = {x, z, r}, diisi TataLetakServer
 		Tutorial = false, -- true setelah petunjuk hari pertama selesai atau dilewati
 	}
 end
@@ -100,6 +101,16 @@ local function sanitize(raw)
 		for id, tiba in pairs(raw.Perabot) do
 			if n < 40 and type(id) == "string" and #id <= 30 and type(tiba) == "number" then
 				result.Perabot[id] = math.floor(tiba)
+				n += 1
+			end
+		end
+	end
+	if type(raw.TataLetak) == "table" then
+		local n = 0
+		for kunci, p in pairs(raw.TataLetak) do
+			local x, z, r = type(p) == "table" and tonumber(p.x), type(p) == "table" and tonumber(p.z), type(p) == "table" and tonumber(p.r)
+			if n < 40 and type(kunci) == "string" and #kunci <= 30 and x and z and r and x == x and z == z then
+				result.TataLetak[kunci] = {x = math.clamp(x, -200, 200), z = math.clamp(z, -200, 200), r = math.floor(r) % 4}
 				n += 1
 			end
 		end
@@ -449,7 +460,7 @@ local function snapshot(d)
 		Reputasi = d.Reputasi, Upgrades = table.clone(d.Upgrades),
 		TotalEarned = d.TotalEarned, LastDaily = d.LastDaily, HutangStok = d.HutangStok,
 		Pasok = d.Pasok, Hari = d.Hari, Langganan = d.Langganan, Tutorial = d.Tutorial,
-		Perabot = d.Perabot,
+		Perabot = d.Perabot, TataLetak = d.TataLetak,
 	}
 end
 

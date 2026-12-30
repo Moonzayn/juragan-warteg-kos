@@ -335,7 +335,7 @@ for _,card in passCards do
 end
 UserInputService.InputBegan:Connect(function(input,processed)
 	if processed or player:GetAttribute("SedangMelayani") then return end
-	if input.KeyCode == Enum.KeyCode.J and not UserInputService:GetFocusedTextBox() then
+	if input.KeyCode == Enum.KeyCode.J and not UserInputService:GetFocusedTextBox() and not player:GetAttribute("AturWarung") then
 		setMenu(not shade.Visible)
 	end
 end)

@@ -94,6 +94,25 @@ function M.baru(opsi)
 	return self
 end
 
+-- Letak piring di depan kursi, menghadap tengah meja.
+local function hitungAlas(titik, papan)
+	local p = titik.CFrame.Position
+	if papan then
+		local lokal = papan.CFrame:PointToObjectSpace(p)
+		local x = math.clamp(lokal.X, -(papan.Size.X / 2 - 1.2), papan.Size.X / 2 - 1.2)
+		local arah = lokal.Z >= 0 and 1 or -1
+		local alas = papan.CFrame * Vector3.new(x, papan.Size.Y / 2, arah * (papan.Size.Z / 2 - 0.65))
+		return CFrame.lookAt(alas, papan.CFrame * Vector3.new(x, papan.Size.Y / 2, 0))
+	end
+	local alas = p + titik.CFrame.LookVector * 1.6 + Vector3.new(0, 2.7, 0)
+	return CFrame.lookAt(alas, alas + titik.CFrame.LookVector)
+end
+
+local function posisiPrompt(meja)
+	return meja.papan and CFrame.new(meja.papan.CFrame.Position + Vector3.new(0, meja.papan.Size.Y / 2 + 0.6, 0))
+		or meja.kursi[1].alas
+end
+
 -- Daftarkan satu titik makan ke meja terdekat (dibuat bila belum ada).
 function M:_daftar(index, titik)
 	local papan, perPapan = papanMeja(self.opsi.MejaKursi), self.perPapan
@@ -111,22 +130,22 @@ function M:_daftar(index, titik)
 		table.insert(self.meja, meja)
 		if dekat then perPapan[dekat] = meja end
 	end
-	local alas, hadap
-	if dekat then
-		local lokal = dekat.CFrame:PointToObjectSpace(p)
-		local x = math.clamp(lokal.X, -(dekat.Size.X / 2 - 1.2), dekat.Size.X / 2 - 1.2)
-		local arah = lokal.Z >= 0 and 1 or -1
-		alas = dekat.CFrame * Vector3.new(x, dekat.Size.Y / 2, arah * (dekat.Size.Z / 2 - 0.65))
-		local tengah = dekat.CFrame * Vector3.new(x, dekat.Size.Y / 2, 0)
-		hadap = CFrame.lookAt(alas, tengah)
-	else
-		alas = p + titik.CFrame.LookVector * 1.6 + Vector3.new(0, 2.7, 0)
-		hadap = CFrame.lookAt(alas, alas + titik.CFrame.LookVector)
-	end
-	local kursi = {meja = meja, alas = hadap, model = {}}
+	local kursi = {meja = meja, titik = titik, alas = hitungAlas(titik, dekat), model = {}}
 	self.kursi[index] = kursi
 	table.insert(meja.kursi, kursi)
 	return kursi.meja
+end
+
+-- Meja dipindah pemain: letak piring dan tombol bersihkan ikut pindah.
+function M:Perbarui()
+	for _, kursi in self.kursi do
+		kursi.alas = hitungAlas(kursi.titik, kursi.meja.papan)
+		for slot in table.clone(kursi.model) do self:_pasang(kursi, slot, nil) end
+		self:_gambar(kursi)
+	end
+	for _, meja in self.meja do
+		if meja.prompt then meja.prompt.Parent.CFrame = posisiPrompt(meja) end
+	end
 end
 
 -- Meja baru yang dibeli saat permainan berjalan.
@@ -141,8 +160,7 @@ function M:_prompt(meja)
 	titik.Name = "TitikBersih" .. meja.nomor
 	titik.Size, titik.Transparency, titik.Anchored = Vector3.new(0.4, 0.4, 0.4), 1, true
 	titik.CanCollide, titik.CanQuery, titik.CanTouch = false, false, false
-	titik.CFrame = meja.papan and CFrame.new(meja.papan.CFrame.Position + Vector3.new(0, meja.papan.Size.Y / 2 + 0.6, 0))
-		or meja.kursi[1].alas
+	titik.CFrame = posisiPrompt(meja)
 	titik.Parent = self.wadah
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ObjectText, prompt.ActionText = "Meja Kotor", "Bersihkan Meja"

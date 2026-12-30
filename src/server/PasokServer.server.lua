@@ -339,7 +339,7 @@ local function masak(player, menu)
 	if not diDapur(player) then return false, "Dekati kompor dulu." end
 	local stok = stokWarteg:Invoke("baca")
 	if type(menu) ~= "string" or not stok[menu] or d.Level < stok[menu].Level then return false, "Resep belum terbuka." end
-	local faktor = menu == "NasiPutih" and Perabot.efek(d.Perabot).Nasi or 1
+	local faktor = menu == "NasiPutih" and Perabot.efek(d.Perabot, nil, d.TataLetak).Nasi or 1
 	local nomor, alasan = Dapur.masak(p, menu, os.time(), faktor)
 	if not nomor then return false, alasan end
 	task.spawn(DataService.Save, player)

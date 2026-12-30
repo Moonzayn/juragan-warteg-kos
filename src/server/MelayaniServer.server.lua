@@ -260,7 +260,7 @@ local Perabot = require(game:GetService("ReplicatedStorage"):WaitForChild("Katal
 local function efekPerabot()
 	local p = Players:GetPlayers()[1]
 	local d = p and DataService.Get(p)
-	return Perabot.efek(d and d.Perabot)
+	return Perabot.efek(d and d.Perabot, nil, d and d.TataLetak)
 end
 
 local meja -- MejaWarteg: satu state per meja (dibuat setelah activeServer ada)
@@ -704,6 +704,14 @@ local function daftarkanKursi(titik)
 end
 points.ChildAdded:Connect(daftarkanKursi)
 for _, titik in points:GetChildren() do daftarkanKursi(titik) end
+do -- tata letak diubah pemain (TataLetakServer)
+	local berubah = ServerScriptService:FindFirstChild("TataLetakBerubah") or Instance.new("BindableEvent")
+	berubah.Name, berubah.Parent = "TataLetakBerubah", ServerScriptService
+	berubah.Event:Connect(function()
+		Gerak.LupakanRute()
+		meja:Perbarui()
+	end)
+end
 
 local catatMejaPenuh -- diisi setelah kejadianPelanggan dibuat
 local langgananHadir, langgananPulang = {}, {} -- [id] = true / os.time terakhir pulang
@@ -1292,7 +1300,7 @@ ServeOrder.OnServerEvent:Connect(function(player, customerId)
 		local setia = customer.Langganan and Langganan.PengaliTip(Langganan.Kunjungan(data, customer.Langganan.Id)) or 1
 		tip = math.floor(subtotal * 0.2 * speedRatio * tipBonus * (player:GetAttribute("PengaliTip") or 1) * setia)
 	end
-	local perabot = Perabot.efek(data.Perabot)
+	local perabot = Perabot.efek(data.Perabot, nil, data.TataLetak)
 	tip = math.floor(tip * (1 + perabot.Tip))
 	-- Kerupuk ikut terjual bila pesanan sempurna.
 	local dasar = math.max(0, subtotal - potongan) + (sempurna and perabot.Kerupuk or 0)
@@ -1574,7 +1582,7 @@ do
 				if tunai > 0 then DataService.SpendMoney(juragan, tunai) end
 				utang = biaya - tunai
 				if utang > 0 then DataService.AddStockDebt(juragan, utang) end
-				local reputasi = Perabot.efek(d.Perabot).Reputasi
+				local reputasi = Perabot.efek(d.Perabot, nil, d.TataLetak).Reputasi
 				if reputasi > 0 then DataService.AddReputation(juragan, reputasi) end
 			end
 			data = {

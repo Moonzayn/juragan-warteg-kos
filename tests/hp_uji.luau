@@ -28,7 +28,7 @@ end
 local Kabar = Instance.new("RemoteEvent") Kabar.Name = "Kabar" Kabar.Parent = remotes
 
 -- ===== PerabotServer tiruan =====
-local belian, toko = {}, {Uang = 154088, Utang = 0, Barang = {Kipas = {Status = "Terpasang", Sisa = 0}}}
+local belian, toko = {}, {Uang = 154088, Utang = 0, Barang = {Kipas = {Status = "Terpasang", Sisa = 0}, Dispenser = {Status = "Kardus", Sisa = 0}}}
 local rp = Instance.new("Folder") rp.Name = "PerabotRemotes" rp.Parent = RS
 local aksiP = Instance.new("RemoteFunction") aksiP.Name = "Aksi" aksiP.Parent = rp
 aksiP.OnInvoke = function(aksi, id)
@@ -109,12 +109,18 @@ for _, u in {{1280, 720}, {370, 780}, {750, 360}, {1920, 1080}, {300, 500}} do
 	cek(cari("AppPasok") ~= nil and cari("AppToko") ~= nil and not cari("Navigasi").Visible, "layar utama: dua aplikasi tanpa navigasi Pasok W")
 	tekan(cari("AppToko"))
 	local tv = cari("Barang_TV")
-	cek(tv ~= nil and adaTeks(cari("Barang_Kipas"), "Sudah terpasang") and adaTeks(tv, "Rp900"), "halaman Lapak Perabot")
+	cek(tv ~= nil and adaTeks(cari("Barang_Kipas"), "Pindahkan") and adaTeks(cari("Barang_Dispenser"), "Buka kardus") and adaTeks(tv, "Rp900"), "halaman Lapak Perabot")
 	if u[1] == 1280 then
 		tekan(tv:FindFirstChild("Beli", true))
 		cek(#belian == 0 and adaTeks(cari("Barang_TV"), "Ketuk lagi"), "beli butuh ketukan kedua")
 		tekan(cari("Barang_TV"):FindFirstChild("Beli", true))
 		cek(#belian == 1 and belian[1] == "TV" and adaTeks(cari("Barang_TV"), "Diantar"), "beli memanggil server lalu status diantar")
+		local perintah = Instance.new("BindableEvent") perintah.Name = "AturWarungPerintah" perintah.Parent = playerGui
+		local diminta
+		perintah.Event:Connect(function(id) diminta = id end)
+		tekan(cari("Barang_Dispenser"):FindFirstChild("Beli", true))
+		cek(diminta == "Dispenser" and not panel.Visible and #belian == 1, "tombol kardus menutup HP dan membuka mode atur")
+		tekan(aman:FindFirstChild("BukaHP"))
 	end
 	tekan(cari("MenuUtama")) tekan(cari("AppPasok"))
 	cek(cari("Navigasi").Visible and cari("Bahan_Ayam") ~= nil, "aplikasi Pasok W dibuka dari layar utama")

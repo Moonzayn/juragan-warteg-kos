@@ -208,4 +208,7 @@ function Gerak.Rute(kunci, a, b)
 	return titik
 end
 
+-- Meja atau penghalang dipindah: rute lama tidak berlaku lagi.
+function Gerak.LupakanRute() table.clear(simpanan) end
+
 return Gerak
