@@ -91,6 +91,10 @@ for _, u in {{1280, 720}, {370, 780}, {750, 360}, {1920, 1080}, {300, 500}} do
 	end
 	tekan(cari("TabReview")) cek(adaTeks(panel, "Enak."), "halaman review")
 	tekan(cari("TabAkun")) cek(adaTeks(panel, "Gudang bahan") and adaTeks(panel, "Ayam 2"), "halaman akun")
+	Kabar.OnClientEvent:Fire(keadaan, "Stok menipis", "Gagal")
+	alirkan()
+	local toast = playerGui:FindFirstChild("PasokToast"):FindFirstChild("Toast")
+	cek(not toast.Visible and adaTeks(panel, "Stok menipis"), "kabar saat HP terbuka tampil di judul HP, bukan toast")
 	tekan(cari("Tutup"))
 	cek(not panel.Visible and pemain:GetAttribute("PasokHPBuka") == false, "HP tertutup")
 end

@@ -946,7 +946,12 @@ ukur = function()
 
 	s.merek.TextSize = pendek and 24 or 34
 	s.merek.Position, s.merek.Size = OFFSET(24, pendek and 10 or 26), OFFSET(w-130, pendek and 32 or 42)
-	s.moto.Visible = not pendek
+	-- Kabar server menggantikan moto (atau judul di layar pendek), jadi isi halaman tidak bergeser.
+	local adaKabar = s.kabar.Visible
+	s.moto.Visible = not pendek and not adaKabar
+	s.merek.Visible = not (pendek and adaKabar)
+	s.kabar.Position = OFFSET(24, pendek and 4 or 70)
+	s.kabar.Size = OFFSET(pendek and w-140 or w-48, pendek and 48 or 52)
 	local tombolAtas = pendek and 8 or 20
 	s.lonceng.Position = OFFSET(w-108, tombolAtas)
 	s.tutup.Position = OFFSET(w-54, tombolAtas)
@@ -1119,6 +1124,8 @@ local function rangka()
 	s.garisKayu.ZIndex = 2
 	s.merek = label(bingkai, "Merek", "Pasok W", 34, C.krem, JUDUL, OFFSET(240,42))
 	s.moto = label(bingkai, "Moto", "Belanja bahan warteg", 15, C.krem, false, OFFSET(300,22), OFFSET(24,72))
+	s.kabar = label(bingkai, "Kabar", "", 14, C.krem, SEDANG, OFFSET(300,52), OFFSET(24,70))
+	s.kabar.TextWrapped, s.kabar.Visible = true, false
 	s.lonceng = tetap(tombol(bingkai, "Lonceng", "", C.hijau, C.krem, function() pindah("Pesanan", true) end),
 		OFFSET(40,40))
 	s.lonceng.BackgroundTransparency = 1
@@ -1200,7 +1207,7 @@ function HP.Init(opsi)
 	s = {
 		opsi = opsi, k = k, pemasok = opsi.Pemasok or "Pasar",
 		maks = math.clamp(angka(k and k.MAKS_JUMLAH or opsi.MaksJumlah or 99),1,99),
-		terbuka = false, halaman = "Stok", posisi = {}, versi = 0, lebar = LEBAR_PENUH,
+		terbuka = false, halaman = "Stok", posisi = {}, versi = 0, nomorKabar = 0, lebar = LEBAR_PENUH,
 		ikonAktif = opsi.TampilkanIkon ~= false, saldo = 0, tas = {}, stok = {}, indeks = {},
 		pesanan = {}, petaPesanan = {}, tuntas = {}, akun = {}, langganan = {},
 		review = {}, bintang = 0, navTombol = {}, pengatur = {}, jam = {}, kartuStok = {}, cari = "",
@@ -1233,6 +1240,7 @@ function HP.Tutup()
 	if s.kotakCari and s.kotakCari:IsFocused() then s.kotakCari:ReleaseFocus() end
 	s.terbuka, s.panel.Visible, s.peluncur.Visible = false, false, s.ikonAktif
 	s.konfirmasi, s.pesan, s.laciTerbuka = nil, nil, false
+	s.kabar.Visible = false
 	s.tertunda = false
 	if HP.OnTampil then HP.OnTampil(false) end
 end
@@ -1248,6 +1256,22 @@ end
 
 function HP.Pesan(isi, gagal)
 	pesan(isi, gagal)
+end
+
+-- Kabar singkat di judul HP, hilang sendiri. Tidak menggulung atau menggeser halaman.
+function HP.Kabar(isi, gagal)
+	if not s or not s.terbuka then return end
+	s.nomorKabar += 1
+	local sesi, n = s, s.nomorKabar
+	s.kabar.Text = tostring(isi)
+	s.kabar.TextColor3 = gagal and C.madu or C.krem
+	s.kabar.Visible = true
+	ukur()
+	task.delay(5, function()
+		if s ~= sesi or s.nomorKabar ~= n then return end
+		s.kabar.Visible = false
+		ukur()
+	end)
 end
 
 function HP.SetSaldo(nilai)

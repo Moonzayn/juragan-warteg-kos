@@ -63,10 +63,10 @@ local function tampilToast(pesan, jenis)
 	local n = nomorToast
 	bunyi.PlaybackSpeed = jenis == "Gagal" and 0.7 or 1
 	bunyi:Play()
-	-- Saat HP terbuka toast akan menimpa judulnya, jadi pesannya ditaruh di dalam HP.
+	-- Saat HP terbuka toast akan menimpa judulnya, jadi kabarnya ditaruh di judul HP.
 	if HP.SedangBuka() then
 		toast.Visible = false
-		HP.Pesan(pesan, jenis == "Gagal")
+		HP.Kabar(pesan, jenis == "Gagal")
 		return
 	end
 	toast.Text, toast.Visible = pesan, true
