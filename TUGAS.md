@@ -837,10 +837,35 @@ Yang dibuat (atas permintaan 30 Des, 14.22):
 Hasil tes:
 - Luring: simulasi server 281 lulus + 3 gagal lama; uji HP 166 lulus (termasuk Harga Jual baru);
   153 kombinasi layout lulus.
-- Studio: tiga skrip (HudHandphone, PasokServer, HariClient) terpasang dan hash cocok.
+- Studio (skrip dipasang dan dicocokkan hash, place tersimpan versi 86, belum dipublish):
+  - Tombol ponsel mini tampil dengan lencana 4; diklik membuka HP.
+  - Kartu Kabar Pasar tampil; tombol "Atur harga jual" membuka Harga Jual.
+  - Harga Jual: kartu menu, lembar harga, tombol +, tombol cepat Mahal, Selesai. Harga 999 ditolak server.
+    Harga Ayam Goreng yang diubah saat tes dikembalikan ke Rp18.
+  - Diperbaiki saat tes: ikon koin tampil kotak kosong; Kopi masuk kelompok Makanan.
+
+Perabot 3D (9 buah) sudah masuk `ServerStorage.AsetProperti` (PR_*), diunggah ke akun pemilik lewat
+Open Cloud, teksturnya diunggah terpisah sebagai Image. Model diputar 180° supaya muka menghadap +Z.
+Folder sumber di komputer pemilik: `Downloads\Claude-Aset\Juragan-Perabot` (folder `Claude-Aset`
+diizinkan di Local file access).
+
+| Aset | Model | Tekstur |
+|---|---|---|
+| PR_Bangku | 139411101133373 | 128596986196517 |
+| PR_MejaMakan | 109733877333867 | 117149259750112 |
+| PR_KipasAngin | 71930627894177 | 101193364425697 |
+| PR_TV | 133646373760914 | 138528738911625 |
+| PR_Dispenser | 120236298628418 | 95386356130304 |
+| PR_RiceCooker | 132096423919036 | 103532178545766 |
+| PR_ToplesKerupuk | 77960609159436 | 89672193701814 |
+| PR_Wastafel | 97237022808251 | 111141909714768 |
+| PR_TanamanHias | 124231901816545 | 108014875214151 |
+
+Dicek di Studio: semua tampil bertekstur di deretan uji; pratinjau di Lapak Perabot memakai model baru;
+TV, Kipas, dan Meja Teras yang sudah terpasang tampil dengan model baru di warung.
 
 Belum terverifikasi:
-- Tampilan dan ketukan di Play Studio (playtest milik pemain sedang berjalan saat dipasang).
-- 9 perabot 3D belum masuk place: unggah butuh folder
-  `C:\Users\antsz\Downloads\Juragan-Perabot` diizinkan di Assistant Settings -> MCP Permissions ->
-  Local file access. File sudah disalin ke folder itu.
+- HP asli / layar sentuh: ukuran tombol ponsel dan lembar harga.
+- Dispenser, Rice Cooker, Toples, Wastafel, Tanaman belum dipasang di warung (belum dibeli pemain).
+- Log memunculkan "[GerakPelanggan] Rute Warga... tidak ditemukan (NoPath), pakai garis lurus" untuk
+  rute Kos/Parkir. Belum diselidiki.
