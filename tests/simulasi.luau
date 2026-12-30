@@ -194,7 +194,7 @@ local function dunia(opsi)
 		task = task, Random = {new = function()
 			local benih = 1
 			return {NextInteger = function(_, x, y) benih = (benih * 1103515245 + 12345) % 2147483648; return x + math.floor(benih / 65536) % (y - x + 1) end}
-		end}, Vector3 = Vector3, Color3 = {fromRGB = function() return {} end}, CFrame = CFrame, Instance = tiruanInstance, Enum = enum, os = jam, workspace = ws,
+		end}, Vector3 = Vector3, Color3 = {fromRGB = function() return {} end, fromHex = function() return {} end}, UDim2 = {fromScale = function() return {} end, fromOffset = function() return {} end}, CFrame = CFrame, Instance = tiruanInstance, Enum = enum, os = jam, workspace = ws,
 		game = {PlaceId = opsi.PlaceId or 0, GetService = function(_, n) return L(n) end, BindToClose = function() end},
 		warn = function(...) if not opsi.RuteGagal then print("WARN", ...) end end,
 		print = function() end,

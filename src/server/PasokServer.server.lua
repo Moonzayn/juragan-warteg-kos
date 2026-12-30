@@ -152,36 +152,34 @@ local function batal(player, id)
 	return false, "Pesanan tidak ditemukan."
 end
 
--- ===== Kurir di pintu servis =====
-local kurir = {} -- [player] = Model
-local function titikKurir()
+-- ===== Kurir di depan warung =====
+-- Datang naik motor lewat jalan, turun, berdiri di trotoar depan. Tidak pernah
+-- masuk ke warung atau dapur.
+local Kendaraan = require(ServerScriptService:WaitForChild("Kendaraan"))
+local Gerak = require(ServerScriptService:WaitForChild("GerakPelanggan"))
+local CollectionService = game:GetService("CollectionService")
+
+local kurir = {} -- [player] = {Motor, Model (saat sudah berdiri), Batal}
+local function titikAntar()
 	local titik = workspace:FindFirstChild("WartegPoints")
-	local p = titik and titik:FindFirstChild("PintuKurir")
-	if p then return p.CFrame end
-	local zona = titik and titik:FindFirstChild("ZoneMelayani")
-	-- Pintu servis belakang, jauh dari etalase dan meja kasir.
-	return zona and CFrame.new(zona.Position.X - 9.2, 0, zona.Position.Z - 2.5) * CFrame.Angles(0, -math.pi / 2, 0) or CFrame.new(0, 0, 0)
+	local p = titik and titik:FindFirstChild("TitikAntar")
+	return p and p.Position or Vector3.new(-33, 0, 12.5)
+end
+
+local function contohKurir()
+	local npc = ServerStorage:FindFirstChild("NPCVariants")
+	return npc and npc:FindFirstChild("NPC07")
 end
 
 local terima -- diisi di bawah
-local function buatKurir(player)
-	local npc = ServerStorage:FindFirstChild("NPCVariants")
-	local contoh = npc and npc:FindFirstChild("NPC07")
-	if not contoh then return nil end
-	local model = contoh:Clone()
-	model.Name = "KurirPasok"
-	local lantai = titikKurir()
-	local kotak, ukuran = model:GetBoundingBox()
-	model:PivotTo(lantai + Vector3.new(0, model:GetPivot().Position.Y - (kotak.Position.Y - ukuran.Y / 2), 0))
-	for _, b in model:GetDescendants() do
-		if b:IsA("BasePart") then b.Anchored, b.CanCollide, b.CanQuery = true, false, false end
-	end
+local function pasangPaket(player, model, di)
 	local paket = Instance.new("Part")
 	paket.Name, paket.Size = "PaketKurir", Vector3.new(1.6, 1.2, 1.2)
 	paket.Color, paket.Material = Color3.fromRGB(176, 122, 70), Enum.Material.Cardboard
 	paket.Anchored, paket.CanCollide = true, false
-	paket.CFrame = lantai * CFrame.new(1.4, 0.6, 0)
+	paket.CFrame = CFrame.new(di + Vector3.new(1.4, 0.6, 0))
 	paket.Parent = model
+	Kendaraan.tulisan(paket, Enum.NormalId.Back, "PASOK W", Color3.fromRGB(60, 36, 18))
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ObjectText, prompt.ActionText = "Kurir Pasok W", "Terima Barang"
 	prompt.HoldDuration, prompt.MaxActivationDistance = 1, 6
@@ -191,17 +189,55 @@ local function buatKurir(player)
 	prompt.GamepadKeyCode = Enum.KeyCode.ButtonY
 	prompt.Parent = paket
 	prompt.Triggered:Connect(function(siapa) if siapa == player then terima(player) end end)
+end
+
+local function datang(player, rekam)
+	local motor = Kendaraan.motor()
+	rekam.Motor = motor
+	local tujuan = titikAntar()
+	Kendaraan.taruh(motor, Kendaraan.AWAL_X)
+	motor.Parent = workspace
+	Kendaraan.jalan(motor, Kendaraan.AWAL_X, tujuan.X, 3)
+	if rekam.Batal then return end
+	local model = contohKurir():Clone()
+	model.Name = "KurirDatang"
+	Gerak.Siapkan(model, Vector3.new(tujuan.X, 0, Kendaraan.JALUR_Z - 1.8), 0)
 	model.Parent = workspace
-	return model
+	rekam.Model = model
+	task.defer(function() CollectionService:AddTag(model, "PelangganWarteg") end)
+	Gerak.Jalan(model, {tujuan}, 7, math.pi)
+	if rekam.Batal or not model.Parent then return end
+	pasangPaket(player, model, tujuan)
+	model.Name = "KurirPasok"
+end
+
+local function pulang(rekam)
+	rekam.Batal = true
+	local model, motor = rekam.Model, rekam.Motor
+	if model then
+		model.Name = "KurirPulang" -- paketnya sudah diambil; tidak bisa diterima lagi
+		local paket = model:FindFirstChild("PaketKurir")
+		if paket then paket:Destroy() end
+	end
+	task.spawn(function()
+		if model and model.Parent and motor then
+			Gerak.Jalan(model, {Vector3.new(motor:GetPivot().Position.X, 0, Kendaraan.JALUR_Z - 1.8)}, 7, 0)
+			Gerak.Lupakan(model)
+		end
+		if model then model:Destroy() end
+		if motor and motor.Parent then
+			Kendaraan.jalan(motor, motor:GetPivot().Position.X, Kendaraan.AKHIR_X, 3)
+			motor:Destroy()
+		end
+	end)
 end
 
 local function aturKurir(player, p)
 	local ada = false
 	for _, o in p.Pesanan do if o.Status == "Sampai" then ada = true break end end
-	local model = kurir[player]
-	if ada and (not model or not model.Parent) then
-		kurir[player] = buatKurir(player)
-		if not kurir[player] then -- kurir tidak bisa dibuat: kembalikan pembayaran sekali
+	local rekam = kurir[player]
+	if ada and not rekam then
+		if not contohKurir() then -- kurir tidak bisa dibuat: kembalikan pembayaran sekali
 			for _, o in p.Pesanan do
 				if o.Status == "Sampai" then
 					o.Status = "Gagal"
@@ -209,16 +245,19 @@ local function aturKurir(player, p)
 					kirim(player, "Pengiriman gagal, uang dikembalikan.", "Gagal")
 				end
 			end
+			return
 		end
-	elseif not ada and model then
-		model:Destroy()
+		kurir[player] = {}
+		task.spawn(datang, player, kurir[player])
+	elseif not ada and rekam then
 		kurir[player] = nil
+		pulang(rekam)
 	end
 end
 
 -- Dipakai prompt kurir (paket tertua) dan tombol di HP (id pesanan tertentu).
 local function dekatKurir(player)
-	local model = kurir[player]
+	local model = kurir[player] and kurir[player].Model
 	local paket = model and model.Parent and model:FindFirstChild("PaketKurir")
 	local prompt = paket and paket:FindFirstChildOfClass("ProximityPrompt")
 	local karakter = player.Character
@@ -233,7 +272,7 @@ function terima(player, id)
 	local p = pasokData(player)
 	if not p then return false, "Data belum termuat." end
 	-- Lewat HP jarak diperiksa di sini; prompt fisik sudah dibatasi jaraknya oleh Roblox.
-	if id ~= nil and not dekatKurir(player) then return false, "Dekati kurir di pintu servis dulu." end
+	if id ~= nil and not dekatKurir(player) then return false, "Dekati kurir di depan warung dulu." end
 	local s = sesi(player)
 	if s.terima and os.clock() - s.terima < 1 then return false, "Tunggu sebentar." end
 	for i = #p.Pesanan, 1, -1 do -- yang paling lama dulu
@@ -360,7 +399,7 @@ task.spawn(function()
 						o.Status = "Berangkat"
 					end
 					if o.Status ~= lama then
-						kirim(player, o.Status == "Sampai" and "Kurir sampai di pintu servis!" or "Kurir berangkat.",
+						kirim(player, o.Status == "Sampai" and "Kurir sampai di depan warung!" or "Kurir berangkat.",
 							o.Status == "Sampai" and "Sampai" or "Info")
 					end
 				end
@@ -423,7 +462,12 @@ Aksi.OnServerInvoke = function(player, aksi, a, b, c)
 end
 
 Players.PlayerRemoving:Connect(function(player)
-	if kurir[player] then kurir[player]:Destroy() end
+	local rekam = kurir[player]
+	if rekam then
+		rekam.Batal = true
+		if rekam.Model then rekam.Model:Destroy() end
+		if rekam.Motor then rekam.Motor:Destroy() end
+	end
 	kurir[player], terakhir[player] = nil, nil
 	dapurSiap[player], tahapTungku[player] = nil, nil
 end)

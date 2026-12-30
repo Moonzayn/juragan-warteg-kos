@@ -296,7 +296,7 @@ end
 player:SetAttribute("PasokHPBuka", false)
 HP.Init({
 	Katalog = K, Pemasok = "Pasar", Gambar = GAMBAR, DisplayOrder = Tema.Lapisan.HUD + 6,
-	PetunjukKurir = "Dekati kurir di pintu servis belakang, lalu tekan Terima Barang di sini atau pada kurir.",
+	PetunjukKurir = "Dekati kurir di depan warung, lalu tekan Terima Barang di sini atau pada kurir.",
 	OnTampil = tampil,
 	OnCheckout = function(tas, pemasok)
 		if not data then return false, "Tunggu sampai data warteg termuat." end
