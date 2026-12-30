@@ -2,7 +2,8 @@
 -- Pasok W | Juragan Warteg & Kos | ModuleScript klien
 -- Satu instans per pemain. Panggil dengan titik, misalnya HP.Buka("Stok").
 -- UI ini tidak memotong saldo atau menambah stok. Sumber data tetap server.
--- Tata letak mengikuti mockup-ui-handphone-480x820 (panel 464x804 di kanvas itu).
+-- Tampilan dibuat seperti smartphone asli: bodi dan tombol samping, bar status, aplikasi
+-- belanja, navigasi bawah, dan lembar bawah (bottom sheet) untuk daftar langganan.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -14,17 +15,25 @@ local gambar, jadwalkan, pindah, ukur, perbaruiJam, perbaruiKeranjang, gambarLac
 
 local hex = Color3.fromHex
 local C = {
-	hijau = hex("145643"), gelap = hex("0D3D2F"), krem = hex("FFF0CB"),
-	merah = hex("D83A2C"), madu = hex("E59A50"), tinta = hex("26211C"),
-	abu = hex("6B6F69"), kertas = hex("FAF6E8"), putih = hex("FFFFFF"),
-	garis = hex("F1DFAE"), mint = hex("E4F2E8"), pucat = hex("FCE5DF"),
-	rubi = hex("A92E22"), emas = hex("A85B0A"), redup = hex("DCE4DF"),
-	gading = hex("FFFCF2"), coklat = hex("3E2718"),
+	hijau = hex("12805A"), gelap = hex("111827"), krem = hex("FFFFFF"),
+	merah = hex("E5484D"), madu = hex("F59E0B"), tinta = hex("111827"),
+	abu = hex("6B7280"), kertas = hex("F4F5F7"), putih = hex("FFFFFF"),
+	garis = hex("E6E8EC"), mint = hex("E7F5EE"), pucat = hex("FDECEC"),
+	rubi = hex("C62A2F"), emas = hex("B45309"), redup = hex("E5E7EB"),
+	coklat = hex("4B5563"), bodi = hex("0B0C0E"), logam = hex("80858E"),
+	isian = hex("E9EBEF"),
 }
-local FONT, SEDANG, TEBAL, JUDUL = F.Isi, F.Sedang, F.Tebal, F.Judul
+-- Di dalam HP dipakai satu huruf bersih (Gotham) supaya terasa seperti aplikasi sungguhan.
+local FONT, SEDANG, TEBAL, JUDUL = F.Isi, F.Sedang, F.Tebal, F.Tebal
 local OFFSET, UKURAN = UDim2.fromOffset, UDim2.new
 local TAB = {"Stok", "Pesanan", "Review", "Akun"}
-local LEBAR_PENUH, TINGGI_PENUH = 464, 804
+local LEBAR_PENUH, TINGGI_PENUH, BEZEL = 400, 820, 10
+local EMOJI = {
+	Beras = "🍚", Kangkung = "🥬", Kentang = "🥔", Tempe = "🍞", Ayam = "🍗", Daging = "🥩",
+	Telur = "🥚", SayurSop = "🥕", Tahu = "🧈", Ikan = "🐟", Cabai = "🌶️", Usus = "🍢",
+	Terong = "🍆", Jagung = "🌽", Bumbu = "🧂", Teh = "🍵", Jeruk = "🍊", Gula = "🧊",
+}
+local RONA = {hex("FFF3E0"), hex("E9F6EC"), hex("FDEDED"), hex("ECF1FD")}
 local STATUS = {
 	Dikemas = "Dikemas", Berangkat = "Kurir berangkat", Sampai = "Kurir sampai",
 	Diterima = "Diterima", Batal = "Dibatalkan", Gagal = "Gagal",
@@ -128,7 +137,7 @@ local function kartu(nama, warna)
 	o.BackgroundColor3, o.BackgroundTransparency = warna or C.putih, 0
 	ruang(o, 14, 12)
 	bulat(o, 16)
-	garis(o, C.garis, 0, 2)
+	garis(o, C.garis, 0, 1)
 	return o
 end
 
@@ -156,36 +165,6 @@ local function teks(induk, nama, isi, px, warna, tebal)
 	return o
 end
 
--- Gambar opsional dari opsi.Gambar. Selama belum ada/termuat, bentuk dari Frame tetap terlihat.
-local function pasangGambar(induk, kunci, saatMuat, irisan, skalaIris)
-	local id = tostring(s.opsi.Gambar and s.opsi.Gambar[kunci] or "")
-	local angkaId = id:match("^rbxassetid://(%d+)$") or id:match("^(%d+)$")
-	if not angkaId or angkaId == "0" then return end
-	local g = buat("ImageLabel", induk, "Gambar", {
-		Image = "rbxassetid://" .. angkaId, Size = UDim2.fromScale(1,1), ZIndex = 0,
-		ScaleType = irisan and Enum.ScaleType.Slice or Enum.ScaleType.Fit,
-	})
-	if irisan then g.SliceCenter, g.SliceScale = irisan, skalaIris or 1 end
-	local sudah = false
-	local function cek()
-		if not sudah and g.IsLoaded then
-			sudah = true
-			if saatMuat then saatMuat(g) end
-		end
-	end
-	cek()
-	if not sudah then
-		-- IsLoaded tidak selalu memicu sinyal perubahan, jadi ditengok berkala.
-		task.spawn(function()
-			while not sudah and g.Parent do
-				task.wait(0.2)
-				cek()
-			end
-		end)
-	end
-	return g
-end
-
 local function tombol(induk, nama, isi, warna, tinta, aksi, px)
 	local o = buat("TextButton", induk, nama, {
 		BackgroundTransparency = 0, BackgroundColor3 = warna, TextColor3 = tinta,
@@ -210,18 +189,6 @@ local function tetap(o, ukuran, posisi)
 	return o
 end
 
--- Tombol berukuran tetap dengan latar gambar (bila ada); teksnya label di atas gambar.
-local function tombolGambar(o, kunci, tinggi)
-	local muka = label(o, "TeksTombol", o.Text, o.TextSize, o.TextColor3, o.FontFace,
-		UDim2.fromScale(1,1), nil, Enum.TextXAlignment.Center)
-	muka.ZIndex, muka.Visible = 2, false
-	o:GetPropertyChangedSignal("Text"):Connect(function() muka.Text = o.Text end)
-	pasangGambar(o, kunci, function()
-		o.BackgroundTransparency, o.TextTransparency, muka.Visible = 1, 1, true
-	end, Rect.new(40,30,360,64), tinggi / 94)
-	return o
-end
-
 local function lencana(induk, isi, warna, tinta)
 	local l = label(induk, "Lencana", isi, 12, tinta, true,
 		UKURAN(1,0,0,26), nil, Enum.TextXAlignment.Center)
@@ -242,50 +209,15 @@ local function duaKolom(induk, lebarKanan)
 	return kiri, kanan
 end
 
--- ===== Ikon (digambar dalam kotak 44x44; diganti gambar asset bila termuat) =====
-local function ikon(induk, jenis, ukuran, warna, aksen, kunci)
-	local wadah = kotak(induk, "Ikon_" .. jenis, nil, nil, OFFSET(ukuran, ukuran))
-	local g = kotak(wadah, "Bentuk", nil, nil, OFFSET(44,44), UDim2.fromScale(0.5,0.5))
-	g.AnchorPoint = Vector2.new(0.5,0.5) -- UIScale mengecil ke tengah
-	buat("UIScale", g, "Skala", {Scale = ukuran/44})
-	local function blok(x, y, w, h, c, r)
-		return kotak(g, "Blok", c, r, OFFSET(w,h), OFFSET(x,y))
-	end
-	local function cincin(x, y, d, c, tebal)
-		local o = blok(x, y, d, d, nil, d/2)
-		garis(o, c, 0, tebal)
-		return o
-	end
-	if jenis == "stok" then
-		blok(6,14,32,24,warna,4) blok(4,9,36,9,warna,3) blok(19,9,6,17,aksen,1)
-	elseif jenis == "pesanan" then
-		blok(9,7,26,33,warna,5) blok(15,3,14,9,aksen,3)
-		for i=0,2 do blok(14,18+i*7,16,3,C.putih,1) end
-	elseif jenis == "review" then
-		local t = label(g, "Bintang", "★", 44, warna, true, OFFSET(44,44), nil, Enum.TextXAlignment.Center)
-		t.TextStrokeColor3, t.TextStrokeTransparency = aksen, 0.4
-	elseif jenis == "akun" then
-		blok(14,4,16,16,warna,8) blok(7,23,30,17,warna,10) blok(19,26,6,6,aksen,3)
-	elseif jenis == "uang" then
-		blok(1,10,42,24,warna,4) blok(14,14,16,16,aksen,8)
-		blok(6,20,4,4,aksen,2) blok(34,20,4,4,aksen,2)
-	elseif jenis == "langganan" then
-		blok(9,7,15,15,warna,8) blok(3,25,28,15,warna,9)
-		local t = label(g, "Bintang", "★", 22, aksen, true, OFFSET(22,22), OFFSET(23,3), Enum.TextXAlignment.Center)
-		t.TextStrokeTransparency = 1
-		blok(29,30,13,3,aksen,1) blok(29,36,13,3,aksen,1)
-	elseif jenis == "cari" then
-		cincin(8,8,20,warna,4)
-		local gagang = blok(25,28,15,5,aksen,2)
-		gagang.Rotation = 45
-	elseif jenis == "lonceng" then
-		blok(12,9,20,24,warna,10) blok(8,27,28,7,warna,3) blok(18,35,8,6,aksen,3) blok(20,5,4,6,warna,2)
-	end
-	local gambarIkon = pasangGambar(wadah, kunci or jenis, function() g.Visible = false end)
-	if gambarIkon then -- berkas ikon punya tepi kosong, jadi dibesarkan sedikit
-		gambarIkon.Size, gambarIkon.Position = UDim2.fromScale(1.3,1.3), UDim2.fromScale(-0.15,-0.15)
-	end
-	return wadah
+-- ===== Ikon garis: gambar putih 128x128 dari opsi.Gambar, diwarnai di sini =====
+local function ikon(induk, kunci, ukuran, warna, x, y)
+	local g = buat("ImageLabel", induk, "Ikon_" .. kunci, {
+		Size = OFFSET(ukuran, ukuran), Position = OFFSET(x or 0, y or 0),
+		ScaleType = Enum.ScaleType.Fit, ImageColor3 = warna,
+	})
+	local id = tostring(s.opsi.Gambar and s.opsi.Gambar[kunci] or ""):match("(%d+)$")
+	if id and id ~= "0" then g.Image = "rbxassetid://" .. id end
+	return g
 end
 
 local function namaNetral(nama)
@@ -296,8 +228,7 @@ end
 local function identitas(induk, nama, id)
 	local baris = kotak(induk, "Identitas", nil, nil, UKURAN(1,0,0,36))
 	baris.AutomaticSize = Enum.AutomaticSize.Y
-	local wadah = kotak(baris, "Foto", C.krem, 18, OFFSET(36,36))
-	garis(wadah, C.hijau, 0, 2)
+	local wadah = kotak(baris, "Foto", C.mint, 18, OFFSET(36,36))
 	local akhir = utf8.offset(nama, 2)
 	local huruf = string.upper(nama:sub(1, akhir and akhir-1 or -1))
 	local pengganti = label(wadah, "Inisial", huruf, 18, C.hijau, JUDUL,
@@ -417,13 +348,14 @@ end
 
 
 local function jumlah(induk, id)
-	local o = kotak(induk, "Jumlah", nil, nil, UKURAN(1,0,0,40))
-	local kurang = tetap(tombol(o, "Kurang", "−", C.mint, C.hijau, function() ubah(id,-1) end, 22),
-		OFFSET(36,40))
-	local tambah = tetap(tombol(o, "Tambah", "+", C.hijau, C.putih, function() ubah(id,1) end, 22),
-		OFFSET(36,40), UKURAN(1,-36,0,0))
-	local nilai = label(o, "Nilai", "0", 17, C.tinta, true, UKURAN(1,-72,0,40),
-		OFFSET(36,0), Enum.TextXAlignment.Center)
+	local o = kotak(induk, "Jumlah", nil, nil, UKURAN(1,0,0,34))
+	local kurang = tetap(tombol(o, "Kurang", "−", C.mint, C.hijau, function() ubah(id,-1) end, 20),
+		OFFSET(34,34))
+	local tambah = tetap(tombol(o, "Tambah", "+", C.hijau, C.putih, function() ubah(id,1) end, 20),
+		OFFSET(34,34), UKURAN(1,-34,0,0))
+	kurang.Sudut.CornerRadius, tambah.Sudut.CornerRadius = UDim.new(1,0), UDim.new(1,0)
+	local nilai = label(o, "Nilai", "0", 16, C.tinta, true, UKURAN(1,-68,0,34),
+		OFFSET(34,0), Enum.TextXAlignment.Center)
 	s.pengatur[id] = {kurang = kurang, tambah = tambah, nilai = nilai}
 end
 
@@ -460,9 +392,8 @@ local function perbaruiIkon()
 	end
 	s.adaPaket = sampai > 0
 	s.titik.Visible = sampai > 0
-	s.peluncur.Text = sampai > 0 and ("Paket · " .. sampai) or (rendah > 0 and ("Stok · " .. rendah) or "Stok")
-	s.peluncur.BackgroundColor3 = sampai > 0 and C.krem or C.hijau
-	s.peluncur.TextColor3 = sampai > 0 and C.gelap or C.krem
+	s.peluncur.Text = "📱 " .. (sampai > 0 and ("Paket · " .. sampai) or (rendah > 0 and ("Stok · " .. rendah) or "Stok"))
+	s.peluncur.BackgroundColor3 = sampai > 0 and C.hijau or C.bodi
 end
 
 local function stokRendah(b)
@@ -489,39 +420,38 @@ local function saringKartu()
 end
 
 local function kartuSaldo()
-	local k = kotak(s.isi, "KartuSaldo", C.putih, 18, UKURAN(1,0,0,68))
-	garis(k, C.garis, 0, 2)
-	ikon(k, "uang", 54, C.hijau, C.krem).Position = OFFSET(14,7)
-	label(k, "Judul", "Saldo Juragan", 15, C.abu, false, UKURAN(1,-94,0,20), OFFSET(84,9))
-	s.saldoTeks = label(k, "Saldo", rupiah(s.saldo), 27, C.gelap, TEBAL, UKURAN(1,-94,0,32), OFFSET(84,28))
+	local k = kotak(s.isi, "KartuSaldo", C.putih, 20, UKURAN(1,0,0,88))
+	buat("UIGradient", k, "Gradasi", {Rotation = 15,
+		Color = ColorSequence.new(hex("0E5F44"), hex("1BA36F"))})
+	label(k, "Judul", "Saldo Juragan", 13, C.putih, SEDANG, UKURAN(1,-84,0,18), OFFSET(18,16))
+	s.saldoTeks = label(k, "Saldo", rupiah(s.saldo), 30, C.putih, TEBAL, UKURAN(1,-84,0,36), OFFSET(18,38))
+	local bulatan = kotak(k, "Dompet", C.putih, 23, OFFSET(46,46), UKURAN(1,-62,0,21))
+	bulatan.BackgroundTransparency = 0.82
+	ikon(bulatan, "uang", 24, C.putih, 11, 11)
 end
 
 local function tombolLangganan()
-	local t = tetap(tombol(s.isi, "BukaLangganan", "", C.merah, C.krem, function()
+	local t = tetap(tombol(s.isi, "BukaLangganan", "", C.putih, C.tinta, function()
 		s.laciTerbuka = true
 		gambarLaci()
-	end), UKURAN(1,0,0,58))
-	bulat(t, 18)
-	pasangGambar(t, "tombolMerah", function() t.BackgroundTransparency = 1 end, Rect.new(40,30,360,64), 58/94)
-	local i = ikon(t, "langganan", 42, C.hijau, C.krem)
-	i.BackgroundColor3, i.BackgroundTransparency = C.krem, 0
-	bulat(i, 12)
-	i.Position = OFFSET(14,8)
-	label(t, "Judul", "Daftar Langganan", 21, C.krem, JUDUL, UKURAN(1,-100,0,26), OFFSET(68,6)).ZIndex = 2
-	label(t, "Jumlah", #s.langganan .. " orang favorit", 13, C.krem, false,
-		UKURAN(1,-100,0,18), OFFSET(68,33)).ZIndex = 2
-	label(t, "Panah", "›", 30, C.krem, TEBAL, OFFSET(24,58), UKURAN(1,-34,0,-2),
-		Enum.TextXAlignment.Center).ZIndex = 2
+	end), UKURAN(1,0,0,62))
+	t.Sudut.CornerRadius = UDim.new(0,16)
+	garis(t, C.garis, 0, 1)
+	local ubin = kotak(t, "Ubin", C.merah, 12, OFFSET(40,40), OFFSET(12,11))
+	ikon(ubin, "langganan", 24, C.putih, 8, 8)
+	label(t, "Judul", "Daftar Langganan", 16, C.tinta, TEBAL, UKURAN(1,-96,0,20), OFFSET(64,12))
+	label(t, "Jumlah", #s.langganan .. " orang favorit", 13, C.abu, false,
+		UKURAN(1,-96,0,18), OFFSET(64,33))
+	ikon(t, "panah", 18, C.abu).Position = UKURAN(1,-30,0,22)
 end
 
 local function kotakCari()
-	local k = kotak(s.isi, "KotakCari", C.putih, 16, UKURAN(1,0,0,46))
-	garis(k, C.garis, 0, 2)
-	ikon(k, "cari", 30, C.hijau, C.merah).Position = OFFSET(14,8)
+	local k = kotak(s.isi, "KotakCari", C.isian, 22, UKURAN(1,0,0,44))
+	ikon(k, "cari", 18, C.abu, 16, 13)
 	local t = buat("TextBox", k, "Cari", {
 		Text = s.cari, PlaceholderText = "Cari bahan...", PlaceholderColor3 = C.abu,
-		TextColor3 = C.tinta, FontFace = FONT, TextSize = 16, ClearTextOnFocus = false,
-		TextXAlignment = Enum.TextXAlignment.Left, Size = UKURAN(1,-70,1,0), Position = OFFSET(58,0),
+		TextColor3 = C.tinta, FontFace = FONT, TextSize = 15, ClearTextOnFocus = false,
+		TextXAlignment = Enum.TextXAlignment.Left, Size = UKURAN(1,-60,1,0), Position = OFFSET(44,0),
 	})
 	s.kotakCari = t
 	t:GetPropertyChangedSignal("Text"):Connect(function()
@@ -536,43 +466,41 @@ local function kotakCari()
 	end)
 end
 
+-- Kartu produk: gambar di kiri, keterangan mengalir, harga dan tombol di baris sendiri.
 local function kartuBahan(b, faktor)
 	local rendah = stokRendah(b)
-	local k = kotak(s.isi, "Bahan_" .. b.Id, C.putih, 14)
+	local k = kotak(s.isi, "Bahan_" .. b.Id, C.putih, 16)
 	k.AutomaticSize = Enum.AutomaticSize.Y
-	local bingkai = garis(k, C.garis, 0, 2)
-	buat("UISizeConstraint", k, "Batas", {MinSize = Vector2.new(0,76)})
-	buat("UIPadding", k, "Ruang", {PaddingBottom = UDim.new(0,9)})
-	local aksen = kotak(k, "Aksen", rendah and C.merah or C.hijau, 6, UKURAN(0,11,1,9))
-	-- Kartu asset (hijau/merah di tepi kiri) menggantikan bentuk dari Frame bila termuat.
-	local latar = pasangGambar(k, rendah and "kartuRendah" or "kartuStok", function()
-		k.BackgroundTransparency, bingkai.Transparency, aksen.Visible = 1, 1, false
-	end, Rect.new(40,30,376,74), 0.5)
-	if latar then latar.Size = UKURAN(1,0,1,9) end
+	garis(k, C.garis, 0, 1)
+	buat("UIPadding", k, "Ruang", {PaddingBottom = UDim.new(0,10)})
+	local foto = kotak(k, "Foto", RONA[#s.kartuStok % #RONA + 1], 14, OFFSET(64,64), OFFSET(10,10))
+	label(foto, "Gambaran", EMOJI[b.Id] or b.Nama:sub(1,1), 32, C.tinta, false,
+		UDim2.fromScale(1,1), nil, Enum.TextXAlignment.Center)
 	local kiri = kolom(k, "Keterangan", 4)
-	kiri.Position, kiri.Size = OFFSET(26,9), UKURAN(1,-164,0,0)
-	teks(kiri, "Nama", b.Nama, 19, C.tinta, true)
+	kiri.Position, kiri.Size = OFFSET(86,10), UKURAN(1,-96,0,0)
+	teks(kiri, "Nama", b.Nama, 16, C.tinta, true)
 	teks(kiri, "Stok", b.StokTeks or (b.Jumlah ~= nil and ("Stok " .. b.Jumlah) or "Stok belum tersedia"),
-		15, rendah and C.merah or C.abu, rendah)
+		13, rendah and C.rubi or C.abu, rendah)
 	if rendah then
-		local l = lencana(kiri, b.Jumlah == 0 and "HABIS" or "STOK RENDAH", C.merah, C.putih)
-		l.Size = OFFSET(116,24)
+		local l = lencana(kiri, b.Jumlah == 0 and "HABIS" or "STOK RENDAH", C.pucat, C.rubi)
+		l.Size, l.TextSize = OFFSET(98,20), 11
 	end
 	local info = b.Info or b.Keterangan or b.Satuan
-	if info then teks(kiri, "Info", info, 13, C.abu) end
-	if b.Mentah then teks(kiri, "Mentah", b.Mentah, 13, C.hijau, true) end
+	if info then teks(kiri, "Info", info, 12, C.abu) end
+	if b.Mentah then teks(kiri, "Mentah", b.Mentah, 12, C.hijau, true) end
 
+	local aksi = kotak(kiri, "Aksi", nil, nil, UKURAN(1,0,0,34))
 	local harga = math.floor(b.Harga * faktor + 0.5)
-	label(k, "Harga", rupiah(harga), 19, C.gelap, TEBAL, OFFSET(120,24), UKURAN(1,-132,0,9),
-		Enum.TextXAlignment.Right)
-	local pesanT = tombolGambar(tetap(tombol(k, "Pesan", "+ Pesan", C.hijau, C.krem,
-		function() ubah(b.Id, 1) end, 15), OFFSET(88,30), UKURAN(1,-100,0,37)), "tombolHijau", 30)
-	bulat(pesanT, 15)
-	local langkah = kotak(k, "Langkah", nil, nil, OFFSET(120,32), UKURAN(1,-132,0,36))
-	local kurang = tetap(tombol(langkah, "Kurang", "−", C.mint, C.hijau, function() ubah(b.Id,-1) end, 20), OFFSET(36,32))
-	local tambah = tetap(tombol(langkah, "Tambah", "+", C.hijau, C.krem, function() ubah(b.Id,1) end, 20),
-		OFFSET(36,32), UKURAN(1,-36,0,0))
-	local nilai = label(langkah, "Nilai", "0", 16, C.tinta, true, UKURAN(1,-72,1,0), OFFSET(36,0),
+	label(aksi, "Harga", rupiah(harga), 17, C.gelap, TEBAL, UKURAN(1,-112,1,0))
+	local pesanT = tetap(tombol(aksi, "Pesan", "+ Pesan", C.hijau, C.putih,
+		function() ubah(b.Id, 1) end, 14), OFFSET(92,32), UKURAN(1,-92,0,1))
+	pesanT.Sudut.CornerRadius = UDim.new(1,0)
+	local langkah = kotak(aksi, "Langkah", nil, nil, OFFSET(108,32), UKURAN(1,-108,0,1))
+	local kurang = tetap(tombol(langkah, "Kurang", "−", C.mint, C.hijau, function() ubah(b.Id,-1) end, 19), OFFSET(32,32))
+	local tambah = tetap(tombol(langkah, "Tambah", "+", C.hijau, C.putih, function() ubah(b.Id,1) end, 19),
+		OFFSET(32,32), UKURAN(1,-32,0,0))
+	kurang.Sudut.CornerRadius, tambah.Sudut.CornerRadius = UDim.new(1,0), UDim.new(1,0)
+	local nilai = label(langkah, "Nilai", "0", 15, C.tinta, true, UKURAN(1,-64,1,0), OFFSET(32,0),
 		Enum.TextXAlignment.Center)
 	s.pengatur[b.Id] = {pesan = pesanT, langkah = langkah, kurang = kurang, tambah = tambah, nilai = nilai}
 	table.insert(s.kartuStok, {kartu = k, rendah = rendah,
@@ -585,7 +513,7 @@ local function halamanStok()
 	tombolLangganan()
 	kotakCari()
 	local baris = kotak(s.isi, "JudulStok", nil, nil, UKURAN(1,0,0,28))
-	label(baris, "Judul", "Stok Bahan", 21, C.gelap, JUDUL, UKURAN(1,-140,1,0))
+	label(baris, "Judul", "Stok Bahan", 18, C.gelap, JUDUL, UKURAN(1,-140,1,0))
 	s.tautan = tetap(tombol(baris, "Saring", "Lihat semua", C.kertas, C.hijau, function()
 		local ada = false
 		for _, ref in ipairs(s.kartuStok) do ada = ada or ref.rendah end
@@ -873,34 +801,29 @@ end
 local function kartuOrang(induk, i, o)
 	local k = kotak(induk, "Langganan_" .. i, C.putih, 16)
 	k.AutomaticSize = Enum.AutomaticSize.Y
-	local bingkai = garis(k, C.garis, 0, 2)
+	garis(k, C.garis, 0, 1)
 	buat("UIPadding", k, "Ruang", {PaddingBottom = UDim.new(0,10)})
-	local latar = pasangGambar(k, "kartuLangganan", function()
-		k.BackgroundTransparency, bingkai.Transparency = 1, 1
-	end, Rect.new(40,30,376,74), 0.5)
-	if latar then latar.Size = UKURAN(1,0,1,10) end
-	local foto = kotak(k, "Foto", C.krem, 28, OFFSET(56,56), OFFSET(14,14))
-	garis(foto, C.hijau, 0, 3)
+	local foto = kotak(k, "Foto", C.mint, 24, OFFSET(48,48), OFFSET(12,12))
 	local nama = namaNetral(o.Nama)
 	-- Inisial dari nama, bukan dari sapaan (Bu Sari -> S).
 	local inti = nama:match("%s(%S+)$") or nama
-	local awal = label(foto, "Inisial", string.upper(inti:sub(1,1)), 28, C.hijau, JUDUL,
+	local awal = label(foto, "Inisial", string.upper(inti:sub(1,1)), 22, C.hijau, JUDUL,
 		UDim2.fromScale(1,1), nil, Enum.TextXAlignment.Center)
 	local angkaId = tostring(o.Gambar or ""):match("^rbxassetid://(%d+)$")
 	if angkaId then
 		local g = buat("ImageLabel", foto, "Gambar", {Image = o.Gambar, Size = UDim2.fromScale(1,1),
 			ScaleType = Enum.ScaleType.Crop, ZIndex = 2})
-		bulat(g, 28)
+		bulat(g, 24)
 		g:GetPropertyChangedSignal("IsLoaded"):Connect(function() awal.Visible = not g.IsLoaded end)
 	end
 	local isi = kolom(k, "Keterangan", 3)
-	isi.Position, isi.Size = OFFSET(82,10), UKURAN(1,-94,0,0)
+	isi.Position, isi.Size = OFFSET(72,10), UKURAN(1,-84,0,0)
 	local baris = kotak(isi, "BarisNama", nil, nil, UKURAN(1,0,0,0))
 	baris.AutomaticSize = Enum.AutomaticSize.Y
 	local n = angka(o.Kunjungan)
 	local kunjungan = label(baris, "Kunjungan", n > 0 and ("Kunjungan ke-" .. n) or "Belum pernah",
 		13, C.hijau, SEDANG, OFFSET(104,22), UKURAN(1,-104,0,0), Enum.TextXAlignment.Right)
-	local namaL = teks(baris, "Nama", nama, 19, C.tinta, true)
+	local namaL = teks(baris, "Nama", nama, 16, C.tinta, true)
 	namaL.Size = UKURAN(1,-108,0,0)
 	kunjungan.ZIndex = 1
 	local favorit = daftarTeks(o.Favorit)
@@ -936,16 +859,16 @@ local HALAMAN = {
 }
 local INDUK = {Keranjang = "Stok"}
 
--- Kanvas 464x804. Di layar kecil lebar/tinggi panel dipendekkan (area gulir),
--- bukan mengecilkan seluruh tulisan.
+-- Kanvas HP 400x820. Bila layar cukup tinggi proporsinya dipertahankan; di layar pendek
+-- HP dipendekkan (area gulir), bukan mengecilkan seluruh tulisan.
 ukur = function()
 	local u = s.aman.AbsoluteSize
 	if u.X < 1 or u.Y < 1 then return end
-	local tepi = u.Y < 500 and 6 or 24
+	local tepi = u.Y < 500 and 6 or 20
 	local x, y = math.max(1, u.X - 20), math.max(1, u.Y - 2*tepi)
 	local skala
-	if x >= LEBAR_PENUH and y >= TINGGI_PENUH then
-		skala = math.min(1.2, x/LEBAR_PENUH, y/TINGGI_PENUH)
+	if x >= LEBAR_PENUH*0.8 and y >= TINGGI_PENUH*0.8 then
+		skala = math.min(1.15, x/LEBAR_PENUH, y/TINGGI_PENUH)
 	else
 		skala = math.min(1, x/320, y/330)
 	end
@@ -953,69 +876,85 @@ ukur = function()
 	local h = math.min(TINGGI_PENUH, math.floor(y/skala + 0.001))
 	s.lebar, s.tinggi, s.skala.Scale = w, h, skala
 	local pendek = h < 560
-	local atas, tinggiNav = pendek and 56 or 132, pendek and 58 or 96
+	local lw, lh = w - 2*BEZEL, h - 2*BEZEL
+	local status, kepala = pendek and 30 or 40, pendek and 46 or 60
+	local tinggiNav, ruangBawah = pendek and 60 or 84, pendek and 14 or 22
 	local kiri = s.opsi.RataKiri == true and u.X >= 760
 	s.panel.AnchorPoint = Vector2.new(kiri and 0 or 0.5, 0.5)
-	s.panel.Position = kiri and UKURAN(0,10,0.5,0) or UDim2.fromScale(0.5,0.5)
+	s.panel.Position = kiri and UKURAN(0,12,0.5,0) or UDim2.fromScale(0.5,0.5)
 	s.panel.Size = OFFSET(w,h)
 
-	s.merek.TextSize = pendek and 24 or 34
-	s.merek.Position, s.merek.Size = OFFSET(24, pendek and 10 or 26), OFFSET(w-130, pendek and 32 or 42)
-	-- Kabar server menggantikan moto (atau judul di layar pendek), jadi isi halaman tidak bergeser.
-	local adaKabar = s.kabar.Visible
-	s.moto.Visible = not pendek and not adaKabar
-	s.merek.Visible = not (pendek and adaKabar)
-	s.kabar.Position = OFFSET(24, pendek and 4 or 70)
-	s.kabar.Size = OFFSET(pendek and w-140 or w-48, pendek and 48 or 52)
-	local tombolAtas = pendek and 8 or 20
-	s.lonceng.Position = OFFSET(w-108, tombolAtas)
-	s.tutup.Position = OFFSET(w-54, tombolAtas)
-	s.garisKayu.Position, s.garisKayu.Size = OFFSET(0, atas-6), OFFSET(w, 6)
-	s.kepala.Position, s.kepala.Size = OFFSET(0, 0), OFFSET(w, atas)
+	-- Tombol fisik: volume di kiri, daya di kanan.
+	local tt = math.floor(h*0.075)
+	s.fisik[1].Position, s.fisik[1].Size = OFFSET(-4, math.floor(h*0.17)), OFFSET(6, tt)
+	s.fisik[2].Position, s.fisik[2].Size = OFFSET(-4, math.floor(h*0.27)), OFFSET(6, tt)
+	s.fisik[3].Position, s.fisik[3].Size = OFFSET(w-2, math.floor(h*0.22)), OFFSET(6, math.floor(tt*1.6))
 
-	local bawah = h - tinggiNav - 4
-	s.kertas.Position, s.kertas.Size = OFFSET(4, atas), OFFSET(w-8, h-atas-4)
-	s.nav.Position, s.nav.Size = OFFSET(4, bawah), OFFSET(w-8, tinggiNav)
+	s.status.Size = OFFSET(lw, status)
+	local ty = math.floor((status-20)/2) + (pendek and 0 or 1)
+	s.jamHP.Position = OFFSET(26, ty)
+	s.pulau.Position, s.pulau.Size = UKURAN(0.5,0,0,pendek and 5 or 8), OFFSET(pendek and 76 or 96, pendek and 20 or 26)
+	s.indikator.Position = UKURAN(1,-92,0,ty+4)
+
+	s.kepala.Position, s.kepala.Size = OFFSET(0,status), OFFSET(lw,kepala)
+	local d = pendek and 34 or 40
+	local yk = math.floor((kepala-d)/2)
+	s.logo.Position, s.logo.Size = OFFSET(16,yk), OFFSET(d,d)
+	s.logoIkon.Position = OFFSET(math.floor((d-22)/2), math.floor((d-22)/2))
+	s.merek.Position, s.merek.Size = OFFSET(24+d, yk), OFFSET(lw-d-124, 22)
+	s.moto.Position, s.moto.Size = OFFSET(24+d, yk+d-17), OFFSET(lw-d-124, 17)
+	s.lonceng.Position = OFFSET(lw-96, math.floor((kepala-38)/2))
+	s.tutup.Position = OFFSET(lw-52, math.floor((kepala-38)/2))
+	-- Kabar muncul sebagai notifikasi di atas judul; lonceng dan tombol tutup tetap bebas.
+	s.kabarKartu.Position, s.kabarKartu.Size = OFFSET(10,status+2), OFFSET(lw-114, kepala-4)
+
+	local bawah = lh - tinggiNav
+	s.nav.Position, s.nav.Size = OFFSET(0,bawah), OFFSET(lw,tinggiNav)
 	for i, nama in ipairs(TAB) do
 		local t = s.navTombol[nama]
-		t.tombol.Position, t.tombol.Size = UKURAN((i-1)/4,0,0,0), UKURAN(0.25,0,1,0)
-		local pw, ph = math.min(pendek and 84 or 100, (w-8)/4 - 6), pendek and 50 or 68
-		t.pil.Position, t.pil.Size = UKURAN(0.5,-pw/2,0.5,-ph/2), OFFSET(pw,ph)
-		local d = pendek and 24 or 36
+		t.tombol.Position, t.tombol.Size = UKURAN((i-1)/4,0,0,0), UKURAN(0.25,0,0,tinggiNav-ruangBawah)
+		t.pil.Size = UDim2.fromScale(1,1)
+		local sw, sh, di = pendek and 48 or 58, pendek and 24 or 30, pendek and 18 or 22
+		t.sorot.Position, t.sorot.Size = UKURAN(0.5,-sw/2,0,pendek and 3 or 8), OFFSET(sw,sh)
 		for _, i2 in ipairs({t.ikon, t.ikonAktif}) do
-			i2.Position = OFFSET(math.floor(pw/2 - (pendek and 12 or 18)), pendek and 4 or 7)
-			i2.Skala.Scale = d / 36
+			i2.Size, i2.Position = OFFSET(di,di), UKURAN(0.5,-di/2,0,pendek and 6 or 12)
 		end
-		t.label.TextSize = pendek and 13 or 15
-		t.label.Position, t.label.Size = OFFSET(0, ph-(pendek and 20 or 24)), OFFSET(pw, 18)
+		t.label.TextSize = pendek and 11 or 12
+		t.label.Position, t.label.Size = OFFSET(0, pendek and 29 or 42), UKURAN(1,0,0,15)
 	end
+	s.rumah.Position = UKURAN(0.5,0,1,pendek and -4 or -7)
+	s.rumah.Size = OFFSET(pendek and 108 or 132, pendek and 4 or 5)
 
-	local awal = atas
+	local awal = status + kepala
 	local sub = INDUK[s.halaman] ~= nil
 	s.sub.Visible = sub
 	if sub then
-		s.sub.Position, s.sub.Size = OFFSET(20, awal+8), OFFSET(w-40, 40)
+		s.sub.Position, s.sub.Size = OFFSET(14, awal+4), OFFSET(lw-28, 40)
 		s.subJudul.Text = s.halaman
-		awal += 50
+		awal += 46
 	end
 	if s.dok.Visible then
-		local d = pendek and 40 or 48
-		bawah -= d + 8
-		s.dok.Position, s.dok.Size = OFFSET(20, bawah+4), OFFSET(w-40, d)
+		local dd = pendek and 40 or 48
+		bawah -= dd + 12
+		s.dok.Position, s.dok.Size = OFFSET(14, bawah+6), OFFSET(lw-28, dd)
+		s.dokIkon.Position = OFFSET(18, math.floor((dd-22)/2))
 	end
-	s.gulir.Position, s.gulir.Size = OFFSET(4, awal), OFFSET(w-8, math.max(1, bawah-awal))
+	s.gulir.Position, s.gulir.Size = OFFSET(0, awal), OFFSET(lw, math.max(1, bawah-awal))
 
-	s.tirai.Size = OFFSET(w, h)
-	local laciAtas = pendek and 8 or math.max(atas+8, math.min(202, h-420))
-	local laciBawah = pendek and h-8 or h-22
-	s.laci.Position, s.laci.Size = OFFSET(12, laciAtas), OFFSET(w-24, laciBawah-laciAtas)
-	s.laciPegangan.Visible, s.laciSub.Visible = not pendek, not pendek
-	s.laciJudul.TextSize = pendek and 21 or 26
-	s.laciJudul.Position = OFFSET(22, pendek and 10 or 26)
-	local isiAtas, tombolTinggi = pendek and 46 or 92, pendek and 40 or 48
-	s.laciGulir.Position = OFFSET(14, isiAtas)
-	s.laciGulir.Size = OFFSET(w-52, math.max(1, laciBawah-laciAtas-isiAtas-tombolTinggi-22))
-	s.laciTutup.Position, s.laciTutup.Size = UKURAN(0,20,1,-tombolTinggi-12), UKURAN(1,-40,0,tombolTinggi)
+	-- Lembar bawah daftar langganan
+	s.tirai.Size = OFFSET(lw, lh)
+	local laciAtas = pendek and 24 or math.max(status+30, math.floor(lh*0.24))
+	local tinggiLaci = lh - laciAtas
+	s.laci.Position, s.laci.Size = OFFSET(0, laciAtas), OFFSET(lw, tinggiLaci)
+	s.laciSub.Visible = not pendek
+	s.laciJudul.TextSize = pendek and 17 or 20
+	s.laciJudul.Position = OFFSET(20, pendek and 16 or 28)
+	s.laciSub.Position = OFFSET(20, 56)
+	local isiAtas, tombolTinggi = pendek and 46 or 84, pendek and 36 or 48
+	s.laciGulir.Position = OFFSET(6, isiAtas)
+	s.laciGulir.Size = OFFSET(lw-12, math.max(1, tinggiLaci-isiAtas-tombolTinggi-ruangBawah-12))
+	s.laciTutup.Position = UKURAN(0,16,1,-tombolTinggi-ruangBawah-4)
+	s.laciTutup.Size = UKURAN(1,-32,0,tombolTinggi)
 
 	if s.opsi.PosisiIkon then
 		s.peluncur.Position = s.opsi.PosisiIkon
@@ -1049,9 +988,9 @@ gambar = function()
 	local tab = INDUK[s.halaman] or s.halaman
 	for nama, o in pairs(s.navTombol) do
 		local dipilih = nama == tab
-		if o.latar then o.latar.Visible = dipilih end
-		o.pil.BackgroundTransparency = (dipilih and not (o.latar and o.latar.IsLoaded)) and 0 or 1
-		o.label.TextColor3 = dipilih and C.krem or C.abu
+		o.sorot.Visible = dipilih
+		o.label.TextColor3 = dipilih and C.hijau or C.abu
+		o.label.FontFace = dipilih and TEBAL or SEDANG
 		o.ikon.Visible, o.ikonAktif.Visible = not dipilih, dipilih
 	end
 	table.clear(s.jam)
@@ -1061,7 +1000,7 @@ gambar = function()
 	-- Susun di luar pohon UI lalu tukar sekaligus. Hindari menghapus saat tombol ditekan.
 	local lama = s.isi
 	s.isi = kolom(nil, s.halaman, 12)
-	s.isi.Size, s.isi.Position = UKURAN(1,-32,0,0), OFFSET(16,14)
+	s.isi.Size, s.isi.Position = UKURAN(1,-28,0,0), OFFSET(14,8)
 	if s.pesan then
 		local k = kartu("Informasi", s.pesan.gagal and C.pucat or C.mint)
 		local kiri, kanan = duaKolom(k,40)
@@ -1110,6 +1049,14 @@ pindah = function(halaman, atas)
 	jadwalkan()
 end
 
+-- Jam HP mengikuti jam permainan.
+local function jamGame()
+	local ok, t = pcall(function() return game:GetService("Lighting").ClockTime end)
+	if not ok or type(t) ~= "number" then return "08.00" end
+	local m = math.floor(t*60) % 1440
+	return string.format("%02d.%02d", math.floor(m/60), m % 60)
+end
+
 local function rangka()
 	local pg = s.opsi.PlayerGui or Players.LocalPlayer:WaitForChild("PlayerGui")
 	s.gui = buat("ScreenGui", pg, s.opsi.NamaGui or "PasokGui", {
@@ -1118,111 +1065,138 @@ local function rangka()
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling, AutoLocalize = false,
 	})
 	s.aman = kotak(s.gui, "AreaAman", nil, nil, UDim2.fromScale(1,1))
-	s.peluncur = tetap(tombol(s.aman, "BukaHP", "Stok", C.hijau, C.krem, function()
+	s.peluncur = tetap(tombol(s.aman, "BukaHP", "📱 Stok", C.bodi, C.putih, function()
 		HP.Buka(s.adaPaket and "Pesanan" or "Stok")
-	end, 18), OFFSET(104,48))
+	end, 16), OFFSET(128,48))
+	s.peluncur.Sudut.CornerRadius = UDim.new(0,16)
 	s.peluncur.AnchorPoint = Vector2.new(0,1)
 	s.peluncur.Visible = s.ikonAktif
-	garis(s.peluncur, C.krem, 0.2, 2)
+	garis(s.peluncur, C.logam, 0, 2)
 
 	s.panel = kotak(s.aman, "PanelHP", nil, nil, OFFSET(LEBAR_PENUH, TINGGI_PENUH))
 	s.panel.Visible, s.panel.Active = false, true
 	s.skala = buat("UIScale", s.panel, "Skala")
 	for i=1,3 do
-		local bayang = kotak(s.panel, "Bayangan"..i, hex("000000"), 42,
-			UKURAN(1,4*i,1,4*i), OFFSET(-2*i,-2*i+3))
-		bayang.BackgroundTransparency, bayang.ZIndex = 0.86 + i*0.03, 0
+		local bayang = kotak(s.panel, "Bayangan"..i, hex("000000"), 54+2*i,
+			UKURAN(1,4*i,1,4*i), OFFSET(-2*i,-2*i+4))
+		bayang.BackgroundTransparency, bayang.ZIndex = 0.84 + i*0.035, 0
 	end
-	local bingkai = kotak(s.panel, "Bingkai", C.hijau, 40, UDim2.fromScale(1,1))
-	bingkai.ZIndex = 1
-	s.kertas = kotak(bingkai, "Kertas", C.kertas, 36)
-	kotak(s.kertas, "SudutAtas", C.kertas, nil, UKURAN(1,0,0,40))
-	s.garisKayu = kotak(bingkai, "GarisKayu", C.madu)
-	s.garisKayu.ZIndex = 2
-	s.kepala = kotak(bingkai, "Kepala")
-	s.kepala.ZIndex = 0
-	pasangGambar(s.kepala, "header", function() s.garisKayu.BackgroundTransparency = 1 end,
-		Rect.new(30,30,450,100), 1.6)
-	s.merek = label(bingkai, "Merek", "Pasok W", 34, C.krem, JUDUL, OFFSET(240,42))
-	s.moto = label(bingkai, "Moto", "Belanja bahan warteg", 15, C.krem, false, OFFSET(300,22), OFFSET(24,72))
-	s.kabar = label(bingkai, "Kabar", "", 14, C.krem, SEDANG, OFFSET(300,52), OFFSET(24,70))
-	s.kabar.TextWrapped, s.kabar.Visible = true, false
-	s.lonceng = tetap(tombol(bingkai, "Lonceng", "", C.hijau, C.krem, function() pindah("Pesanan", true) end),
-		OFFSET(40,40))
-	s.lonceng.BackgroundTransparency = 1
-	ikon(s.lonceng, "lonceng", 40, C.madu, C.merah)
-	s.titik = kotak(s.lonceng, "Titik", C.merah, 6, OFFSET(12,12), UKURAN(1,-12,0,2))
-	s.titik.ZIndex, s.titik.Visible = 3, false
-	garis(s.titik, C.krem, 0, 2)
-	s.tutup = tetap(tombol(bingkai, "Tutup", "×", C.merah, C.krem, HP.Tutup, 26), OFFSET(36,36))
-	bulat(s.tutup, 18)
-	s.tutup.Modal = true
-	pasangGambar(s.tutup, "tutup", function()
-		s.tutup.BackgroundTransparency, s.tutup.TextTransparency = 1, 1
-	end)
+	s.fisik = {}
+	for i=1,3 do
+		s.fisik[i] = kotak(s.panel, "TombolFisik"..i, C.logam, 3)
+		s.fisik[i].ZIndex = 0
+	end
+	local bodi = kotak(s.panel, "Bingkai", C.bodi, 54, UDim2.fromScale(1,1))
+	bodi.ZIndex = 1
+	garis(bodi, C.logam, 0, 2)
+	local layar = kotak(bodi, "Layar", C.kertas, 44, UKURAN(1,-2*BEZEL,1,-2*BEZEL), OFFSET(BEZEL,BEZEL))
 
-	s.sub = kotak(bingkai, "PanelTerpisah")
-	tetap(tombol(s.sub, "Kembali", "‹ Kembali", C.mint, C.hijau, function()
+	-- Bar status: jam, lubang kamera, sinyal, wifi, baterai
+	s.status = kotak(layar, "BarStatus")
+	s.status.ZIndex = 5
+	s.jamHP = label(s.status, "Jam", jamGame(), 14, C.tinta, TEBAL, OFFSET(56,20))
+	s.pulau = kotak(s.status, "PulauKamera", C.bodi, 13, OFFSET(96,26))
+	s.pulau.AnchorPoint = Vector2.new(0.5,0)
+	local lensa = kotak(s.pulau, "Lensa", hex("1D2A44"), 6, OFFSET(10,10), UKURAN(1,-22,0.5,-5))
+	garis(lensa, hex("23252B"), 0, 2)
+	s.indikator = kotak(s.status, "Indikator", nil, nil, OFFSET(70,12))
+	for i=1,4 do
+		local t = 2 + i*2.5
+		kotak(s.indikator, "Sinyal"..i, C.tinta, 1, OFFSET(3,t), OFFSET((i-1)*4.5, 12-t))
+	end
+	ikon(s.indikator, "wifi", 15, C.tinta, 22, -2)
+	local baterai = kotak(s.indikator, "Baterai", nil, nil, OFFSET(23,12), OFFSET(42,0))
+	bulat(baterai, 3)
+	garis(baterai, C.tinta, 0.55, 1)
+	kotak(baterai, "Isi", C.tinta, 2, OFFSET(15,8), OFFSET(2,2))
+	kotak(baterai, "Kutub", C.abu, 1, OFFSET(2,4), OFFSET(24,4))
+
+	-- Judul aplikasi
+	s.kepala = kotak(layar, "Kepala")
+	s.logo = kotak(s.kepala, "Logo", C.hijau, 12, OFFSET(40,40))
+	s.logoIkon = ikon(s.logo, "keranjang", 22, C.putih)
+	s.merek = label(s.kepala, "Merek", "Pasok W", 19, C.tinta, TEBAL, OFFSET(200,22))
+	s.moto = label(s.kepala, "Moto", "Belanja bahan warteg", 12, C.abu, false, OFFSET(200,17))
+	s.lonceng = tetap(tombol(s.kepala, "Lonceng", "", C.putih, C.tinta, function() pindah("Pesanan", true) end),
+		OFFSET(38,38))
+	s.lonceng.Sudut.CornerRadius = UDim.new(1,0)
+	garis(s.lonceng, C.garis, 0, 1)
+	ikon(s.lonceng, "lonceng", 20, C.tinta, 9, 9)
+	s.titik = kotak(s.lonceng, "Titik", C.merah, 5, OFFSET(10,10), OFFSET(24,6))
+	s.titik.ZIndex, s.titik.Visible = 3, false
+	garis(s.titik, C.putih, 0, 2)
+	s.tutup = tetap(tombol(s.kepala, "Tutup", "", C.putih, C.tinta, HP.Tutup), OFFSET(38,38))
+	s.tutup.Sudut.CornerRadius = UDim.new(1,0)
+	garis(s.tutup, C.garis, 0, 1)
+	ikon(s.tutup, "tutup", 20, C.tinta, 9, 9)
+	s.tutup.Modal = true
+
+	s.kabarKartu = kotak(layar, "Notifikasi", C.putih, 16)
+	s.kabarKartu.ZIndex, s.kabarKartu.Visible = 6, false
+	garis(s.kabarKartu, C.garis, 0, 1)
+	s.kabar = label(s.kabarKartu, "Kabar", "", 12, C.tinta, SEDANG, UKURAN(1,-20,1,-4), OFFSET(10,2))
+	s.kabar.TextWrapped, s.kabar.Visible = true, false
+
+	s.sub = kotak(layar, "PanelTerpisah")
+	local kembali = tetap(tombol(s.sub, "Kembali", "‹ Kembali", C.putih, C.hijau, function()
 		pindah(INDUK[s.halaman] or "Stok", false)
-	end, 15), OFFSET(104,40))
-	s.subJudul = label(s.sub, "Judul", "", 20, C.gelap, JUDUL, UKURAN(1,-116,0,40), OFFSET(116,0))
-	s.gulir = buat("ScrollingFrame", bingkai, "Gulir", {
+	end, 14), OFFSET(100,36), OFFSET(0,2))
+	kembali.Sudut.CornerRadius = UDim.new(1,0)
+	garis(kembali, C.garis, 0, 1)
+	s.subJudul = label(s.sub, "Judul", "", 18, C.gelap, JUDUL, UKURAN(1,-116,0,40), OFFSET(114,0))
+	s.gulir = buat("ScrollingFrame", layar, "Gulir", {
 		Active = true, ClipsDescendants = true, ScrollingDirection = Enum.ScrollingDirection.Y,
-		ScrollBarThickness = 4, ScrollBarImageColor3 = C.madu, CanvasSize = OFFSET(0,0),
+		ScrollBarThickness = 3, ScrollBarImageColor3 = C.logam, CanvasSize = OFFSET(0,0),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y, ElasticBehavior = Enum.ElasticBehavior.Never,
 	})
-	s.dok = tombolGambar(tetap(tombol(bingkai, "LihatKeranjang", "Lihat keranjang", C.hijau, C.krem,
-		function() pindah("Keranjang", true) end, 18), OFFSET(200,48)), "tombolHijau", 48)
+	s.dok = tetap(tombol(layar, "LihatKeranjang", "Lihat keranjang", C.hijau, C.putih,
+		function() pindah("Keranjang", true) end, 16), OFFSET(200,48))
+	s.dok.Sudut.CornerRadius = UDim.new(0,16)
+	s.dokIkon = ikon(s.dok, "keranjang", 22, C.putih)
 	s.dok.Visible = false
 
-	s.nav = kotak(bingkai, "Navigasi", C.gading, 36)
-	kotak(s.nav, "SudutAtas", C.gading, nil, UKURAN(1,0,0,40))
-	kotak(s.nav, "GarisAtas", C.garis, nil, UKURAN(1,0,0,2))
+	-- Navigasi bawah
+	s.nav = kotak(layar, "Navigasi", C.putih, 44)
+	kotak(s.nav, "SudutAtas", C.putih, nil, UKURAN(1,0,0,44))
+	kotak(s.nav, "GarisAtas", C.garis, nil, UKURAN(1,0,0,1))
 	local gambarTab = {Stok="stok", Pesanan="pesanan", Review="review", Akun="akun"}
 	for _, nama in ipairs(TAB) do
 		local t = buat("TextButton", s.nav, "Tab" .. nama, {Text = "", AutoButtonColor = false, ZIndex = 2})
 		t.Activated:Connect(function() pindah(nama, true) end)
-		local pil = kotak(t, "Pil", C.hijau, 18)
-		local latar
-		latar = pasangGambar(pil, "tabAktif", function(g)
-			if g.Visible then pil.BackgroundTransparency = 1 end
-		end, Rect.new(30,30,82,54), 0.7)
-		local jenis = gambarTab[nama]
-		local biasa = ikon(pil, jenis, 36, C.hijau, C.madu, jenis)
-		local aktifI = ikon(pil, jenis, 36, C.krem, C.madu, jenis .. "Krem")
-		for _, i2 in ipairs({biasa, aktifI}) do
-			buat("UIScale", i2, "Skala")
-		end
-		local l = label(pil, "Label", nama, 15, C.abu, TEBAL, OFFSET(100,18), nil, Enum.TextXAlignment.Center)
-		s.navTombol[nama] = {tombol = t, pil = pil, latar = latar, ikon = biasa, ikonAktif = aktifI, label = l}
+		local pil = kotak(t, "Pil")
+		local sorot = kotak(pil, "Sorot", C.mint, 15, OFFSET(58,30))
+		local biasa = ikon(pil, gambarTab[nama], 22, C.abu)
+		local aktifI = ikon(pil, gambarTab[nama], 22, C.hijau)
+		aktifI.Name = "IkonAktif"
+		local l = label(pil, "Label", nama, 12, C.abu, SEDANG, OFFSET(100,15), nil, Enum.TextXAlignment.Center)
+		s.navTombol[nama] = {tombol = t, pil = pil, sorot = sorot, ikon = biasa, ikonAktif = aktifI, label = l}
 	end
 
-	s.tirai = buat("TextButton", s.panel, "Tirai", {Text = "", AutoButtonColor = false, ZIndex = 10,
-		BackgroundColor3 = hex("000000"), BackgroundTransparency = 0.55, Visible = false})
-	bulat(s.tirai, 40)
+	-- Lembar bawah daftar langganan
+	s.tirai = buat("TextButton", layar, "Tirai", {Text = "", AutoButtonColor = false, ZIndex = 10,
+		BackgroundColor3 = hex("000000"), BackgroundTransparency = 0.5, Visible = false})
+	bulat(s.tirai, 44)
 	s.tirai.Activated:Connect(tutupLaci)
-	s.laci = kotak(s.panel, "Laci", C.kertas, 32)
+	s.laci = kotak(layar, "Laci", C.kertas, 44)
 	s.laci.ZIndex, s.laci.Active, s.laci.Visible = 11, true, false
-	local garisLaci = garis(s.laci, C.hijau, 0, 4)
-	s.laciPegangan = kotak(s.laci, "Pegangan", C.garis, 5, OFFSET(80,10), UKURAN(0.5,-40,0,10))
-	-- Gambar drawer sudah membawa bingkai dan pegangan; skala 0.6 supaya tidak menabrak judul.
-	pasangGambar(s.laci, "laci", function()
-		s.laci.BackgroundTransparency, garisLaci.Transparency, s.laciPegangan.BackgroundTransparency = 1, 1, 1
-	end, Rect.new(40,40,400,520), 0.6)
-	s.laciJudul = label(s.laci, "Judul", "Daftar Langganan", 26, C.gelap, JUDUL, UKURAN(1,-44,0,32), OFFSET(22,26))
-	s.laciSub = label(s.laci, "Penjelas", "", 14, C.abu, false, UKURAN(1,-44,0,20), OFFSET(22,62))
+	s.laciPegangan = kotak(s.laci, "Pegangan", hex("C9CDD3"), 3, OFFSET(44,5), UKURAN(0.5,-22,0,9))
+	s.laciJudul = label(s.laci, "Judul", "Daftar Langganan", 20, C.gelap, JUDUL, UKURAN(1,-40,0,26), OFFSET(20,28))
+	s.laciSub = label(s.laci, "Penjelas", "", 13, C.abu, false, UKURAN(1,-40,0,18), OFFSET(20,56))
 	s.laciGulir = buat("ScrollingFrame", s.laci, "Daftar", {
 		Active = true, ClipsDescendants = true, ScrollingDirection = Enum.ScrollingDirection.Y,
-		ScrollBarThickness = 4, ScrollBarImageColor3 = C.madu, CanvasSize = OFFSET(0,0),
+		ScrollBarThickness = 3, ScrollBarImageColor3 = C.logam, CanvasSize = OFFSET(0,0),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y, ElasticBehavior = Enum.ElasticBehavior.Never,
 	})
-	susun(s.laciGulir, 10)
+	susun(s.laciGulir, 8)
 	ruang(s.laciGulir, 8, 4)
-	s.laciTutup = tombolGambar(tetap(tombol(s.laci, "TutupDaftar", "Tutup Daftar", C.hijau, C.krem,
-		tutupLaci, 19), OFFSET(200,48)), "tombolHijau", 48)
-	bulat(s.laciTutup, 24)
+	s.laciTutup = tetap(tombol(s.laci, "TutupDaftar", "Tutup Daftar", C.tinta, C.putih,
+		tutupLaci, 16), OFFSET(200,48))
+	s.laciTutup.Sudut.CornerRadius = UDim.new(0,16)
 
-	pasangGambar(s.kertas, "panel", nil)
+	-- Garis beranda, paling atas seperti HP sungguhan
+	s.rumah = kotak(layar, "GarisBeranda", C.bodi, 3, OFFSET(132,5))
+	s.rumah.AnchorPoint, s.rumah.ZIndex = Vector2.new(0.5,1), 20
+
 	s.aman:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 		ukur()
 		jadwalkan()
@@ -1247,9 +1221,12 @@ function HP.Init(opsi)
 	rangka()
 	local waktu = 0
 	s.koneksi = RunService.Heartbeat:Connect(function(dt)
-		if not s.terbuka or s.halaman ~= "Pesanan" then return end
+		if not s.terbuka then return end
 		waktu += dt
-		if waktu >= 0.1 then waktu = 0 perbaruiJam() end
+		if waktu < 0.1 then return end
+		waktu = 0
+		s.jamHP.Text = jamGame()
+		perbaruiJam()
 	end)
 	return HP
 end
@@ -1260,6 +1237,7 @@ function HP.Buka(tab)
 	local laci = tab == "Langganan"
 	if laci then tab = "Stok" end
 	s.terbuka, s.panel.Visible, s.peluncur.Visible = true, true, false
+	s.jamHP.Text = jamGame()
 	pindah(tab or s.halaman, tab ~= nil)
 	s.laciTerbuka = laci
 	if berubah and HP.OnTampil then HP.OnTampil(true) end
@@ -1270,7 +1248,7 @@ function HP.Tutup()
 	if s.kotakCari and s.kotakCari:IsFocused() then s.kotakCari:ReleaseFocus() end
 	s.terbuka, s.panel.Visible, s.peluncur.Visible = false, false, s.ikonAktif
 	s.konfirmasi, s.pesan, s.laciTerbuka = nil, nil, false
-	s.kabar.Visible = false
+	s.kabar.Visible, s.kabarKartu.Visible = false, false
 	s.tertunda = false
 	if HP.OnTampil then HP.OnTampil(false) end
 end
@@ -1294,13 +1272,12 @@ function HP.Kabar(isi, gagal)
 	s.nomorKabar += 1
 	local sesi, n = s, s.nomorKabar
 	s.kabar.Text = tostring(isi)
-	s.kabar.TextColor3 = gagal and C.madu or C.krem
-	s.kabar.Visible = true
+	s.kabar.TextColor3 = gagal and C.rubi or C.tinta
+	s.kabar.Visible, s.kabarKartu.Visible = true, true
 	ukur()
 	task.delay(5, function()
 		if s ~= sesi or s.nomorKabar ~= n then return end
-		s.kabar.Visible = false
-		ukur()
+		s.kabar.Visible, s.kabarKartu.Visible = false, false
 	end)
 end
 
