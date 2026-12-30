@@ -61,15 +61,22 @@ local nomorToast = 0
 local function tampilToast(pesan, jenis)
 	nomorToast += 1
 	local n = nomorToast
-	toast.Text, toast.Visible = pesan, true
-	toast.BackgroundColor3 = Color3.fromHex(jenis == "Gagal" and "D83A2C" or "145643")
 	bunyi.PlaybackSpeed = jenis == "Gagal" and 0.7 or 1
 	bunyi:Play()
+	-- Saat HP terbuka toast akan menimpa judulnya, jadi pesannya ditaruh di dalam HP.
+	if HP.SedangBuka() then
+		toast.Visible = false
+		HP.Pesan(pesan, jenis == "Gagal")
+		return
+	end
+	toast.Text, toast.Visible = pesan, true
+	toast.BackgroundColor3 = Color3.fromHex(jenis == "Gagal" and "D83A2C" or "145643")
 	task.delay(4, function() if n == nomorToast then toast.Visible = false end end)
 end
 
 -- ===== Keadaan server -> data tampilan =====
 local data, revisi, transaksi = nil, 0, false
+local pesanServer -- pesan Kabar yang datang selagi transaksi berjalan
 local menipisLama = {}
 
 local function nilaiStat(nama)
@@ -225,18 +232,21 @@ end
 
 local function kirim(jenis, a, b, c)
 	if transaksi then return false, "Transaksi lain sedang diproses." end
-	transaksi = true
+	transaksi, pesanServer = true, nil
 	revisi += 1
 	local ok, hasil, alasan = pcall(function() return Aksi:InvokeServer(jenis, a, b, c) end)
 	transaksi = false
 	task.defer(minta)
 	if not ok then return false, "Koneksi terputus. Periksa pesanan sebelum mengulang." end
-	return hasil == true, alasan
+	return hasil == true, alasan or pesanServer
 end
 
 local function tampil(terbuka)
 	player:SetAttribute("PasokHPBuka", terbuka)
-	if terbuka then task.spawn(minta) end
+	if terbuka then
+		toast.Visible = false
+		task.spawn(minta)
+	end
 	task.spawn(function()
 		pcall(function() Aksi:InvokeServer("hp", terbuka) end)
 	end)
@@ -282,7 +292,10 @@ UserInputService.InputBegan:Connect(function(input, diproses)
 	end
 end)
 Kabar.OnClientEvent:Connect(function(baru, pesan, jenis)
-	if pesan then tampilToast(pesan, jenis) end
+	if pesan then
+		if transaksi then pesanServer = pesan end
+		tampilToast(pesan, jenis)
+	end
 	pasang(baru)
 end)
 task.spawn(function()
