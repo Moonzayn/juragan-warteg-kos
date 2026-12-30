@@ -157,6 +157,7 @@ local function teks(induk, nama, isi, px, warna, tebal)
 end
 
 -- Gambar opsional dari opsi.Gambar. Selama belum ada/termuat, bentuk dari Frame tetap terlihat.
+local termuat = {} -- id gambar yang sudah pernah termuat
 local function pasangGambar(induk, kunci, saatMuat, irisan, skalaIris)
 	local id = tostring(s.opsi.Gambar and s.opsi.Gambar[kunci] or "")
 	local angkaId = id:match("^rbxassetid://(%d+)$") or id:match("^(%d+)$")
@@ -168,13 +169,21 @@ local function pasangGambar(induk, kunci, saatMuat, irisan, skalaIris)
 	if irisan then g.SliceCenter, g.SliceScale = irisan, skalaIris or 1 end
 	local sudah = false
 	local function cek()
-		if g.IsLoaded and not sudah then
-			sudah = true
+		if not sudah and (g.IsLoaded or termuat[angkaId]) then
+			sudah, termuat[angkaId] = true, true
 			if saatMuat then saatMuat(g) end
 		end
 	end
-	g:GetPropertyChangedSignal("IsLoaded"):Connect(cek)
 	cek()
+	if not sudah then
+		-- IsLoaded tidak selalu memicu sinyal perubahan, jadi ditengok berkala.
+		task.spawn(function()
+			while not sudah and g.Parent do
+				task.wait(0.2)
+				cek()
+			end
+		end)
+	end
 	return g
 end
 
@@ -273,7 +282,10 @@ local function ikon(induk, jenis, ukuran, warna, aksen, kunci)
 	elseif jenis == "lonceng" then
 		blok(12,9,20,24,warna,10) blok(8,27,28,7,warna,3) blok(18,35,8,6,aksen,3) blok(20,5,4,6,warna,2)
 	end
-	pasangGambar(wadah, kunci or jenis, function() g.Visible = false end)
+	local gambarIkon = pasangGambar(wadah, kunci or jenis, function() g.Visible = false end)
+	if gambarIkon then -- berkas ikon punya tepi kosong, jadi dibesarkan sedikit
+		gambarIkon.Size, gambarIkon.Position = UDim2.fromScale(1.3,1.3), UDim2.fromScale(-0.15,-0.15)
+	end
 	return wadah
 end
 
@@ -862,8 +874,12 @@ end
 local function kartuOrang(induk, i, o)
 	local k = kotak(induk, "Langganan_" .. i, C.putih, 16)
 	k.AutomaticSize = Enum.AutomaticSize.Y
-	garis(k, C.garis, 0, 2)
+	local bingkai = garis(k, C.garis, 0, 2)
 	buat("UIPadding", k, "Ruang", {PaddingBottom = UDim.new(0,10)})
+	local latar = pasangGambar(k, "kartuLangganan", function()
+		k.BackgroundTransparency, bingkai.Transparency = 1, 1
+	end, Rect.new(40,30,376,74), 0.5)
+	if latar then latar.Size = UKURAN(1,0,1,10) end
 	local foto = kotak(k, "Foto", C.krem, 28, OFFSET(56,56), OFFSET(14,14))
 	garis(foto, C.hijau, 0, 3)
 	local nama = namaNetral(o.Nama)
@@ -956,6 +972,7 @@ ukur = function()
 	s.lonceng.Position = OFFSET(w-108, tombolAtas)
 	s.tutup.Position = OFFSET(w-54, tombolAtas)
 	s.garisKayu.Position, s.garisKayu.Size = OFFSET(0, atas-6), OFFSET(w, 6)
+	s.kepala.Position, s.kepala.Size = OFFSET(0, 0), OFFSET(w, atas)
 
 	local bawah = h - tinggiNav - 4
 	s.kertas.Position, s.kertas.Size = OFFSET(4, atas), OFFSET(w-8, h-atas-4)
@@ -1033,7 +1050,8 @@ gambar = function()
 	local tab = INDUK[s.halaman] or s.halaman
 	for nama, o in pairs(s.navTombol) do
 		local dipilih = nama == tab
-		o.pil.BackgroundTransparency = dipilih and 0 or 1
+		if o.latar then o.latar.Visible = dipilih end
+		o.pil.BackgroundTransparency = (dipilih and not (o.latar and o.latar.IsLoaded)) and 0 or 1
 		o.label.TextColor3 = dipilih and C.krem or C.abu
 		o.ikon.Visible, o.ikonAktif.Visible = not dipilih, dipilih
 	end
@@ -1122,6 +1140,10 @@ local function rangka()
 	kotak(s.kertas, "SudutAtas", C.kertas, nil, UKURAN(1,0,0,40))
 	s.garisKayu = kotak(bingkai, "GarisKayu", C.madu)
 	s.garisKayu.ZIndex = 2
+	s.kepala = kotak(bingkai, "Kepala")
+	s.kepala.ZIndex = 0
+	pasangGambar(s.kepala, "header", function() s.garisKayu.BackgroundTransparency = 1 end,
+		Rect.new(30,30,450,100), 1.6)
 	s.merek = label(bingkai, "Merek", "Pasok W", 34, C.krem, JUDUL, OFFSET(240,42))
 	s.moto = label(bingkai, "Moto", "Belanja bahan warteg", 15, C.krem, false, OFFSET(300,22), OFFSET(24,72))
 	s.kabar = label(bingkai, "Kabar", "", 14, C.krem, SEDANG, OFFSET(300,52), OFFSET(24,70))
@@ -1136,6 +1158,9 @@ local function rangka()
 	s.tutup = tetap(tombol(bingkai, "Tutup", "×", C.merah, C.krem, HP.Tutup, 26), OFFSET(36,36))
 	bulat(s.tutup, 18)
 	s.tutup.Modal = true
+	pasangGambar(s.tutup, "tutup", function()
+		s.tutup.BackgroundTransparency, s.tutup.TextTransparency = 1, 1
+	end)
 
 	s.sub = kotak(bingkai, "PanelTerpisah")
 	tetap(tombol(s.sub, "Kembali", "‹ Kembali", C.mint, C.hijau, function()
@@ -1159,7 +1184,10 @@ local function rangka()
 		local t = buat("TextButton", s.nav, "Tab" .. nama, {Text = "", AutoButtonColor = false, ZIndex = 2})
 		t.Activated:Connect(function() pindah(nama, true) end)
 		local pil = kotak(t, "Pil", C.hijau, 18)
-		pasangGambar(pil, "tabAktif", nil)
+		local latar
+		latar = pasangGambar(pil, "tabAktif", function(g)
+			if g.Visible then pil.BackgroundTransparency = 1 end
+		end, Rect.new(30,30,82,54), 0.7)
 		local jenis = gambarTab[nama]
 		local biasa = ikon(pil, jenis, 36, C.hijau, C.madu, jenis)
 		local aktifI = ikon(pil, jenis, 36, C.krem, C.madu, jenis .. "Krem")
@@ -1167,7 +1195,7 @@ local function rangka()
 			buat("UIScale", i2, "Skala")
 		end
 		local l = label(pil, "Label", nama, 15, C.abu, TEBAL, OFFSET(100,18), nil, Enum.TextXAlignment.Center)
-		s.navTombol[nama] = {tombol = t, pil = pil, ikon = biasa, ikonAktif = aktifI, label = l}
+		s.navTombol[nama] = {tombol = t, pil = pil, latar = latar, ikon = biasa, ikonAktif = aktifI, label = l}
 	end
 
 	s.tirai = buat("TextButton", s.panel, "Tirai", {Text = "", AutoButtonColor = false, ZIndex = 10,

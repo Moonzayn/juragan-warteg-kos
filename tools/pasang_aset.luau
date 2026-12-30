@@ -182,9 +182,15 @@ local function tulisan(induk, teks, ukuran, cf, muka, warna)
 	l.Text, l.TextColor3, l.TextScaled = teks, warna, true
 	l.Font = Enum.Font.LuckiestGuy -- pengganti Baloo 2 (SPESIFIKASI-FONT.md)
 	l.Parent = gui
+	return p
 end
 -- Pelat nama di etalase dibiarkan polos: client sudah menaruh label nama+harga di situ.
 local KREM = Color3.fromHex("FFF0CB")
 tulisan(gerobak, "JURAGAN WARTEG", Vector3.new(4.06, 0.8, 0.02), GEROBAK_DI * CFrame.new(0, 6.14, 1.31) * CFrame.Angles(0, math.pi, 0), Enum.NormalId.Front, KREM)
-tulisan(gerobak, "NASI  •  LAUK", Vector3.new(2.4, 0.6, 0.02), GEROBAK_DI * CFrame.new(0.77, 2.04, 1.56) * CFrame.Angles(0, math.pi, 0), Enum.NormalId.Front, KREM)
+local papanLauk = tulisan(gerobak, "NASI  •  LAUK", Vector3.new(2.4, 0.6, 0.02), GEROBAK_DI * CFrame.new(0.77, 2.04, 1.56) * CFrame.Angles(0, math.pi, 0), Enum.NormalId.Front, KREM)
+-- Gambar aset/hud-hp/gerobak/papan-nasi-lauk-hijau (krem di hijau tua); teks di atas jadi cadangan.
+local decal = Instance.new("Decal")
+decal.Name, decal.Face, decal.Texture = "PapanNasiLauk", Enum.NormalId.Front, "rbxassetid://80969603321993"
+decal.Parent = papanLauk
+papanLauk:FindFirstChildOfClass("SurfaceGui").Enabled = false
 return ("terpasang: baki %d, gerobak %d, arsip %d"):format(#baki:GetChildren(), #gerobak:GetChildren(), #arsip:GetChildren())

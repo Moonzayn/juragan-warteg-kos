@@ -23,10 +23,17 @@ buka.Name, buka.Parent = "BukaHPPasok", ReplicatedStorage
 
 -- ID gambar Roblox dari paket aset/hud-hp (angka saja). Yang kosong digambar dengan Frame.
 local GAMBAR = {
-	panel = "", kartuStok = "", kartuRendah = "", laci = "", tabAktif = "",
-	tombolHijau = "", tombolMerah = "",
-	stok = "", stokKrem = "", pesanan = "", pesananKrem = "", review = "", reviewKrem = "",
-	akun = "", akunKrem = "", uang = "", langganan = "", cari = "", lonceng = "",
+	-- panel, kartuRendah, lonceng sengaja kosong: bentuk dari Frame dipakai
+	-- (ikon-notifikasi punya titik merah bawaan yang terlihat seperti selalu ada kabar).
+	panel = "", kartuRendah = "", lonceng = "",
+	header = "83766280339663", kartuStok = "89027820005315", kartuLangganan = "104159723628480",
+	laci = "135786649030659", tabAktif = "134268427381108",
+	tombolHijau = "77615888219746", tombolMerah = "89478207625560", tutup = "75929938868970",
+	stok = "87899791605817", stokKrem = "113788514965544",
+	pesanan = "116670335385376", pesananKrem = "87271167627884",
+	review = "118008367326219", reviewKrem = "93644755993530",
+	akun = "110962713318245", akunKrem = "107298139110200",
+	uang = "82642806838886", langganan = "71945513960633", cari = "100108589757024",
 }
 
 -- ===== Toast di layar (tetap muncul walau HP tertutup) =====
