@@ -755,3 +755,31 @@ Belum terverifikasi:
 - Kasus utang hanya diuji luring.
 - HP asli / emulator untuk baris ringkasan yang baru.
 - Saldo tes lama (sekitar Rp153.900) belum di-reset.
+
+## Laporan 30 Des 2026: layar utama HP dan Lapak Perabot
+
+Yang dibuat:
+- HP membuka layar utama: jam, saldo, ikon Pasok W dan Lapak Perabot. Tombol rumah kembali ke sana.
+- Lapak Perabot: 8 barang (Set Meja Teras 750, Kipas 350, TV 900, Dispenser 500, Rice Cooker 450,
+  Toples Kerupuk 250, Wastafel 600, Tanaman Hias 200) dengan pratinjau 3D, ketuk dua kali untuk bayar,
+  diantar 45 detik. Harga, saldo, kepemilikan, dan waktu antar ditentukan server. Berutang tidak bisa belanja.
+- Meja teras menambah 4 kursi (Eat6..Eat9) dengan tombol bersihkan sendiri.
+- Bentuk barang masih sementara. Daftar model 3D yang dibutuhkan: docs/ASET-PROPERTI-3D.md.
+  Model jadi ditaruh di ServerStorage.AsetProperti dengan nama PR_*.
+
+Bug yang ketemu saat uji dan sudah diperbaiki:
+- Jam besar di layar utama tidak jalan dan memunculkan galat terus-menerus.
+- Perabot yang dibeli tidak ikut tersimpan (saldo terpotong, barang hilang saat masuk lagi).
+
+Hasil tes:
+- Luring: 244 lulus, 3 gagal lama (jarak dan putaran antrean NPC). Uji HP (115) dan 153 kombinasi layout lulus.
+- Studio (tersimpan versi 80, belum dipublish): layar utama dan toko tampil; meja teras dibeli lewat HP,
+  terpasang, dan tetap ada setelah main ulang; rute ke 4 kursi baru ditemukan; satu NPC uji berjalan
+  ke Eat6; HP dicek di area 390x750 dan 750x360.
+- Saldo simpanan tes terpakai 2 x Rp750 (pembelian pertama hilang karena bug simpan): sekarang Rp152.400.
+
+Belum terverifikasi:
+- Pelanggan sungguhan yang dilayani lalu duduk dan makan di meja teras (baru diuji dengan NPC uji).
+- 7 barang lain hanya diuji luring dan lewat pratinjau; posisinya di warung belum dilihat di Studio.
+- Impor model FBX asli (belum ada filenya).
+- HP asli / emulator perangkat.
