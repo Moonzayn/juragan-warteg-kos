@@ -1073,35 +1073,273 @@ local function halamanToko()
 	end
 end
 
+-- Reaksi pelanggan: wajah, judul, penjelasan, warna, warna muda.
 local TINGKAT = {
-	Murah = {"Murah: tip & reputasi naik", "hijau"}, Wajar = {"Harga wajar", "hijau"},
-	Mahal = {"Agak mahal: sebagian batal", "rubi"}, Kemahalan = {"Kemahalan: banyak yang batal!", "rubi"},
+	Murah = {"😍", "Murah banget!", "Pelanggan senang, tip lebih besar", hex("12805A"), hex("E3F6EC")},
+	Wajar = {"🙂", "Harga pas", "Pelanggan mau beli", hex("2E74C4"), hex("E6F0FC")},
+	Mahal = {"😕", "Agak mahal", "Ada pelanggan yang batal beli", hex("D9730D"), hex("FFF0DC")},
+	Kemahalan = {"😡", "Kemahalan!", "Banyak pelanggan kabur!", hex("C62A2F"), hex("FDE7E7")},
+}
+local EMOJI_MENU = {
+	NasiPutih = "🍚", Kangkung = "🥬", Perkedel = "🥔", TempeGoreng = "🍞", AyamGoreng = "🍗",
+	Rendang = "🥩", TelurBalado = "🥚", SopSayur = "🥣", TahuGoreng = "🧈", IkanKembung = "🐟",
+	Sambal = "🌶️", TelurDadar = "🍳", SateUsus = "🍢", TerongBalado = "🍆", BakwanJagung = "🌽",
+	EsTeh = "🧋", EsJeruk = "🍊", TehHangat = "🍵", Kopi = "☕",
 }
 
-local function halamanHarga()
-	local k = kartu("Panduan", C.mint)
-	teks(k, "Isi", "Atur harga tiap menu. Kalau harga bahan naik, harga wajar ikut naik.", 13, C.hijau, true)
-	kartuPasar()
-	if #s.harga == 0 then teks(s.isi, "Kosong", "Memuat harga…", 14, C.abu) end
-	for _, m in ipairs(s.harga) do
-		local kiri, kanan = duaKolom(kartu("Menu_" .. m.Id), 128)
-		teks(kiri, "Nama", m.Nama, 15, C.tinta, true)
-		teks(kiri, "Modal", (m.Modal and ("Modal ±Rp" .. m.Modal .. " · ") or "") .. "wajar Rp" .. m.Wajar, 12, C.abu)
-		local t = TINGKAT[m.Tingkat] or TINGKAT.Wajar
-		teks(kiri, "Tingkat", t[1], 12, C[t[2]], true)
-		local baris = kotak(kanan, "Atur", nil, nil, UKURAN(1,0,0,34))
-		local function geser(d)
-			local baru = math.clamp(m.Harga + d, m.Min, m.Max)
-			if baru == m.Harga or not HP.OnAturHarga then return end
-			m.Harga = baru -- tampil langsung; server mengirim ulang angka yang sah
-			jadwalkan()
-			task.spawn(function() pcall(HP.OnAturHarga, m.Id, baru) end)
+local function tingkat(m)
+	local a = m.Ambang
+	if not a then return TINGKAT[m.Tingkat] and m.Tingkat or "Wajar" end
+	if m.Harga <= a.Murah then return "Murah" end
+	if m.Harga <= a.Wajar then return "Wajar" end
+	if m.Harga <= a.Mahal then return "Mahal" end
+	return "Kemahalan"
+end
+
+local function menuDipilih()
+	for i, m in ipairs(s.harga) do
+		if m.Id == s.menuDipilih then return m, i end
+	end
+end
+
+-- Angka yang dipasang tiga tombol cepat.
+local function hargaCepat(m)
+	local function jepit(n) return math.clamp(n, m.Min, m.Max) end
+	local a = m.Ambang or {Murah = math.floor(m.Wajar*0.9), Wajar = math.floor(m.Wajar*1.15)}
+	return jepit(a.Murah), jepit(m.Wajar), jepit(math.max(a.Wajar + 1, math.floor(m.Wajar*1.25)))
+end
+
+local function pantul(o)
+	pcall(function()
+		local skala = o:FindFirstChild("Pantul")
+		if not skala then return end
+		skala.Scale = 1.28
+		game:GetService("TweenService"):Create(skala, TweenInfo.new(0.22, Enum.EasingStyle.Back), {Scale = 1}):Play()
+	end)
+end
+
+local perbaruiLembar
+
+local function aturHarga(m, baru)
+	baru = math.clamp(baru, m.Min, m.Max)
+	if baru == m.Harga or not HP.OnAturHarga then return end
+	local lama, id, sesi = m.Harga, m.Id, s
+	m.Harga = baru -- tampil langsung; server mengirim ulang angka yang sah
+	s.menunggu[id] = (s.menunggu[id] or 0) + 1
+	perbaruiLembar()
+	pantul(s.lembar.harga)
+	pantul(s.lembar.wajah)
+	jadwalkan()
+	task.spawn(function()
+		local ok, berhasil, alasan = pcall(HP.OnAturHarga, id, baru)
+		if s ~= sesi then return end
+		s.menunggu[id] -= 1
+		if ok and berhasil == false and s.menunggu[id] == 0 then
+			for _, x in ipairs(s.harga) do
+				if x.Id == id and x.Harga == baru then x.Harga = lama end
+			end
+			pesan(alasan or "Harga belum tersimpan.", true)
+			perbaruiLembar()
 		end
-		local kurang = tetap(tombol(baris, "Turun", "−", C.mint, C.hijau, function() geser(-1) end, 19), OFFSET(34,34))
-		local naik = tetap(tombol(baris, "Naik", "+", C.hijau, C.putih, function() geser(1) end, 19),
-			OFFSET(34,34), UKURAN(1,-34,0,0))
-		kurang.Sudut.CornerRadius, naik.Sudut.CornerRadius = UDim.new(1,0), UDim.new(1,0)
-		label(baris, "Harga", "Rp" .. m.Harga, 17, C.gelap, TEBAL, UKURAN(1,-68,1,0), OFFSET(34,0), Enum.TextXAlignment.Center)
+	end)
+end
+
+local function bukaLembar(id)
+	s.menuDipilih = id
+	perbaruiLembar()
+	pantul(s.lembar.wajah)
+end
+
+local function tutupLembar()
+	s.menuDipilih = nil
+	perbaruiLembar()
+end
+
+perbaruiLembar = function()
+	local l = s.lembar
+	local m
+	if s.halaman == "Harga" and s.menuDipilih then m = menuDipilih() end
+	l.bingkai.Visible, l.tirai.Visible = m ~= nil, m ~= nil
+	if not m then return end
+	local t = TINGKAT[tingkat(m)]
+	l.nama.Text = m.Nama
+	l.gambar.Text = EMOJI_MENU[m.Id] or "🍽️"
+	l.lingkar.BackgroundColor3 = t[5]
+	l.cincin.Color = t[4]
+	l.wajah.Text = t[1]
+	l.judul.Text, l.judul.TextColor3 = t[2], t[4]
+	l.penjelas.Text = t[3]
+	l.harga.Text, l.harga.TextColor3 = "Rp" .. m.Harga, t[4]
+	local turun, naik = m.Harga > m.Min, m.Harga < m.Max
+	l.turun.Active, l.naik.Active = turun, naik
+	l.turun.BackgroundColor3 = turun and C.merah or C.redup
+	l.naik.BackgroundColor3 = naik and C.hijau or C.redup
+	-- Meteran: empat warna dari harga terendah sampai tertinggi.
+	local rentang = math.max(1, m.Max - m.Min)
+	local function letak(n) return math.clamp((n - m.Min) / rentang, 0, 1) end
+	local a = m.Ambang or {Murah = m.Wajar, Wajar = m.Wajar, Mahal = m.Wajar}
+	local batas = {0, letak(a.Murah + 0.5), letak(a.Wajar + 0.5), letak(a.Mahal + 0.5), 1}
+	for i, pita in ipairs(l.pita) do
+		pita.Position = UKURAN(batas[i],0,0,0)
+		pita.Size = UKURAN(math.max(0, batas[i+1] - batas[i]),0,1,0)
+	end
+	l.jarum.Position = UKURAN(letak(m.Harga),-15,0.5,-15)
+	l.jarum.BackgroundColor3 = t[4]
+	local murah, pas, mahal = hargaCepat(m)
+	for i, v in ipairs({murah, pas, mahal}) do
+		local c = l.cepat[i]
+		c.tombol.Text = c.judul .. "\nRp" .. v
+		c.tepi.Thickness = m.Harga == v and 4 or 1
+	end
+	if m.Modal then
+		local untung = m.Harga - m.Modal
+		l.untung.Text = untung > 0 and ("🪙 Untung Rp" .. untung .. " tiap porsi")
+			or (untung == 0 and "😐 Belum untung" or ("💸 Rugi Rp" .. -untung .. " tiap porsi!"))
+		l.untung.TextColor3 = untung > 0 and C.hijau or C.rubi
+	else
+		l.untung.Text = "🪙 Minuman, untungnya manis!"
+		l.untung.TextColor3 = C.hijau
+	end
+	l.pasaran.Text = (m.Modal and ("Modal Rp" .. m.Modal .. "  ·  ") or "") .. "Harga pasar Rp" .. m.Wajar
+end
+
+-- Lembar pengatur harga dibuat sekali; isinya diperbarui di tempat supaya ketukan tidak hilang.
+local function buatLembar(layar)
+	local l = {}
+	l.tirai = buat("TextButton", layar, "TiraiHarga", {Text = "", AutoButtonColor = false, ZIndex = 12,
+		BackgroundColor3 = hex("000000"), BackgroundTransparency = 0.45, Visible = false})
+	bulat(l.tirai, 44)
+	l.tirai.Activated:Connect(tutupLembar)
+	l.bingkai = kotak(layar, "LembarHarga", C.putih, 30)
+	l.bingkai.ZIndex, l.bingkai.Active, l.bingkai.Visible = 13, true, false
+	l.gulir = buat("ScrollingFrame", l.bingkai, "IsiHarga", {
+		Active = true, ClipsDescendants = true, ScrollingDirection = Enum.ScrollingDirection.Y,
+		ScrollBarThickness = 3, ScrollBarImageColor3 = C.logam, CanvasSize = OFFSET(0,520),
+		ElasticBehavior = Enum.ElasticBehavior.Never, Size = UDim2.fromScale(1,1),
+	})
+	local g = l.gulir
+	local function tengah(nama, isi, px, warna, y, tinggi)
+		return label(g, nama, isi, px, warna, TEBAL, UKURAN(1,-24,0,tinggi), OFFSET(12,y), Enum.TextXAlignment.Center)
+	end
+	local function geserMenu(arah)
+		local _, i = menuDipilih()
+		if not i then return end
+		bukaLembar(s.harga[(i - 1 + arah) % #s.harga + 1].Id)
+	end
+	l.nama = label(g, "Nama", "", 23, C.gelap, TEBAL, UKURAN(1,-132,0,46), OFFSET(66,14), Enum.TextXAlignment.Center)
+	l.nama.TextWrapped = true
+	local kiri = tetap(tombol(g, "MenuSebelum", "‹", C.kertas, C.tinta, function() geserMenu(-1) end, 30),
+		OFFSET(46,46), OFFSET(12,14))
+	local kanan = tetap(tombol(g, "MenuSesudah", "›", C.kertas, C.tinta, function() geserMenu(1) end, 30),
+		OFFSET(46,46), UKURAN(1,-58,0,14))
+	kiri.Sudut.CornerRadius, kanan.Sudut.CornerRadius = UDim.new(1,0), UDim.new(1,0)
+
+	l.lingkar = kotak(g, "Lingkar", C.mint, 52, OFFSET(104,104), UKURAN(0.5,-52,0,66))
+	l.cincin = garis(l.lingkar, C.hijau, 0, 4)
+	l.gambar = label(l.lingkar, "Gambar", "", 56, C.tinta, TEBAL, UKURAN(1,0,1,0), nil, Enum.TextXAlignment.Center)
+	l.wajah = label(g, "Wajah", "", 44, C.tinta, TEBAL, OFFSET(56,56), UKURAN(0.5,26,0,126), Enum.TextXAlignment.Center)
+	buat("UIScale", l.wajah, "Pantul")
+	l.judul = tengah("Reaksi", "", 24, C.hijau, 182, 30)
+	l.penjelas = tengah("Penjelas", "", 15, C.abu, 212, 20)
+
+	l.turun = tetap(tombol(g, "Turun", "−", C.merah, C.putih, function()
+		local m = menuDipilih()
+		if m then aturHarga(m, m.Harga - 1) end
+	end, 46), OFFSET(80,80), OFFSET(20,240))
+	l.naik = tetap(tombol(g, "Naik", "+", C.hijau, C.putih, function()
+		local m = menuDipilih()
+		if m then aturHarga(m, m.Harga + 1) end
+	end, 46), OFFSET(80,80), UKURAN(1,-100,0,240))
+	l.turun.Sudut.CornerRadius, l.naik.Sudut.CornerRadius = UDim.new(1,0), UDim.new(1,0)
+	l.harga = tengah("Harga", "", 48, C.tinta, 250, 60)
+	l.harga.Size, l.harga.Position = UKURAN(1,-224,0,60), OFFSET(112,250)
+	buat("UIScale", l.harga, "Pantul")
+
+	local meter = kotak(g, "Meteran", nil, nil, UKURAN(1,-56,0,18), OFFSET(28,344))
+	l.pita = {}
+	for i, nama in ipairs({"Murah", "Wajar", "Mahal", "Kemahalan"}) do
+		l.pita[i] = kotak(meter, "Pita" .. nama, TINGKAT[nama][4])
+	end
+	l.jarum = kotak(meter, "Jarum", C.hijau, 15, OFFSET(30,30))
+	l.jarum.ZIndex = 3
+	garis(l.jarum, C.putih, 0, 4)
+	label(g, "Kiri", "murah", 13, C.abu, TEBAL, OFFSET(80,18), OFFSET(28,368))
+	label(g, "Kanan", "mahal", 13, C.abu, TEBAL, OFFSET(80,18), UKURAN(1,-108,0,368), Enum.TextXAlignment.Right)
+
+	l.cepat = {}
+	for i, d in ipairs({{"Murah", "😍 Murah", TINGKAT.Murah}, {"Pas", "🙂 Pas", TINGKAT.Wajar}, {"Mahal", "💰 Mahal", TINGKAT.Mahal}}) do
+		local tb = tetap(tombol(g, "Cepat" .. d[1], d[2], d[3][5], d[3][4], function()
+			local m = menuDipilih()
+			if not m then return end
+			local nilai = {hargaCepat(m)}
+			aturHarga(m, nilai[i])
+		end, 16), UKURAN(1/3,-14,0,56), UKURAN((i-1)/3, 18 - i*3, 0, 394))
+		tb.TextWrapped = true
+		l.cepat[i] = {tombol = tb, judul = d[2], tepi = garis(tb, d[3][4], 0, 1)}
+	end
+	l.untung = tengah("Untung", "", 20, C.hijau, 460, 26)
+	l.pasaran = tengah("Pasaran", "", 14, C.abu, 488, 20)
+	l.selesai = tetap(tombol(l.bingkai, "SelesaiHarga", "✓ Selesai", C.tinta, C.putih, tutupLembar, 19), OFFSET(200,50))
+	l.selesai.Sudut.CornerRadius = UDim.new(0,16)
+	s.lembar = l
+end
+
+local function ubinMenu(induk, m)
+	local t = TINGKAT[tingkat(m)]
+	local u = tetap(tombol(induk, "Menu_" .. m.Id, "", C.putih, C.tinta, function() bukaLembar(m.Id) end), OFFSET(160,168))
+	u.Sudut.CornerRadius = UDim.new(0,20)
+	garis(u, t[4], 0, 3)
+	label(u, "Gambar", EMOJI_MENU[m.Id] or "🍽️", 48, C.tinta, TEBAL, UKURAN(1,0,0,56), OFFSET(0,8), Enum.TextXAlignment.Center)
+	local nama = label(u, "Nama", m.Nama, 16, C.tinta, TEBAL, UKURAN(1,-10,0,22), OFFSET(5,66), Enum.TextXAlignment.Center)
+	nama.TextTruncate = Enum.TextTruncate.AtEnd
+	label(u, "Harga", "Rp" .. m.Harga, 30, C.gelap, TEBAL, UKURAN(1,0,0,36), OFFSET(0,90), Enum.TextXAlignment.Center)
+	local pita = label(u, "Reaksi", t[1] .. " " .. t[2], 14, t[4], TEBAL, UKURAN(1,-16,0,30), OFFSET(8,130),
+		Enum.TextXAlignment.Center)
+	pita.BackgroundColor3, pita.BackgroundTransparency = t[5], 0
+	bulat(pita, 12)
+	if m.Tren and m.Tren ~= 0 then
+		local naik = m.Tren > 0
+		local tanda = label(u, "Tren", naik and "▲ bahan" or "▼ bahan", 11, C.putih, TEBAL, OFFSET(58,20), UKURAN(1,-62,0,6),
+			Enum.TextXAlignment.Center)
+		tanda.BackgroundColor3, tanda.BackgroundTransparency = naik and C.merah or C.hijau, 0
+		bulat(tanda, 10)
+	end
+end
+
+local function halamanHarga()
+	local k = kolom(s.isi, "Panduan", 6)
+	k.BackgroundColor3, k.BackgroundTransparency = BIRU_JUAL, 0
+	ruang(k, 14, 12)
+	bulat(k, 18)
+	teks(k, "Isi", "👆 Ketuk makanan untuk ganti harganya", 18, C.putih, true)
+	teks(k, "Legenda", "😍 murah   🙂 pas   😕 mahal   😡 kabur", 15, C.putih, true)
+	if s.daftarKabar then
+		local naik = {}
+		for _, b in ipairs(s.daftarKabar) do
+			if b.Persen > 0 then table.insert(naik, (EMOJI[b.Id] or "") .. " " .. b.Nama) end
+		end
+		if #naik > 0 then
+			local p = kartu("BahanNaik", C.pucat)
+			teks(p, "Isi", "▲ Lagi mahal di pasar: " .. table.concat(naik, ", "), 15, C.rubi, true)
+		end
+	end
+	if #s.harga == 0 then teks(s.isi, "Kosong", "Memuat harga…", 16, C.abu) end
+	for _, jenis in ipairs({{false, "🍽️ Makanan"}, {true, "🥤 Minuman"}}) do
+		local rak
+		for _, m in ipairs(s.harga) do
+			if (m.Minuman == true) == jenis[1] then
+				if not rak then
+					teks(s.isi, "Kepala" .. (jenis[1] and "Minuman" or "Makanan"), jenis[2], 20, C.gelap, true)
+					rak = kotak(s.isi, jenis[1] and "Minuman" or "Makanan")
+					rak.AutomaticSize = Enum.AutomaticSize.Y
+					buat("UIGridLayout", rak, "Kisi", {SortOrder = Enum.SortOrder.LayoutOrder,
+						CellSize = UKURAN(0.5,-6,0,168), CellPadding = OFFSET(12,12)})
+					-- Garis tepi kartu tidak boleh terpotong tepi area gulir.
+					ruang(rak, 2, 2)
+				end
+				ubinMenu(rak, m)
+			end
+		end
 	end
 end
 
@@ -1224,6 +1462,17 @@ ukur = function()
 	s.laciTutup.Position = UKURAN(0,16,1,-tombolTinggi-ruangBawah-4)
 	s.laciTutup.Size = UKURAN(1,-32,0,tombolTinggi)
 
+	-- Lembar pengatur harga
+	local l = s.lembar
+	l.tirai.Size = OFFSET(lw, lh)
+	l.tirai.Sudut.CornerRadius, l.bingkai.Sudut.CornerRadius = sudut, sudut
+	local tinggiSelesai = pendek and 36 or 50
+	local tinggiLembar = math.min(lh - (pendek and 20 or status+10), 520 + tinggiSelesai + ruangBawah + 14)
+	l.bingkai.Position, l.bingkai.Size = OFFSET(0, lh - tinggiLembar), OFFSET(lw, tinggiLembar)
+	l.gulir.Size = OFFSET(lw, math.max(1, tinggiLembar - tinggiSelesai - ruangBawah - 12))
+	l.selesai.Position = UKURAN(0,16,1,-tinggiSelesai-ruangBawah)
+	l.selesai.Size = UKURAN(1,-32,0,tinggiSelesai)
+
 	s.mini.skala.Scale = u.Y < 520 and 0.7 or 1
 	if s.opsi.PosisiIkon then
 		s.peluncur.Position = s.opsi.PosisiIkon
@@ -1294,6 +1543,7 @@ gambar = function()
 	s.isi.Parent = s.gulir
 	if lama then lama:Destroy() end
 	gambarLaci()
+	perbaruiLembar()
 	pulihkanGulir()
 end
 
@@ -1318,6 +1568,7 @@ pindah = function(halaman, atas)
 	s.posisi[s.halaman] = s.gulir.CanvasPosition.Y
 	s.halaman, s.pesan, s.konfirmasi, s.yakinBeli = halaman, nil, nil, nil
 	s.laciTerbuka = false
+	s.menuDipilih = nil
 	if atas then s.posisi[halaman] = 0 end
 	s.keAtas = true
 	if s.kotakCari and s.kotakCari:IsFocused() then s.kotakCari:ReleaseFocus() end
@@ -1467,6 +1718,7 @@ local function rangka()
 	-- Garis beranda, paling atas seperti HP sungguhan
 	s.rumah = kotak(layar, "GarisBeranda", C.bodi, 3, OFFSET(132,5))
 	s.rumah.AnchorPoint, s.rumah.ZIndex = Vector2.new(0.5,1), 20
+	buatLembar(layar)
 
 	s.aman:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 		ukur()
@@ -1485,7 +1737,7 @@ function HP.Init(opsi)
 		terbuka = false, halaman = "Beranda", toko = {}, harga = {}, antar = {}, utang = 0, posisi = {}, versi = 0, nomorKabar = 0, lebar = LEBAR_PENUH,
 		ikonAktif = opsi.TampilkanIkon ~= false, saldo = 0, tas = {}, stok = {}, indeks = {},
 		pesanan = {}, petaPesanan = {}, tuntas = {}, akun = {}, langganan = {},
-		review = {}, bintang = 0, navTombol = {}, pengatur = {}, jam = {}, kartuStok = {}, cari = "",
+		review = {}, bintang = 0, navTombol = {}, pengatur = {}, jam = {}, kartuStok = {}, cari = "", menunggu = {},
 	}
 	HP.OnCheckout, HP.OnTerimaBarang = opsi.OnCheckout, opsi.OnTerimaBarang
 	HP.OnBatalPesanan, HP.OnTampil = opsi.OnBatalPesanan, opsi.OnTampil
@@ -1521,6 +1773,7 @@ function HP.Tutup()
 	if s.kotakCari and s.kotakCari:IsFocused() then s.kotakCari:ReleaseFocus() end
 	s.terbuka, s.panel.Visible, s.peluncur.Visible = false, false, s.ikonAktif
 	s.konfirmasi, s.pesan, s.laciTerbuka = nil, nil, false
+	s.menuDipilih = nil
 	s.kabar.Visible, s.kabarKartu.Visible = false, false
 	s.tertunda = false
 	if HP.OnTampil then HP.OnTampil(false) end
@@ -1622,12 +1875,20 @@ function HP.SetLangganan(daftar)
 	if s.laciTerbuka then gambarLaci() end
 end
 
--- Harga jual per menu: {Id, Nama, Harga, Wajar, Min, Max, Modal, Tingkat}; kabar = perubahan harga bahan.
+-- Harga jual per menu: {Id, Nama, Harga, Wajar, Min, Max, Modal, Tingkat, Ambang, Tren, Minuman}.
+-- kabar = perubahan harga bahan hari ini: {Id, Nama, Persen (+ naik, - turun)}.
 function HP.SetHarga(daftar, kabar, hari)
 	s.hariPasar = hari
-	daftar = daftar or {}
-	if sama(s.harga, daftar) and sama(s.daftarKabar, kabar) then return end
-	s.harga, s.daftarKabar = salin(daftar), salin(kabar)
+	local baru = salin(daftar or {})
+	-- Selagi ketukan harga belum dijawab server, angka di layar tidak boleh mundur.
+	local layar = {}
+	for _, m in ipairs(s.harga) do layar[m.Id] = m.Harga end
+	for _, m in ipairs(baru) do
+		if (s.menunggu[m.Id] or 0) > 0 and layar[m.Id] then m.Harga = layar[m.Id] end
+	end
+	if sama(s.harga, baru) and sama(s.daftarKabar, kabar) then return end
+	s.harga, s.daftarKabar = baru, salin(kabar)
+	perbaruiLembar()
 	if s.halaman == "Harga" or s.halaman == "Beranda" then jadwalkan() end
 end
 

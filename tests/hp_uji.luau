@@ -16,7 +16,14 @@ local keadaan = {Uang = 154088, Stok = stok, Bahan = {Bumbu = 60, Teh = 40, Jeru
 	Langganan = {
 		{Id = "sari", Nama = "Bu Sari", Favorit = {"Tempe Goreng"}, Kunjungan = 4, Berikut = 5, Hadiah = 100, Terbuka = true, Level = 1, TerakhirDatang = 1.8e9},
 		{Id = "lilis", Nama = "Mbak Lilis", Favorit = {"Sop Sayur"}, Kunjungan = 0, Berikut = 5, Hadiah = 100, Terbuka = false, Level = 6, TerakhirDatang = 0},
-	}}
+	},
+	Harga = {
+		{Id = "AyamGoreng", Nama = "Ayam Goreng", Harga = 14, Min = 9, Max = 23, Wajar = 19, Modal = 9, Tingkat = "Murah",
+			Ambang = {Murah = 17, Wajar = 21, Mahal = 25}, Tren = 1},
+		{Id = "EsTeh", Nama = "Es Teh", Harga = 3, Min = 2, Max = 5, Wajar = 3, Tingkat = "Wajar",
+			Ambang = {Murah = 2, Wajar = 3, Mahal = 4}, Tren = 0, Minuman = true},
+	},
+	KabarPasar = {{Id = "Ayam", Nama = "Ayam", Persen = 45}, {Id = "Daging", Nama = "Daging sapi", Persen = -15}}}
 local panggilan = {}
 local remotes = Instance.new("Folder") remotes.Name = "PasokRemotes" remotes.Parent = RS
 local Aksi = Instance.new("RemoteFunction") Aksi.Name = "Aksi" Aksi.Parent = remotes
@@ -122,7 +129,29 @@ for _, u in {{1280, 720}, {370, 780}, {750, 360}, {1920, 1080}, {300, 500}} do
 		cek(diminta == "Dispenser" and not panel.Visible and #belian == 1, "tombol kardus menutup HP dan membuka mode atur")
 		tekan(aman:FindFirstChild("BukaHP"))
 	end
-	tekan(cari("MenuUtama")) tekan(cari("AppPasok"))
+	tekan(cari("MenuUtama"))
+	cek(adaTeks(panel, "Kabar Pasar") and adaTeks(panel, "▲ 45%") and adaTeks(panel, "▼ 15%"), "kartu kabar pasar")
+	tekan(cari("AturDariKabar"))
+	cek(cari("Menu_AyamGoreng") ~= nil and cari("Menu_EsTeh") ~= nil and not cari("LembarHarga").Visible, "halaman Harga Jual berisi kartu menu")
+	table.clear(panggilan)
+	tekan(cari("Menu_AyamGoreng"))
+	cek(cari("LembarHarga").Visible and adaTeks(cari("LembarHarga"), "Murah banget!") and adaTeks(cari("LembarHarga"), "Untung Rp5"), "lembar harga terbuka dengan reaksi")
+	tekan(cari("Naik"))
+	local naik = false
+	for _, p in panggilan do if p[1] == "harga" and p[2] == "AyamGoreng" and p[3] == 15 then naik = true end end
+	cek(naik and adaTeks(cari("LembarHarga"), "Rp15"), "tombol + menaikkan harga dan memanggil server")
+	tekan(cari("CepatMahal"))
+	cek(adaTeks(cari("LembarHarga"), "Rp23") and adaTeks(cari("LembarHarga"), "Agak mahal"), "tombol cepat Mahal (dijepit ke batas atas)")
+	cek(not cari("Naik").Active and cari("Turun").Active, "tombol + mati di harga tertinggi")
+	tekan(cari("MenuSesudah"))
+	cek(adaTeks(cari("LembarHarga"), "Es Teh") and adaTeks(cari("LembarHarga"), "Minuman"), "panah pindah ke menu berikutnya")
+	tekan(cari("SelesaiHarga"))
+	cek(not cari("LembarHarga").Visible and not cari("TiraiHarga").Visible, "Selesai menutup lembar")
+	tekan(cari("Menu_EsTeh")) tekan(cari("TiraiHarga"))
+	cek(not cari("LembarHarga").Visible, "ketuk luar menutup lembar")
+	tekan(cari("Menu_EsTeh")) tekan(cari("MenuUtama"))
+	cek(not cari("LembarHarga").Visible and not cari("TiraiHarga").Visible, "pindah halaman menutup lembar")
+	tekan(cari("AppPasok"))
 	cek(cari("Navigasi").Visible and cari("Bahan_Ayam") ~= nil, "aplikasi Pasok W dibuka dari layar utama")
 	Kabar.OnClientEvent:Fire(keadaan, "Stok menipis", "Gagal")
 	alirkan()

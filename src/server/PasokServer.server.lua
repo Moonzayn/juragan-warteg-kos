@@ -77,9 +77,15 @@ local function daftarHarga(d)
 		if d.Level >= m.Level then
 			local bawah, atas = Harga.batas(m.Id)
 			local modal = Harga.modalPerPorsi(m.Id, d.HariPasar)
+			local wajar = Harga.wajar(m.Id, d.HariPasar)
 			table.insert(daftar, {Id = m.Id, Nama = m.Nama, Harga = Harga.harga(d, m.Id), Min = bawah, Max = atas,
-				Wajar = math.floor(Harga.wajar(m.Id, d.HariPasar) + 0.5), Modal = modal and math.max(1, math.floor(modal + 0.5)),
-				Tingkat = Harga.reaksi(Harga.rasio(d, {m.Id}, d.HariPasar)).Tingkat})
+				Wajar = math.floor(wajar + 0.5), Modal = modal and math.max(1, math.floor(modal + 0.5)),
+				Tingkat = Harga.reaksi(Harga.rasio(d, {m.Id}, d.HariPasar)).Tingkat,
+				-- Harga tertinggi tiap tingkat (sama dengan batas di HargaWarung.reaksi), untuk tampilan HP.
+				Ambang = {Murah = math.floor(wajar * 0.9 + 1e-6), Wajar = math.floor(wajar * 1.15 + 1e-6),
+					Mahal = math.floor(wajar * 1.35 + 1e-6)},
+				Tren = wajar > m.Dasar * 1.02 and 1 or (wajar < m.Dasar * 0.98 and -1 or 0),
+				Minuman = #m.Bahan > 1})
 		end
 	end
 	local pasar = K.pasar(d.HariPasar)
