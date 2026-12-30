@@ -27,6 +27,8 @@ local C = {
 local FONT, SEDANG, TEBAL, JUDUL = F.Isi, F.Sedang, F.Tebal, F.Tebal
 local OFFSET, UKURAN = UDim2.fromOffset, UDim2.new
 local TAB = {"Stok", "Pesanan", "Review", "Akun"}
+local DI_LUAR_PASOK = {Beranda = true, Toko = true} -- halaman tanpa navigasi Pasok W
+local JINGGA = hex("E9782F")
 local LEBAR_PENUH, TINGGI_PENUH, BEZEL = 400, 820, 10
 local EMOJI = {
 	Beras = "🍚", Kangkung = "🥬", Kentang = "🥔", Tempe = "🍞", Ayam = "🍗", Daging = "🥩",
@@ -392,7 +394,7 @@ local function perbaruiIkon()
 	end
 	s.adaPaket = sampai > 0
 	s.titik.Visible = sampai > 0
-	s.peluncur.Text = "📱 " .. (sampai > 0 and ("Paket · " .. sampai) or (rendah > 0 and ("Stok · " .. rendah) or "Stok"))
+	s.peluncur.Text = "📱 " .. (sampai > 0 and ("Paket · " .. sampai) or (rendah > 0 and ("Stok · " .. rendah) or "HP"))
 	s.peluncur.BackgroundColor3 = sampai > 0 and C.hijau or C.bodi
 end
 
@@ -647,7 +649,15 @@ local function jalankanPesanan(id, batal)
 end
 
 perbaruiJam = function()
-	if not s.terbuka or s.halaman ~= "Pesanan" then return end
+	if not s.terbuka then return end
+	if s.halaman == "Beranda" and s.jamBesar then s.jamBesar.Text = jamGame() end
+	if s.halaman == "Toko" then
+		for _, ref in ipairs(s.antar) do
+			local d = math.max(0, math.ceil(ref.akhir - os.clock()))
+			ref.tombol.Text = d > 0 and ("Diantar · " .. d .. " dtk") or "Menunggu dipasang…"
+		end
+	end
+	if s.halaman ~= "Pesanan" then return end
 	local kini = sekarang()
 	for id, ref in pairs(s.jam) do
 		local o = s.petaPesanan[id]
@@ -853,7 +863,134 @@ local function tutupLaci()
 	gambarLaci()
 end
 
+-- Jam HP mengikuti jam permainan.
+local function jamGame()
+	local ok, t = pcall(function() return game:GetService("Lighting").ClockTime end)
+	if not ok or type(t) ~= "number" then return "08.00" end
+	local m = math.floor(t*60) % 1440
+	return string.format("%02d.%02d", math.floor(m/60), m % 60)
+end
+
+-- Ikon aplikasi di layar utama.
+local function ikonAplikasi(induk, nama, judulApp, warna, x, aksi)
+	local t = tetap(tombol(induk, nama, "", C.kertas, C.tinta, aksi), OFFSET(104,104), UKURAN(x,-52,0,0))
+	t.BackgroundTransparency = 1
+	local ubin = kotak(t, "Ubin", warna, 18, OFFSET(72,72), OFFSET(16,0))
+	label(t, "Nama", judulApp, 13, C.tinta, TEBAL, UKURAN(1,0,0,20), OFFSET(0,80), Enum.TextXAlignment.Center)
+	return ubin
+end
+
+local function lencana(ubin, isi)
+	local b = kotak(ubin, "Lencana", C.merah, 11, OFFSET(22,22), UKURAN(1,-16,0,-6))
+	label(b, "Isi", isi, 13, C.putih, TEBAL, UKURAN(1,0,1,0), nil, Enum.TextXAlignment.Center)
+end
+
+local function halamanBeranda()
+	s.jamBesar = label(s.isi, "JamBesar", jamGame(), 46, C.gelap, TEBAL, UKURAN(1,0,0,58), nil,
+		Enum.TextXAlignment.Center)
+	kartuSaldo()
+	local rak = kotak(s.isi, "Aplikasi", nil, nil, UKURAN(1,0,0,108))
+	local pasok = ikonAplikasi(rak, "AppPasok", "Pasok W", C.hijau, 0.28, function() pindah("Stok", true) end)
+	ikon(pasok, "keranjang", 38, C.putih, 17, 17)
+	local toko = ikonAplikasi(rak, "AppToko", "Lapak Perabot", JINGGA, 0.72, function() pindah("Toko", true) end)
+	label(toko, "Gambar", "🪑", 38, C.putih, TEBAL, UKURAN(1,0,1,0), nil, Enum.TextXAlignment.Center)
+	local paket, diantar = 0, 0
+	for _, o in ipairs(s.pesanan) do if o.Status == "Sampai" then paket += 1 end end
+	for _, b in ipairs(s.toko) do if b.Status == "Diantar" then diantar += 1 end end
+	if paket > 0 then lencana(pasok, tostring(paket)) end
+	if diantar > 0 then lencana(toko, tostring(diantar)) end
+	if paket > 0 then
+		local k = kartu("KabarPaket", C.mint)
+		teks(k, "Isi", "Kurir Pasok W sudah sampai. Buka Pasok W lalu Terima Barang.", 14, C.hijau, true)
+	end
+end
+
+-- Model 3D barang di dalam kartu; emoji bila modelnya belum ada.
+local function pratinjau(induk, b)
+	local wadah = kotak(induk, "Gambar", RONA[1], 12, OFFSET(84,84), OFFSET(12,12))
+	local ok, model = pcall(function() return s.opsi.Pratinjau and s.opsi.Pratinjau(b.Id) end)
+	if ok and model then
+		ok = pcall(function()
+			local v = buat("ViewportFrame", wadah, "Pratinjau", {
+				Size = UDim2.fromScale(1,1), BackgroundTransparency = 1,
+				Ambient = hex("C8C8C8"), LightColor = hex("FFFFFF"), LightDirection = Vector3.new(-1,-2,-1),
+			})
+			model.Parent = v
+			local cf, ukuran = model:GetBoundingBox()
+			local jarak = ukuran.Magnitude/2 / math.tan(math.rad(17))
+			local kamera = Instance.new("Camera")
+			kamera.FieldOfView = 34
+			kamera.CFrame = CFrame.lookAt(cf.Position + Vector3.new(0.6,0.45,1).Unit*jarak, cf.Position)
+			kamera.Parent = v
+			v.CurrentCamera = kamera
+		end)
+		if ok then return end
+	end
+	label(wadah, "Emoji", b.Ikon or "📦", 40, C.tinta, TEBAL, UKURAN(1,0,1,0), nil, Enum.TextXAlignment.Center)
+end
+
+local function beliPerabot(id)
+	if s.sibuk or not HP.OnBeliPerabot then return end
+	if s.yakinBeli ~= id then
+		s.yakinBeli = id
+		jadwalkan()
+		return
+	end
+	s.yakinBeli, s.sibuk = nil, true
+	jadwalkan()
+	local sesi = s
+	task.spawn(function()
+		local ok, berhasil, info = pcall(HP.OnBeliPerabot, id)
+		if s ~= sesi then return end
+		s.sibuk = false
+		if ok and berhasil then
+			pesan(info or "Barang dibeli.", false)
+		else
+			pesan((ok and info) or "Pembelian belum terkonfirmasi. Coba cek lagi.", true)
+		end
+		jadwalkan()
+	end)
+end
+
+local function halamanToko()
+	kartuSaldo()
+	table.clear(s.antar)
+	if s.utang > 0 then
+		local k = kartu("Utang", C.pucat)
+		teks(k, "Isi", "Kamu punya utang " .. rupiah(s.utang) .. ". Lunasi dulu sebelum beli perabot.", 14, C.rubi, true)
+	end
+	if #s.toko == 0 then teks(s.isi, "Kosong", "Memuat barang…", 14, C.abu) end
+	for _, b in ipairs(s.toko) do
+		local k = kotak(s.isi, "Barang_" .. b.Id, C.putih, 16, UKURAN(1,0,0,150))
+		garis(k, C.garis, 0, 1)
+		pratinjau(k, b)
+		label(k, "Nama", b.Nama, 16, C.tinta, TEBAL, UKURAN(1,-116,0,20), OFFSET(108,12))
+		local efek = label(k, "Efek", b.Efek, 13, C.abu, false, UKURAN(1,-116,0,40), OFFSET(108,36))
+		efek.TextWrapped, efek.TextYAlignment = true, Enum.TextYAlignment.Top
+		label(k, "Harga", rupiah(b.Harga), 17, C.hijau, TEBAL, UKURAN(1,-116,0,20), OFFSET(108,78))
+		local kurang = b.Harga - s.saldo
+		local isi, warna, tinta, aktifkan = "Beli", C.hijau, C.putih, true
+		if b.Status == "Terpasang" then
+			isi, warna, tinta, aktifkan = "Sudah terpasang ✓", C.mint, C.hijau, false
+		elseif b.Status == "Diantar" then
+			isi, warna, tinta, aktifkan = "Diantar · " .. b.Sisa .. " dtk", C.mint, C.hijau, false
+		elseif s.utang > 0 or kurang > 0 then
+			isi, warna, tinta, aktifkan = kurang > 0 and ("Kurang " .. rupiah(kurang)) or "Lunasi utang dulu",
+				C.kertas, C.abu, false
+		elseif s.yakinBeli == b.Id then
+			isi, warna = "Ketuk lagi: bayar " .. rupiah(b.Harga), JINGGA
+		end
+		local t = tetap(tombol(k, "Beli", isi, warna, tinta, function()
+			if aktifkan then beliPerabot(b.Id) end
+		end, 14), UKURAN(1,-24,0,36), OFFSET(12,104))
+		t.Sudut.CornerRadius = UDim.new(0,12)
+		t.Active = aktifkan and not s.sibuk
+		if b.Status == "Diantar" then table.insert(s.antar, {tombol = t, akhir = os.clock() + b.Sisa}) end
+	end
+end
+
 local HALAMAN = {
+	Beranda = halamanBeranda, Toko = halamanToko,
 	Stok = halamanStok, Keranjang = halamanKeranjang, Pesanan = halamanPesanan,
 	Review = halamanReview, Akun = halamanAkun,
 }
@@ -909,15 +1046,21 @@ ukur = function()
 	s.logo.Position, s.logo.Size = OFFSET(16,yk), OFFSET(d,d)
 	s.logoIkon.Position = OFFSET(math.floor((d-22)/2), math.floor((d-22)/2))
 	s.merek.TextSize, s.moto.TextSize = pendek and 16 or 19, pendek and 11 or 12
-	s.merek.Position, s.merek.Size = OFFSET(24+d, yk), OFFSET(lw-d-124, pendek and 19 or 22)
-	s.moto.Position, s.moto.Size = OFFSET(24+d, yk+(pendek and 19 or 23)), OFFSET(lw-d-124, pendek and 15 or 17)
+	local diPasok = not DI_LUAR_PASOK[s.halaman]
+	local adaMenu = s.halaman ~= "Beranda"
+	local sisaJudul = diPasok and d+168 or d+124
+	s.merek.Position, s.merek.Size = OFFSET(24+d, yk), OFFSET(lw-sisaJudul, pendek and 19 or 22)
+	s.moto.Position, s.moto.Size = OFFSET(24+d, yk+(pendek and 19 or 23)), OFFSET(lw-sisaJudul, pendek and 15 or 17)
+	s.lonceng.Visible, s.menuUtama.Visible = diPasok, adaMenu
+	s.menuUtama.Position = OFFSET(diPasok and lw-140 or lw-96, math.floor((kepala-38)/2))
 	s.lonceng.Position = OFFSET(lw-96, math.floor((kepala-38)/2))
 	s.tutup.Position = OFFSET(lw-52, math.floor((kepala-38)/2))
 	-- Kabar muncul sebagai notifikasi di atas judul; lonceng dan tombol tutup tetap bebas.
 	s.kabarKartu.Position, s.kabarKartu.Size = OFFSET(10,status+2), OFFSET(lw-114, kepala-4)
 
-	local bawah = lh - tinggiNav
-	s.nav.Position, s.nav.Size = OFFSET(0,bawah), OFFSET(lw,tinggiNav)
+	local bawah = diPasok and lh - tinggiNav or lh - ruangBawah
+	s.nav.Visible = diPasok
+	s.nav.Position, s.nav.Size = OFFSET(0,lh-tinggiNav), OFFSET(lw,tinggiNav)
 	for i, nama in ipairs(TAB) do
 		local t = s.navTombol[nama]
 		t.tombol.Position, t.tombol.Size = UKURAN((i-1)/4,0,0,0), UKURAN(0.25,0,0,tinggiNav-ruangBawah)
@@ -1004,7 +1147,13 @@ gambar = function()
 	table.clear(s.jam)
 	table.clear(s.pengatur)
 	table.clear(s.kartuStok)
-	s.tautan, s.tidakAda, s.kotakCari, s.saldoTeks = nil, nil, nil, nil
+	s.tautan, s.tidakAda, s.kotakCari, s.saldoTeks, s.jamBesar = nil, nil, nil, nil, nil
+	table.clear(s.antar)
+	local app = s.halaman == "Toko" and {"Lapak Perabot", "Perabot untuk warteg", JINGGA, "🪑"}
+		or (s.halaman == "Beranda" and {"HP Juragan", "Layar utama", C.gelap, "🏠"})
+		or {"Pasok W", "Belanja bahan warteg", C.hijau, ""}
+	s.merek.Text, s.moto.Text, s.logo.BackgroundColor3, s.logoEmoji.Text = app[1], app[2], app[3], app[4]
+	s.logoIkon.Visible = app[4] == ""
 	-- Susun di luar pohon UI lalu tukar sekaligus. Hindari menghapus saat tombol ditekan.
 	local lama = s.isi
 	s.isi = kolom(nil, s.halaman, 12)
@@ -1048,21 +1197,13 @@ end
 pindah = function(halaman, atas)
 	assert(HALAMAN[halaman], "Halaman Pasok W tidak dikenal")
 	s.posisi[s.halaman] = s.gulir.CanvasPosition.Y
-	s.halaman, s.pesan, s.konfirmasi = halaman, nil, nil
+	s.halaman, s.pesan, s.konfirmasi, s.yakinBeli = halaman, nil, nil, nil
 	s.laciTerbuka = false
 	if atas then s.posisi[halaman] = 0 end
 	s.keAtas = true
 	if s.kotakCari and s.kotakCari:IsFocused() then s.kotakCari:ReleaseFocus() end
 	s.kotakCari = nil
 	jadwalkan()
-end
-
--- Jam HP mengikuti jam permainan.
-local function jamGame()
-	local ok, t = pcall(function() return game:GetService("Lighting").ClockTime end)
-	if not ok or type(t) ~= "number" then return "08.00" end
-	local m = math.floor(t*60) % 1440
-	return string.format("%02d.%02d", math.floor(m/60), m % 60)
 end
 
 local function rangka()
@@ -1073,8 +1214,8 @@ local function rangka()
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling, AutoLocalize = false,
 	})
 	s.aman = kotak(s.gui, "AreaAman", nil, nil, UDim2.fromScale(1,1))
-	s.peluncur = tetap(tombol(s.aman, "BukaHP", "📱 Stok", C.bodi, C.putih, function()
-		HP.Buka(s.adaPaket and "Pesanan" or "Stok")
+	s.peluncur = tetap(tombol(s.aman, "BukaHP", "📱 HP", C.bodi, C.putih, function()
+		HP.Buka(s.adaPaket and "Pesanan" or "Beranda")
 	end, 16), OFFSET(128,48))
 	s.peluncur.Sudut.CornerRadius = UDim.new(0,16)
 	s.peluncur.AnchorPoint = Vector2.new(0,1)
@@ -1124,10 +1265,15 @@ local function rangka()
 	s.kepala = kotak(layar, "Kepala")
 	s.logo = kotak(s.kepala, "Logo", C.hijau, 12, OFFSET(40,40))
 	s.logoIkon = ikon(s.logo, "keranjang", 22, C.putih)
+	s.logoEmoji = label(s.logo, "Emoji", "", 20, C.putih, TEBAL, UKURAN(1,0,1,0), nil, Enum.TextXAlignment.Center)
 	s.merek = label(s.kepala, "Merek", "Pasok W", 19, C.tinta, TEBAL, OFFSET(200,22))
 	s.moto = label(s.kepala, "Moto", "Belanja bahan warteg", 12, C.abu, false, OFFSET(200,17))
 	s.lonceng = tetap(tombol(s.kepala, "Lonceng", "", C.putih, C.tinta, function() pindah("Pesanan", true) end),
 		OFFSET(38,38))
+	s.menuUtama = tetap(tombol(s.kepala, "MenuUtama", "🏠", C.putih, C.tinta, function() pindah("Beranda", true) end, 17),
+		OFFSET(38,38))
+	s.menuUtama.Sudut.CornerRadius = UDim.new(1,0)
+	garis(s.menuUtama, C.garis, 0, 1)
 	s.lonceng.Sudut.CornerRadius = UDim.new(1,0)
 	garis(s.lonceng, C.garis, 0, 1)
 	ikon(s.lonceng, "lonceng", 20, C.tinta, 9, 9)
@@ -1220,13 +1366,14 @@ function HP.Init(opsi)
 	s = {
 		opsi = opsi, k = k, pemasok = opsi.Pemasok or "Pasar",
 		maks = math.clamp(angka(k and k.MAKS_JUMLAH or opsi.MaksJumlah or 99),1,99),
-		terbuka = false, halaman = "Stok", posisi = {}, versi = 0, nomorKabar = 0, lebar = LEBAR_PENUH,
+		terbuka = false, halaman = "Beranda", toko = {}, antar = {}, utang = 0, posisi = {}, versi = 0, nomorKabar = 0, lebar = LEBAR_PENUH,
 		ikonAktif = opsi.TampilkanIkon ~= false, saldo = 0, tas = {}, stok = {}, indeks = {},
 		pesanan = {}, petaPesanan = {}, tuntas = {}, akun = {}, langganan = {},
 		review = {}, bintang = 0, navTombol = {}, pengatur = {}, jam = {}, kartuStok = {}, cari = "",
 	}
 	HP.OnCheckout, HP.OnTerimaBarang = opsi.OnCheckout, opsi.OnTerimaBarang
 	HP.OnBatalPesanan, HP.OnTampil = opsi.OnBatalPesanan, opsi.OnTampil
+	HP.OnBeliPerabot = opsi.OnBeliPerabot
 	rangka()
 	local waktu = 0
 	s.koneksi = RunService.Heartbeat:Connect(function(dt)
@@ -1295,7 +1442,7 @@ function HP.SetSaldo(nilai)
 	if s.saldo == v then return end
 	s.saldo = v
 	if s.saldoTeks then s.saldoTeks.Text = rupiah(v) end
-	if s.halaman == "Akun" or s.halaman == "Keranjang" then jadwalkan() end
+	if s.halaman == "Akun" or s.halaman == "Keranjang" or s.halaman == "Toko" then jadwalkan() end
 end
 
 -- SetStok menerima array lengkap. ID tetap memungkinkan keranjang bertahan saat sinkronisasi.
@@ -1356,6 +1503,19 @@ function HP.SetLangganan(daftar)
 	s.langganan = salin(daftar)
 	if s.halaman == "Stok" then jadwalkan() end
 	if s.laciTerbuka then gambarLaci() end
+end
+
+-- Daftar barang Lapak Perabot: {Id, Nama, Harga, Efek, Ikon, Status = "Jual"|"Diantar"|"Terpasang", Sisa}.
+function HP.SetToko(daftar, utang)
+	utang = angka(utang)
+	local beda = utang ~= s.utang or #(daftar or {}) ~= #s.toko
+	for i, b in ipairs(daftar or {}) do
+		local lama = s.toko[i]
+		-- Sisa detik dihitung sendiri oleh HP; bukan alasan menggambar ulang.
+		if not beda and (lama.Id ~= b.Id or lama.Status ~= b.Status or lama.Harga ~= b.Harga) then beda = true end
+	end
+	s.toko, s.utang = salin(daftar or {}), utang
+	if beda and (s.halaman == "Toko" or s.halaman == "Beranda") then jadwalkan() end
 end
 
 function HP.Hancurkan()

@@ -34,6 +34,7 @@ local function sinyal()
 end
 local Vector2 = {new = function(x, y) return {X = x or 0, Y = y or 0} end}
 Vector2.zero = Vector2.new()
+local Vector3 = {new = function(x, y, z) return {X = x or 0, Y = y or 0, Z = z or 0} end}
 local UDim = {new = function(s, o) return {Scale = s, Offset = o} end}
 local UDim2 = {}
 function UDim2.new(a, b, c, d) return {X = UDim.new(a or 0, b or 0), Y = UDim.new(c or 0, d or 0)} end

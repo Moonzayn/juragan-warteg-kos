@@ -242,15 +242,55 @@ local function kirim(jenis, a, b, c)
 	return hasil == true, alasan or pesanServer
 end
 
+local mintaPerabot -- diisi di bagian Lapak Perabot
+
 local function tampil(terbuka)
 	player:SetAttribute("PasokHPBuka", terbuka)
 	if terbuka then
 		toast.Visible = false
 		task.spawn(minta)
+		task.spawn(function()
+			while HP.SedangBuka() do
+				mintaPerabot()
+				task.wait(2)
+			end
+		end)
 	end
 	task.spawn(function()
 		pcall(function() Aksi:InvokeServer("hp", terbuka) end)
 	end)
+end
+
+-- ===== Lapak Perabot =====
+local AksiPerabot, KabarPerabot
+local Perabot = require(ReplicatedStorage:WaitForChild("KatalogPerabot"))
+
+function mintaPerabot()
+	if not AksiPerabot then return end
+	local ok, d = pcall(function() return AksiPerabot:InvokeServer("keadaan") end)
+	if not ok or type(d) ~= "table" then return end
+	local daftar = {}
+	for _, b in Perabot.DAFTAR do
+		local x = d.Barang[b.Id] or {Status = "Jual", Sisa = 0}
+		table.insert(daftar, {Id = b.Id, Nama = b.Nama, Harga = b.Harga, Efek = b.Efek, Ikon = b.Ikon,
+			Status = x.Status, Sisa = x.Sisa})
+	end
+	HP.SetToko(daftar, d.Utang)
+end
+
+local function beliPerabot(id)
+	if not AksiPerabot then return false, "Toko belum siap." end
+	local ok, berhasil, info = pcall(function() return AksiPerabot:InvokeServer("beli", id) end)
+	if not ok then return false, "Koneksi terputus." end
+	mintaPerabot()
+	task.spawn(minta) -- saldo di kartu ikut diperbarui
+	return berhasil == true, info
+end
+
+local function pratinjauPerabot(id)
+	local f = ReplicatedStorage:FindFirstChild("PratinjauPerabot")
+	local m = f and f:FindFirstChild(id)
+	return m and m:Clone() or nil
 end
 
 player:SetAttribute("PasokHPBuka", false)
@@ -263,6 +303,8 @@ HP.Init({
 		return kirim("pesan", tas, pemasok, HttpService:GenerateGUID(false))
 	end,
 	OnBatalPesanan = function(id) return kirim("batal", id) end,
+	OnBeliPerabot = function(id) return beliPerabot(id) end,
+	Pratinjau = function(id) return pratinjauPerabot(id) end,
 	OnTerimaBarang = function(id) return kirim("terima", id) end,
 })
 
@@ -279,10 +321,21 @@ local function alih(inginBuka)
 	if inginBuka == false or (inginBuka == nil and HP.SedangBuka()) then
 		HP.Tutup()
 	elseif not HP.SedangBuka() then
-		HP.Buka("Stok")
+		-- Saat melayani langsung ke stok; selain itu ke layar utama.
+		HP.Buka(player:GetAttribute("SedangMelayani") and "Stok" or "Beranda")
 	end
 end
 buka.Event:Connect(alih)
+task.spawn(function()
+	local f = ReplicatedStorage:WaitForChild("PerabotRemotes", 30)
+	if not f then return end
+	AksiPerabot, KabarPerabot = f:WaitForChild("Aksi"), f:WaitForChild("Kabar")
+	KabarPerabot.OnClientEvent:Connect(function(isi)
+		tampilToast(isi, "Success")
+		mintaPerabot()
+	end)
+	mintaPerabot()
+end)
 UserInputService.InputBegan:Connect(function(input, diproses)
 	if diproses or UserInputService:GetFocusedTextBox() then return end
 	if input.KeyCode == Tema.Pintasan.Stok then

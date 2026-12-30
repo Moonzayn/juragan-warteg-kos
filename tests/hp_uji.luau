@@ -27,6 +27,18 @@ Aksi.OnInvoke = function(aksi, ...)
 end
 local Kabar = Instance.new("RemoteEvent") Kabar.Name = "Kabar" Kabar.Parent = remotes
 
+-- ===== PerabotServer tiruan =====
+local belian, toko = {}, {Uang = 154088, Utang = 0, Barang = {Kipas = {Status = "Terpasang", Sisa = 0}}}
+local rp = Instance.new("Folder") rp.Name = "PerabotRemotes" rp.Parent = RS
+local aksiP = Instance.new("RemoteFunction") aksiP.Name = "Aksi" aksiP.Parent = rp
+aksiP.OnInvoke = function(aksi, id)
+	if aksi == "keadaan" then return toko end
+	table.insert(belian, id)
+	toko.Barang[id] = {Status = "Diantar", Sisa = 45}
+	return true, "Dibeli."
+end
+local kabarP = Instance.new("RemoteEvent") kabarP.Name = "Kabar" kabarP.Parent = rp
+
 JALANKAN.PasokHP()
 alirkan()
 local gui = playerGui:FindFirstChild("PasokGui")
@@ -91,6 +103,19 @@ for _, u in {{1280, 720}, {370, 780}, {750, 360}, {1920, 1080}, {300, 500}} do
 	end
 	tekan(cari("TabReview")) cek(adaTeks(panel, "Enak."), "halaman review")
 	tekan(cari("TabAkun")) cek(adaTeks(panel, "Gudang bahan") and adaTeks(panel, "Ayam 2"), "halaman akun")
+	tekan(cari("MenuUtama"))
+	cek(cari("AppPasok") ~= nil and cari("AppToko") ~= nil and not cari("Navigasi").Visible, "layar utama: dua aplikasi tanpa navigasi Pasok W")
+	tekan(cari("AppToko"))
+	local tv = cari("Barang_TV")
+	cek(tv ~= nil and adaTeks(cari("Barang_Kipas"), "Sudah terpasang") and adaTeks(tv, "Rp900"), "halaman Lapak Perabot")
+	if u[1] == 1280 then
+		tekan(tv:FindFirstChild("Beli", true))
+		cek(#belian == 0 and adaTeks(cari("Barang_TV"), "Ketuk lagi"), "beli butuh ketukan kedua")
+		tekan(cari("Barang_TV"):FindFirstChild("Beli", true))
+		cek(#belian == 1 and belian[1] == "TV" and adaTeks(cari("Barang_TV"), "Diantar"), "beli memanggil server lalu status diantar")
+	end
+	tekan(cari("MenuUtama")) tekan(cari("AppPasok"))
+	cek(cari("Navigasi").Visible and cari("Bahan_Ayam") ~= nil, "aplikasi Pasok W dibuka dari layar utama")
 	Kabar.OnClientEvent:Fire(keadaan, "Stok menipis", "Gagal")
 	alirkan()
 	local toast = playerGui:FindFirstChild("PasokToast"):FindFirstChild("Toast")

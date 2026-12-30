@@ -108,8 +108,8 @@ end
 local LANGKAH = {
 	{Judul = "Pesan stok pagi",
 		Isi = function()
-			if hpTerbuka() then return "Di tab Stok tekan + Pesan pada satu bahan, buka keranjang, lalu bayar." end
-			return "Buka HP (" .. tekan("B") .. " atau tombol Stok), pilih satu bahan, lalu bayar. Kurir akan mengantarnya."
+			if hpTerbuka() then return "Buka Pasok W, tekan + Pesan pada satu bahan, buka keranjang, lalu bayar." end
+			return "Buka HP (" .. tekan("B") .. " atau tombol HP), buka Pasok W, pilih satu bahan, lalu bayar."
 		end,
 		Selesai = function() return pesananBaru end,
 		Tombol = function() return not hpTerbuka() and tombolHP() or nil end},

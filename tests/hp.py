@@ -13,7 +13,7 @@ def bungkus(nama, jalur):
     return f"MODUL.{nama} = (function()\n{sumber}\nend)()\n"
 def modul_palsu(nama):
     return f'do local m = Instance.new("ModuleScript") m.Name = "{nama}" m.Parent = RS end\n'
-for nama in ["KatalogPasok", "FontWarteg", "TemaWarteg"]:
+for nama in ["KatalogPasok", "KatalogPerabot", "FontWarteg", "TemaWarteg"]:
     isi += modul_palsu(nama) + bungkus(nama, f"src/shared/{nama}.lua")
 isi += """
 local script = Instance.new("LocalScript")
