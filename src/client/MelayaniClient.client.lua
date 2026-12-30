@@ -114,19 +114,6 @@ local startButton = button(layoutRoot, "Mulai", "Mulai melayani", "Utama")
 startButton.AnchorPoint = Vector2.new(.5, 1)
 startButton.Visible = false
 
--- Logo tenda tengah atas (hanya desktop, saat melayani).
--- Logo kecil di atas yang memudar saat melayani, supaya etalase dan pelanggan terlihat.
-local logo = Instance.new("CanvasGroup")
-logo.Name, logo.BackgroundTransparency, logo.Active = "WadahLogo", 1, false
-logo.Size = UDim2.fromOffset(357, 69)
-logo.Parent = layoutRoot
-Tema.Logo(logo)
-logo.AnchorPoint = Vector2.new(.5, 0)
-logo.Position = UDim2.new(.5, 0, 0, 2)
-logo.Visible = false
-local logoScale = Instance.new("UIScale")
-logoScale.Parent = logo
-
 -- Pill uang mockup: koin + saldo + tombol + (membuka panel stok).
 local moneyFrame = Tema.Pill(layoutRoot, "SaldoMelayani", UDim2.fromOffset(246, 54), UDim2.new())
 local coinLabel = Tema.Label(moneyFrame, "Koin", "💰", UDim2.fromOffset(44, 44), UDim2.fromOffset(8, 5), 30, true)
@@ -547,7 +534,7 @@ targetName.TextColor3 = C.Kertas
 targetName.Visible = false
 Tema.Sudut(targetName, Tema.Radius.Pil)
 
-orderFrame.ZIndex, barBawah.ZIndex, moneyFrame.ZIndex, logo.ZIndex, modeLabel.ZIndex = 12, 10, 10, 10, 10
+orderFrame.ZIndex, barBawah.ZIndex, moneyFrame.ZIndex, modeLabel.ZIndex = 12, 10, 10, 10
 local updateServingCursor -- forward declaration, diisi di bawah
 local tirai -- dialog konfirmasi keluar, dibuat di bawah
 
@@ -561,11 +548,6 @@ local function updateLayout()
 	local atas = HUD.atas(size.X, size.Y, s, desktop)
 	batasBaki, ukuranBon = nil, nil
 	local function px(nilai, minimum) return math.max(minimum or 0, math.floor(nilai*s)) end
-
-	-- Logo kecil tengah atas (desktop saja).
-	local lebarLogo = math.min(170, math.floor(size.X * .12))
-	logoScale.Scale = lebarLogo / 357
-	logo.Position = UDim2.new(.5, 0, 0, 2)
 
 	-- Pill uang + LOCK di bawahnya.
 	if desktop then
@@ -625,7 +607,7 @@ end
 layoutRoot:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateLayout)
 task.defer(updateLayout)
 exitButton.Visible, shopToggle.Visible, serveButton.Visible, serveReason.Visible = false, false, false, false
-barBawah.Visible, logo.Visible = false, false
+barBawah.Visible = false
 moneyFrame.Visible, modeLabel.Visible = false, false
 
 local highlight = Instance.new("Highlight")
@@ -873,7 +855,7 @@ local function perbaruiLabelBaki()
 	local layarKasir = monitor and monitor:FindFirstChild("LayarGUI")
 	local areaKasir = layarKasir and proyeksi(layarKasir)
 	if areaKasir then table.insert(ruang, areaKasir) end
-	for _, obj in ipairs({orderFrame, moneyFrame, modeLabel, logo}) do
+	for _, obj in ipairs({orderFrame, moneyFrame, modeLabel}) do
 		if obj.Visible then
 			local pos = obj.AbsolutePosition - layoutRoot.AbsolutePosition
 			local size = obj.AbsoluteSize
@@ -1000,7 +982,6 @@ updateServingCursor = function()
 	local show = active and not shopOpen
 	crosshair.Visible = locked
 	moneyFrame.Visible = show
-	logo.Visible = show and layoutTerakhir.Desktop
 	modeLabel.Visible = show and layoutTerakhir.Desktop
 	modeLabel.Text = (locked and "🔒 LOCK" or "🖱 KURSOR") .. "  ·  Tab"
 	targetName.Visible = false
@@ -1096,13 +1077,6 @@ local function fitServingFov()
 end
 camera:GetPropertyChangedSignal("ViewportSize"):Connect(fitServingFov)
 
-local function pudarkanLogo()
-	logo.GroupTransparency = 0
-	task.delay(2.5, function()
-		if active then game:GetService("TweenService"):Create(logo, TweenInfo.new(1), {GroupTransparency = .6}):Play() end
-	end)
-end
-
 -- ===== Konfirmasi keluar kasir =====
 tirai = Instance.new("TextButton")
 tirai.Name, tirai.Text, tirai.AutoButtonColor, tirai.Visible = "TanyaKeluar", "", false, false
@@ -1194,7 +1168,6 @@ local function setActive(value, suppliedCamera)
 		-- Mobile/sentuh bawaan mode Kursor ketuk langsung; desktop Lock.
 		preferLock = UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
 		updateServingCursor()
-		pudarkanLogo()
 	else
 		tirai.Visible = false
 		draggingTouch = false

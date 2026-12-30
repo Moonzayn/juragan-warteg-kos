@@ -27,13 +27,8 @@ hud.BackgroundTransparency = 1
 hud.Parent = gui
 local showToast = Tema.Toast(gui, 24)
 
--- HUD normal gaya mockup: pill uang kiri atas, logo tengah, tombol menu
--- di bawah pill Hari/jam kanan atas (CuacaClient).
-local logo = Tema.Logo(hud)
-logo.AnchorPoint = Vector2.new(.5, 0)
-logo.Position = UDim2.new(.5, 0, 0, 2)
-local logoScale = Instance.new("UIScale")
-logoScale.Parent = logo
+-- HUD normal: pill uang kiri atas, tombol menu di bawah pill Hari/jam kanan atas
+-- (CuacaClient). Logo warung jadi papan nama di dunia, bukan di layar.
 local money = Tema.Pill(hud,"UangPasif",UDim2.fromOffset(246,54),UDim2.fromOffset(16,16))
 local coinText = Tema.Label(money,"Koin","💰",UDim2.fromOffset(44,44),UDim2.fromOffset(8,5),30,true)
 local cashText = Tema.Label(money,"Uang","Rp0",UDim2.new(1,-62,1,0),UDim2.fromOffset(54,0),28,true)
@@ -352,8 +347,6 @@ local function resize()
 	local layout = Tema.Ukuran(size)
 	local desktop = layout.Desktop
 	local atas = HUD.atas(size.X, size.Y, layout.SkalaTeks, desktop, true)
-	logo.Visible = desktop
-	logoScale.Scale = math.floor(size.X*.279)/357
 	local y = desktop and 16 or 8
 	money.Size = UDim2.fromOffset(desktop and 246 or atas.uang, desktop and 54 or 48)
 	money.Position = UDim2.fromOffset(edge, y)
